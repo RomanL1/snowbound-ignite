@@ -7,18 +7,31 @@ namespace Snowbound
     /// <summary>Persistent victim→attacker grudge counts (PlayerPrefs), read by AI to target aggression.</summary>
     public static class GrudgeBook
     {
+        /// <summary>False = in-memory only (smoke tests must not leak grudges into the player's saves).</summary>
+        public static bool Persist = true;
+        static readonly Dictionary<string, int> Memory = new Dictionary<string, int>();
+
         static string Key(string victim, string attacker) => $"grudge.{victim}.{attacker}";
 
-        public static int Get(string victim, string attacker) => PlayerPrefs.GetInt(Key(victim, attacker), 0);
+        public static int Get(string victim, string attacker)
+        {
+            string k = Key(victim, attacker);
+            return Persist ? PlayerPrefs.GetInt(k, 0) : Memory.TryGetValue(k, out int v) ? v : 0;
+        }
 
         public static int Increment(string victim, string attacker)
         {
+            string k = Key(victim, attacker);
             int v = Get(victim, attacker) + 1;
-            PlayerPrefs.SetInt(Key(victim, attacker), v);
+            if (Persist) PlayerPrefs.SetInt(k, v);
+            else Memory[k] = v;
             return v;
         }
 
-        public static void Save() => PlayerPrefs.Save();
+        public static void Save()
+        {
+            if (Persist) PlayerPrefs.Save();
+        }
     }
 
     /// <summary>

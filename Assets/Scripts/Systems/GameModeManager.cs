@@ -180,7 +180,9 @@ namespace Snowbound
 
             _stuckTime[r] = 0f;
             var rb = r.GetComponent<Rigidbody>();
-            rb.position = course.ToWorld(new Vector3(0f, 2f, Mathf.Clamp(local.z + 5f, 5f, course.Length - 5f)));
+            Vector3 spawn = course.ToWorld(new Vector3(0f, 2f, Mathf.Clamp(local.z + 5f, 5f, course.Length - 5f)));
+            rb.position = spawn;
+            r.transform.position = spawn; // keep transform in sync until the next physics step (frames can outpace it)
             rb.linearVelocity = course.Downhill * 10f;
             Debug.Log($"[Snowbound] respawn {r.RiderId} (outOfBounds={outOfBounds}, stuck={!outOfBounds}) at local x={local.x:0.0} z={local.z:0.0} lastHit='{r.Board.LastCollider}'");
             if (r.IsPlayer) OnMessage?.Invoke("RESPAWN", 1f);

@@ -14,7 +14,7 @@ namespace Snowbound
         public RiderInputSource InputSource;
         public BoardController Board;
 
-        [Range(0, 1)] public float Meter = 0.25f;
+        [Range(0, 1)] public float Meter = 0.5f;
         public float DrainPerSecond = 0.28f;
         public float MinSpeedToBoost = 2f;
 

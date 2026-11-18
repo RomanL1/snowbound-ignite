@@ -77,7 +77,7 @@ Subscribes to the controller. Tracks per-air spin/flip degrees, grab name & hold
   window, is lost on bail.
 - **Diminishing returns:** repeating a trick name in a run scales its value 1.0 → 0.7 → 0.5 → 0.35 → 0.25.
 - **Uber Tricks:** available in Uber State (or IGNITE). 0.9 s animation; land after it completes → lights the next **I-G-N-I-T-E**
-  letter and drains 40% boost; bail mid-uber drains all. Six letters → `BoostManager.SetIgnite(true)` for the rest of the run.
+  letter and drains 25% boost; bail mid-uber drains all. Six letters → `BoostManager.SetIgnite(true)` for the rest of the run.
 
 ### `RivalSystem` + `GrudgeBook`
 Shove (cooldown 1 s) hits the nearest rider within 3 m: victim loses 35% speed and staggers; attacker gains speed + boost.

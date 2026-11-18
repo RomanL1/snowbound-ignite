@@ -46,6 +46,7 @@ namespace Snowbound
             }
 
             if (!autopilot && _quitAt < 0f && _shots.Count == 0) { enabled = false; return; }
+            GrudgeBook.Persist = false; // test runs never touch the player's saved grudges
 
             _board = Player.GetComponent<BoardController>();
             _boost = Player.GetComponent<BoostManager>();
@@ -67,6 +68,7 @@ namespace Snowbound
             _tricks.OnIgniteLetter += i => { _letters = i + 1; Debug.Log($"[AUTOTEST] letter {TrickSystem.IgniteWord[i]} lit at t={Time.timeSinceLevelLoad:0.0}"); };
             _tricks.OnIgnite += () => { _ignite = true; Debug.Log($"[AUTOTEST] IGNITE MODE at t={Time.timeSinceLevelLoad:0.0}"); };
             _tricks.OnTrickLanded += (n, p) => Debug.Log($"[AUTOTEST] trick '{n}' +{p}");
+            _tricks.OnUberStarted += n => Debug.Log($"[AUTOTEST] uber start '{n}' h={_board.HeightAboveGround:0.0}");
             Debug.Log($"[AUTOTEST] harness active autopilot={autopilot} cheatboost={_cheatBoost} quit={_quitAt}");
         }
 
@@ -119,6 +121,7 @@ namespace Snowbound
         public BoostManager Boost;
         float _ollieTimer = 2f;
         float _spinDir = 1f;
+        float _maxTtl, _maxH;
         bool _wasAir;
 
         void Update()
@@ -137,7 +140,7 @@ namespace Snowbound
                     foreach (var rail in Rail.All)
                     {
                         Vector3 a = course.ToLocal(rail.A), b = course.ToLocal(rail.B);
-                        if (local.z > a.z - 40f && local.z < b.z) targetX = a.x;
+                        if (local.z > a.z - 80f && local.z < b.z) targetX = a.x;
                     }
                     Vector3 h = course.transform.InverseTransformDirection(Board.Heading);
                     float yaw = Mathf.Atan2(h.x, h.z) * Mathf.Rad2Deg;
@@ -147,38 +150,48 @@ namespace Snowbound
 
                     bool nearLip = false;
                     foreach (float lip in course.KickerLipsZ) if (lip - local.z > 0f && lip - local.z < 14f) nearLip = true;
-                    bool nearRail = false;
+                    bool nearRail = false, railAhead = false, kickerAhead = false;
                     foreach (var rail in Rail.All)
                     {
                         Vector3 a = course.ToLocal(rail.A);
                         if (a.z - local.z > -2f && a.z - local.z < 6f) nearRail = true;
+                        if (a.z - local.z > 0f && a.z - local.z < 30f) railAhead = true;
                     }
+                    foreach (float lip in course.KickerLipsZ) if (lip - local.z > 0f && lip - local.z < 25f) kickerAhead = true;
 
                     _ollieTimer -= Time.deltaTime;
-                    if (nearLip || nearRail || _ollieTimer < 0.7f) { s.JumpHeld = true; s.Move.y = 0f; }
+                    bool timedOllie = _ollieTimer < 0.7f && !railAhead && !kickerAhead;
+                    if (nearLip || nearRail || timedOllie) { s.JumpHeld = true; s.Move.y = 0f; }
                     if (_ollieTimer < 0f && !nearLip) _ollieTimer = 2.5f;
                     s.BoostHeld = Boost != null && Boost.IgniteActive;
                     break;
                 }
                 case RiderState.Air:
-                    if (!_wasAir) _spinDir = -_spinDir;
+                    if (!_wasAir) { _spinDir = -_spinDir; _maxTtl = 0f; _maxH = 0f; }
+                    _maxTtl = Mathf.Max(_maxTtl, TimeToLand());
+                    _maxH = Mathf.Max(_maxH, Board.HeightAboveGround);
                     // Only commit to an uber when the predicted time to touchdown covers the animation.
                     if (Boost != null && Boost.IsUberState && TimeToLand() > 1.0f) s.UberPressed = true;
-                    if (Mathf.Abs(Board.AirYaw) < 320f && Board.AirTime > 0.1f) s.Move.x = _spinDir;
+                    if (Mathf.Abs(Board.AirYaw) < 320f && Board.AirTime > 0.1f && TimeToLand() > 0.45f) s.Move.x = _spinDir;
                     s.GrabHeld = Board.AirTime > 0.3f;
                     break;
             }
+            if (_wasAir && Board.State != RiderState.Air)
+                Debug.Log($"[AUTOTEST] air done maxTTL={_maxTtl:0.00} maxH={_maxH:0.0} uberReady={Boost != null && Boost.IsUberState} n={Board.GroundNormal}");
             _wasAir = Board.State == RiderState.Air;
             s.UberPressed |= State.UberPressed;
             State = s;
         }
 
+        /// <summary>Predicted seconds until touchdown, measured against the slope (ground falls away downhill).</summary>
         float TimeToLand()
         {
-            float g = Board.Gravity * Board.AirGravityMul;
-            float vy = Board.Velocity.y;
-            float h = Board.HeightAboveGround;
-            return (vy + Mathf.Sqrt(Mathf.Max(0f, vy * vy + 2f * g * h))) / g;
+            // Course slope, not the last ground normal (that is the kicker face right after takeoff).
+            Vector3 n = CourseInfo.Instance != null ? CourseInfo.Instance.transform.up : Vector3.up;
+            float g = Board.Gravity * Board.AirGravityMul * n.y;       // gravity component into the slope
+            float vn = Vector3.Dot(Board.Velocity, n);                  // speed away from the slope
+            float h = Board.HeightAboveGround * n.y;                    // height along the slope normal
+            return (vn + Mathf.Sqrt(Mathf.Max(0f, vn * vn + 2f * g * h))) / g;
         }
     }
 }

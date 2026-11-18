@@ -506,20 +506,21 @@ MonoBehaviour:
   AlignSharpness: 12
   EdgeGrip: 7
   CarveConversion: 0.8
-  CruiseDrag: 0.0045
-  TuckDrag: 0.0028
+  CruiseDrag: 0.0075
+  TuckDrag: 0.0045
   BrakeDrag: 0.02
   BrakeDecel: 6
   PushSpeed: 12
   PushAccel: 4
-  MaxSpeed: 38
-  MaxBoostSpeed: 46
+  MaxSpeed: 31
+  MaxBoostSpeed: 38
   BoostAccel: 14
   TurnRateLow: 150
   TurnRateHigh: 80
   OllieSpeed: 6
   ChargeBonus: 5
   ChargeTime: 0.6
+  FullChargeBonus: 3.5
   AirGravityMul: 1
   SpinRate: 600
   FlipRate: 420
@@ -543,7 +544,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.BoostManager
   InputSource: {fileID: 0}
   Board: {fileID: 4449925672640777940}
-  Meter: 0.25
+  Meter: 0.5
   DrainPerSecond: 0.28
   MinSpeedToBoost: 2
 --- !u!114 &8561757331492707150
@@ -566,6 +567,7 @@ MonoBehaviour:
   UberDuration: 0.75
   UberMinHeight: 2
   MinGrabTime: 0.15
+  UberLandCost: 0.25
 --- !u!114 &9205788805659330644
 MonoBehaviour:
   m_ObjectHideFlags: 0

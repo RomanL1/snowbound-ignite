@@ -40,14 +40,14 @@ namespace Snowbound
         public float AlignSharpness = 12f;
         public float EdgeGrip = 7f;
         [Range(0, 1)] public float CarveConversion = 0.8f;
-        public float CruiseDrag = 0.0045f;     // quadratic drag coefficients
-        public float TuckDrag = 0.0028f;
+        public float CruiseDrag = 0.0075f;     // quadratic drag coefficients (terminal ~85 km/h on the 14deg course)
+        public float TuckDrag = 0.0045f;      // terminal ~110 km/h
         public float BrakeDrag = 0.02f;
         public float BrakeDecel = 6f;
         public float PushSpeed = 12f;
         public float PushAccel = 4f;
-        public float MaxSpeed = 38f;           // ~137 km/h
-        public float MaxBoostSpeed = 46f;      // ~166 km/h
+        public float MaxSpeed = 31f;           // ~112 km/h
+        public float MaxBoostSpeed = 38f;      // ~137 km/h
         public float BoostAccel = 14f;
         public float TurnRateLow = 150f;
         public float TurnRateHigh = 80f;
@@ -56,6 +56,8 @@ namespace Snowbound
         public float OllieSpeed = 6f;
         public float ChargeBonus = 5f;
         public float ChargeTime = 0.6f;
+        [Tooltip("Extra pop for a fully charged jump: big enough air to land an uber trick away from kickers.")]
+        public float FullChargeBonus = 3.5f;
 
         [Header("Air")]
         public float AirGravityMul = 1.0f;
@@ -246,7 +248,7 @@ namespace Snowbound
 
             if (jumpReleased)
             {
-                _rb.linearVelocity = v + n * (OllieSpeed + JumpCharge * ChargeBonus);
+                _rb.linearVelocity = v + n * PopSpeed();
                 JumpCharge = 0f;
                 EnterAir(true);
             }
@@ -255,6 +257,9 @@ namespace Snowbound
                 JumpCharge = 0f;
             }
         }
+
+        /// <summary>Ollie speed for the current charge; a full charge earns the "big ollie" bonus.</summary>
+        float PopSpeed() => OllieSpeed + JumpCharge * ChargeBonus + (JumpCharge >= 1f ? FullChargeBonus : 0f);
 
         // ------------------------------------------------------------------ air
         void EnterAir(bool jumped)
@@ -435,7 +440,7 @@ namespace Snowbound
             bool offEnd = _railS < 0f || _railS > _rail.Length;
             if (offEnd || jumpReleased)
             {
-                float pop = jumpReleased ? OllieSpeed + JumpCharge * ChargeBonus : 2f;
+                float pop = jumpReleased ? PopSpeed() : 2f;
                 JumpCharge = 0f;
                 LeaveRail();
                 _rb.linearVelocity = dir * _grindSpeed + Vector3.up * pop;

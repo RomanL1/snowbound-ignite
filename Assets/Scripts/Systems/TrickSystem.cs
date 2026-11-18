@@ -26,6 +26,8 @@ namespace Snowbound
         public float UberDuration = 0.75f;
         public float UberMinHeight = 2f;
         public float MinGrabTime = 0.15f;
+        [Tooltip("Boost spent when an uber trick lands. Below the max trick refill (0.35) so clean uber chains stay possible.")]
+        public float UberLandCost = 0.25f;
 
         // ---- read-only ----
         public int TotalScore { get; private set; }
@@ -163,7 +165,7 @@ namespace Snowbound
             if (_uberCompleted)
             {
                 _uberCompleted = false;
-                Boost?.Drain(0.4f);
+                Boost?.Drain(UberLandCost);
                 if (LettersLit < IgniteWord.Length)
                 {
                     LettersLit++;
