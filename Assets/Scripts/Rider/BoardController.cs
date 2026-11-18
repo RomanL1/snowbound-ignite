@@ -1,0 +1,504 @@
+using System;
+using UnityEngine;
+
+namespace Snowbound
+{
+    public enum RiderState { Grounded, Air, Grinding, Wipeout }
+
+    public struct LandingInfo
+    {
+        public bool Clean;
+        public bool Fakie;
+        public float AirTime;
+        public float SpinDegrees;   // signed total yaw rotated in the air
+        public float FlipDegrees;   // signed total pitch rotated in the air
+    }
+
+    /// <summary>
+    /// Arcade snowboard physics. Rigidbody with authored rotation and a frictionless sphere collider.
+    /// Gravity is integrated here (useGravity = false) so every intended speed change is ours; anything the
+    /// solver removes on concave slope transitions is restored (momentum preservation).
+    /// </summary>
+    [DefaultExecutionOrder(0)]
+    [RequireComponent(typeof(Rigidbody))]
+    public class BoardController : MonoBehaviour
+    {
+        public const int RiderLayer = 2; // "Ignore Raycast": riders never block their own ground probes.
+        const int GroundMask = ~(1 << RiderLayer);
+        const float WalkableDot = 0.45f; // cos ~63deg
+
+        [Header("Refs")]
+        public RiderInputSource InputSource;
+        public BoostManager Boost;
+
+        [Header("Shape")]
+        public float Radius = 0.4f;
+
+        [Header("Ground")]
+        public float Gravity = 22f;            // stronger than real for arcade weight
+        public float StickAccel = 30f;         // sticky gravity into the slope
+        public float AlignSharpness = 12f;
+        public float EdgeGrip = 7f;
+        [Range(0, 1)] public float CarveConversion = 0.8f;
+        public float CruiseDrag = 0.0045f;     // quadratic drag coefficients
+        public float TuckDrag = 0.0028f;
+        public float BrakeDrag = 0.02f;
+        public float BrakeDecel = 6f;
+        public float PushSpeed = 12f;
+        public float PushAccel = 4f;
+        public float MaxSpeed = 38f;           // ~137 km/h
+        public float MaxBoostSpeed = 46f;      // ~166 km/h
+        public float BoostAccel = 14f;
+        public float TurnRateLow = 150f;
+        public float TurnRateHigh = 80f;
+
+        [Header("Jump")]
+        public float OllieSpeed = 6f;
+        public float ChargeBonus = 5f;
+        public float ChargeTime = 0.6f;
+
+        [Header("Air")]
+        public float AirGravityMul = 1.0f;
+        public float SpinRate = 600f;
+        public float FlipRate = 420f;
+        public float SpinAccel = 3000f;
+        public float AutoLevelRate = 5f;
+        public float CleanYawTolerance = 55f;
+        public float CleanPitchTolerance = 55f;
+
+        [Header("Rails")]
+        public float RailMagnetRadius = 1.8f;
+        public float GrindFriction = 0.6f;
+
+        // ---- events ----
+        public event Action OnTakeoff;
+        public event Action<LandingInfo> OnLand;
+        public event Action<Rail> OnGrindStart;
+        public event Action OnGrindEnd;
+        public event Action OnBail;
+        public event Action<Vector3> OnHit;
+
+        // ---- read-only state ----
+        public RiderState State { get; private set; } = RiderState.Grounded;
+        public RiderInputState CurrentInput { get; private set; }
+        public Vector3 Velocity => _rb.isKinematic ? _kinematicVelocity : _rb.linearVelocity;
+        public float Speed => Velocity.magnitude;
+        public float SpeedKmh => Speed * 3.6f;
+        public float AirTime { get; private set; }
+        public float AirYaw { get; private set; }
+        public float AirPitch { get; private set; }
+        public float GrindTime { get; private set; }
+        public float HeightAboveGround { get; private set; }
+        public float JumpCharge { get; private set; }
+        public bool IsTucking { get; private set; }
+        public bool IsBraking { get; private set; }
+        public bool IsBoardslide { get; private set; }
+        public bool ControlEnabled { get; set; } = true;
+        public bool IsFrozen { get; private set; }
+        public Vector3 GroundNormal => _groundNormal;
+        public bool IsSleeping => _rb.IsSleeping();
+        public bool IsKinematic => _rb.isKinematic;
+        /// <summary>Name of the last collider hit (diagnostics).</summary>
+        public string LastCollider { get; private set; } = "";
+        public Vector3 Heading => _heading;
+
+        /// <summary>Set by the trick system while an uncompletable move (uber) is in progress: landing = bail.</summary>
+        public bool LandingBlocked { get; set; }
+
+        Rigidbody _rb;
+        Vector3 _groundNormal = Vector3.up;
+        Vector3 _heading = Vector3.forward;
+        Vector3 _airHeading = Vector3.forward;
+        Quaternion _takeoffTilt = Quaternion.identity;
+        Vector3 _kinematicVelocity;
+        float _lastGroundSpeed;
+        float _groundIgnore, _railCooldown, _stagger, _wipeoutTimer;
+        float _spinVel, _flipVel;
+        bool _prevJumpHeld, _hardImpact;
+        Rail _rail;
+        float _railS, _railSign, _grindSpeed;
+
+        void Awake()
+        {
+            _rb = GetComponent<Rigidbody>();
+            _rb.useGravity = false;
+            _rb.freezeRotation = true;
+            _rb.interpolation = RigidbodyInterpolation.Interpolate;
+            _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            _rb.sleepThreshold = 0f; // we drive velocity every step; never let PhysX put the board to sleep
+            gameObject.layer = RiderLayer;
+            _heading = Flat(transform.forward, Vector3.forward);
+        }
+
+        public void SetFrozen(bool frozen)
+        {
+            IsFrozen = frozen;
+            if (frozen)
+            {
+                if (!_rb.isKinematic) _rb.linearVelocity = Vector3.zero;
+                _rb.isKinematic = true;
+            }
+            else if (State != RiderState.Grinding)
+            {
+                _rb.isKinematic = false;
+            }
+        }
+
+        void FixedUpdate()
+        {
+            if (IsFrozen) return;
+            float dt = Time.fixedDeltaTime;
+
+            var input = InputSource != null && ControlEnabled ? InputSource.State : default;
+            if (InputSource != null) InputSource.ConsumeEdges();
+            if (_stagger > 0) { input.Move = Vector2.zero; input.JumpHeld = false; }
+            CurrentInput = input;
+
+            bool jumpReleased = _prevJumpHeld && !input.JumpHeld;
+            _prevJumpHeld = input.JumpHeld;
+            _groundIgnore -= dt;
+            _railCooldown -= dt;
+            _stagger -= dt;
+
+            switch (State)
+            {
+                case RiderState.Grounded: TickGrounded(input, jumpReleased, dt); break;
+                case RiderState.Air: TickAir(input, dt); break;
+                case RiderState.Grinding: TickGrind(input, jumpReleased, dt); break;
+                case RiderState.Wipeout: TickWipeout(dt); break;
+            }
+            _hardImpact = false;
+        }
+
+        // ------------------------------------------------------------------ grounded
+        void TickGrounded(RiderInputState input, bool jumpReleased, float dt)
+        {
+            // Only walkable surfaces count as ground: walls, tree trunks and kicker drop faces never "stick".
+            if (!Probe(-_groundNormal, 0.45f, out var hit) || Vector3.Dot(hit.normal, Vector3.up) < WalkableDot)
+            {
+                EnterAir(false);
+                TickAir(input, dt);
+                return;
+            }
+
+            _groundNormal = Vector3.Slerp(_groundNormal, hit.normal, 1f - Mathf.Exp(-20f * dt)).normalized;
+            Vector3 n = _groundNormal;
+            HeightAboveGround = 0f;
+
+            // Momentum preservation: re-project onto the surface, restore magnitude lost to solver on transitions.
+            Vector3 v = _rb.linearVelocity;
+            Vector3 vPlane = Vector3.ProjectOnPlane(v, n);
+            float mag = _hardImpact ? vPlane.magnitude : Mathf.Max(vPlane.magnitude, _lastGroundSpeed);
+            v = vPlane.sqrMagnitude > 1e-4f ? vPlane.normalized * mag : vPlane;
+
+            IsTucking = input.Move.y > 0.4f;
+            IsBraking = input.Move.y < -0.4f;
+            float speed = v.magnitude;
+            float speed01 = Mathf.Clamp01(speed / MaxSpeed);
+
+            // Carving: rotate heading.
+            float turnRate = Mathf.Lerp(TurnRateLow, TurnRateHigh, speed01) * (IsBraking ? 1.35f : IsTucking ? 0.6f : 1f);
+            _heading = Quaternion.AngleAxis(input.Move.x * turnRate * dt, Vector3.up) * _heading;
+
+            Vector3 fwd = Vector3.ProjectOnPlane(_heading, n).normalized;
+            if (speed > 2f && Vector3.Dot(v, fwd) < -0.2f * speed)
+            {
+                // Riding switch: flip heading so "forward" is always along travel.
+                _heading = -_heading;
+                fwd = -fwd;
+            }
+            Vector3 right = Vector3.Cross(n, fwd);
+
+            // Edge grip converts lateral slide into forward speed.
+            float fwdSpeed = Vector3.Dot(v, fwd);
+            float lateral = Vector3.Dot(v, right);
+            float newLateral = lateral * Mathf.Exp(-EdgeGrip * (IsBraking ? 0.5f : 1f) * dt);
+            fwdSpeed += (Mathf.Abs(lateral) - Mathf.Abs(newLateral)) * CarveConversion * Mathf.Sign(fwdSpeed + 1e-3f) * (IsBraking ? 0f : 1f);
+            v = fwd * fwdSpeed + right * newLateral;
+
+            // Gravity along the slope.
+            v += Vector3.ProjectOnPlane(Vector3.down * Gravity, n) * dt;
+
+            // Propulsion.
+            bool boosting = Boost != null && Boost.IsBoosting;
+            if (speed < PushSpeed && !IsBraking) v += fwd * PushAccel * dt;
+            if (boosting) v += fwd * BoostAccel * dt;
+
+            // Drag.
+            speed = v.magnitude;
+            float k = IsBraking ? BrakeDrag : IsTucking ? TuckDrag : CruiseDrag;
+            float decel = k * speed * speed + (IsBraking ? BrakeDecel : 0f);
+            float cap = boosting ? MaxBoostSpeed : MaxSpeed;
+            if (speed > cap) decel += (speed - cap) * 2f;
+            if (speed > 1e-3f) v = v / speed * Mathf.Max(0f, speed - decel * dt);
+
+            // Jump charge / release.
+            if (input.JumpHeld) JumpCharge = Mathf.Min(1f, JumpCharge + dt / ChargeTime);
+
+            _rb.linearVelocity = v;
+            _lastGroundSpeed = v.magnitude;
+            _rb.AddForce(-n * StickAccel, ForceMode.Acceleration);
+
+            var target = Quaternion.LookRotation(fwd, n);
+            _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, target, 1f - Mathf.Exp(-AlignSharpness * dt)));
+
+            if (input.JumpHeld && TryRailSnap(true)) return;
+
+            if (jumpReleased)
+            {
+                _rb.linearVelocity = v + n * (OllieSpeed + JumpCharge * ChargeBonus);
+                JumpCharge = 0f;
+                EnterAir(true);
+            }
+            else if (!input.JumpHeld)
+            {
+                JumpCharge = 0f;
+            }
+        }
+
+        // ------------------------------------------------------------------ air
+        void EnterAir(bool jumped)
+        {
+            State = RiderState.Air;
+            AirTime = 0f;
+            AirYaw = 0f;
+            AirPitch = 0f;
+            _spinVel = _flipVel = 0f;
+            IsTucking = IsBraking = false;
+            _groundIgnore = jumped ? 0.2f : 0.1f;
+            Vector3 v = _rb.linearVelocity;
+            _airHeading = Flat(v.sqrMagnitude > 1f ? v : _heading, _heading);
+            _takeoffTilt = Quaternion.Inverse(Quaternion.LookRotation(_airHeading, Vector3.up)) * _rb.rotation;
+            OnTakeoff?.Invoke();
+        }
+
+        void TickAir(RiderInputState input, float dt)
+        {
+            AirTime += dt;
+            Vector3 v = _rb.linearVelocity;
+            v += Vector3.down * Gravity * AirGravityMul * dt;
+            if (Boost != null && Boost.IsBoosting) v += _airHeading * (BoostAccel * 0.25f) * dt;
+            // A touch of air steering keeps lines correctable.
+            v += Vector3.Cross(Vector3.up, _airHeading) * input.Move.x * 1.5f * dt;
+            _rb.linearVelocity = v;
+
+            // Spin (yaw) — magnetised to the nearest 180 when released.
+            if (Mathf.Abs(input.Move.x) > 0.25f)
+                _spinVel = Mathf.MoveTowards(_spinVel, input.Move.x * SpinRate, SpinAccel * dt);
+            else
+                _spinVel = Mathf.MoveTowards(_spinVel, Mathf.Clamp((Mathf.Round(AirYaw / 180f) * 180f - AirYaw) * 8f, -SpinRate, SpinRate), SpinAccel * dt);
+
+            // Flip (pitch) — magnetised to the nearest 360 when released.
+            if (Mathf.Abs(input.Move.y) > 0.5f)
+                _flipVel = Mathf.MoveTowards(_flipVel, input.Move.y * FlipRate, SpinAccel * dt);
+            else
+                _flipVel = Mathf.MoveTowards(_flipVel, Mathf.Clamp((Mathf.Round(AirPitch / 360f) * 360f - AirPitch) * 8f, -FlipRate, FlipRate), SpinAccel * dt);
+
+            AirYaw += _spinVel * dt;
+            AirPitch += _flipVel * dt;
+            _takeoffTilt = Quaternion.Slerp(_takeoffTilt, Quaternion.identity, 1f - Mathf.Exp(-AutoLevelRate * dt));
+
+            var rot = Quaternion.AngleAxis(AirYaw, Vector3.up)
+                      * Quaternion.LookRotation(_airHeading, Vector3.up)
+                      * Quaternion.AngleAxis(AirPitch, Vector3.right)
+                      * _takeoffTilt;
+            _rb.MoveRotation(rot);
+
+            HeightAboveGround = Physics.Raycast(_rb.position, Vector3.down, out var down, 200f, GroundMask, QueryTriggerInteraction.Ignore)
+                ? Mathf.Max(0f, down.distance - Radius)
+                : 200f;
+
+            if (TryRailSnap(false)) return;
+
+            if (_groundIgnore <= 0f && Probe(Vector3.down, 0.15f, out var hit) && Vector3.Dot(hit.normal, Vector3.up) > WalkableDot)
+                Land(hit);
+        }
+
+        void Land(RaycastHit hit)
+        {
+            float yawWrapped = Mathf.DeltaAngle(0f, AirYaw);
+            bool fakie = Mathf.Abs(yawWrapped) > 90f;
+            float yawErr = fakie ? 180f - Mathf.Abs(yawWrapped) : Mathf.Abs(yawWrapped);
+            float pitchErr = Mathf.Abs(Mathf.DeltaAngle(0f, AirPitch));
+            bool clean = yawErr < CleanYawTolerance && pitchErr < CleanPitchTolerance && !LandingBlocked;
+
+            var info = new LandingInfo { Clean = clean, Fakie = fakie, AirTime = AirTime, SpinDegrees = AirYaw, FlipDegrees = AirPitch };
+
+            _groundNormal = hit.normal;
+            Vector3 v = _rb.linearVelocity;
+            Vector3 vPlane = Vector3.ProjectOnPlane(v, hit.normal);
+            // Forgiving: convert part of the impact into forward speed.
+            float mag = Mathf.Lerp(vPlane.magnitude, v.magnitude, 0.35f);
+            v = vPlane.sqrMagnitude > 1e-4f ? vPlane.normalized * mag : vPlane;
+            _heading = Flat(v.sqrMagnitude > 1f ? v : _airHeading, _airHeading);
+            _rb.linearVelocity = v;
+            _lastGroundSpeed = v.magnitude;
+            State = RiderState.Grounded;
+
+            OnLand?.Invoke(info);
+            if (!clean) Bail();
+        }
+
+        // ------------------------------------------------------------------ wipeout
+        public void Bail()
+        {
+            if (State == RiderState.Grinding) LeaveRail();
+            State = RiderState.Wipeout;
+            _wipeoutTimer = 1.3f;
+            _rb.linearVelocity *= 0.4f;
+            _lastGroundSpeed = 0f;
+            JumpCharge = 0f;
+            LandingBlocked = false;
+            OnBail?.Invoke();
+        }
+
+        void TickWipeout(float dt)
+        {
+            _wipeoutTimer -= dt;
+            Vector3 v = _rb.linearVelocity + Vector3.down * Gravity * dt;
+            v *= Mathf.Exp(-1.5f * dt);
+            _rb.linearVelocity = v;
+
+            if (_wipeoutTimer > 0f) return;
+            _heading = Flat(v.sqrMagnitude > 1f ? v : (CourseInfo.Instance ? CourseInfo.Instance.Downhill : _heading), _heading);
+            if (Probe(Vector3.down, 0.4f, out var hit))
+            {
+                _groundNormal = hit.normal;
+                _lastGroundSpeed = Vector3.ProjectOnPlane(v, hit.normal).magnitude;
+                State = RiderState.Grounded;
+            }
+            else
+            {
+                EnterAir(false);
+            }
+        }
+
+        // ------------------------------------------------------------------ rails
+        bool TryRailSnap(bool fromGround)
+        {
+            if (_railCooldown > 0f) return false;
+            Vector3 v = _rb.linearVelocity;
+            Vector3 feet = _rb.position - Vector3.up * Radius;
+
+            foreach (var rail in Rail.All)
+            {
+                float len = rail.Length;
+                float s = rail.Project(feet);
+                if (s < 0.3f || s > len - 0.3f) continue;
+                Vector3 delta = feet - rail.PointAt(s);
+                float vertical = Vector3.Dot(delta, rail.Up);
+                float horiz = (delta - rail.Up * vertical).magnitude;
+                if (horiz > RailMagnetRadius) continue;
+                if (vertical > 2.5f || vertical < (fromGround ? -1.8f : -0.4f)) continue;
+                float along = Vector3.Dot(v, rail.Direction);
+                if (v.magnitude > 3f && Mathf.Abs(along) < 0.6f * v.magnitude) continue;
+
+                StartGrind(rail, s, along);
+                return true;
+            }
+            return false;
+        }
+
+        void StartGrind(Rail rail, float s, float along)
+        {
+            if (State != RiderState.Air) EnterAir(false); // grinds always count as "airborne" for trick flow
+            _rail = rail;
+            _railS = s;
+            _railSign = along >= 0f ? 1f : -1f;
+            _grindSpeed = Mathf.Max(Mathf.Abs(along), 8f);
+            GrindTime = 0f;
+            IsBoardslide = Mathf.Abs(CurrentInput.Move.x) > 0.5f;
+            _kinematicVelocity = rail.Direction * _railSign * _grindSpeed;
+            _rb.isKinematic = true;
+            State = RiderState.Grinding;
+            JumpCharge = 0f;
+            OnGrindStart?.Invoke(rail);
+        }
+
+        void TickGrind(RiderInputState input, bool jumpReleased, float dt)
+        {
+            Vector3 dir = _rail.Direction * _railSign;
+            GrindTime += dt;
+            _grindSpeed += (Vector3.Dot(Vector3.down * Gravity, dir) - GrindFriction) * dt;
+            if (Boost != null && Boost.IsBoosting) _grindSpeed += BoostAccel * 0.5f * dt;
+            _grindSpeed = Mathf.Clamp(_grindSpeed, 4f, MaxBoostSpeed);
+            _railS += _railSign * _grindSpeed * dt;
+            _kinematicVelocity = dir * _grindSpeed;
+
+            _rb.MovePosition(_rail.PointAt(_railS) + _rail.Up * Radius);
+            var rot = Quaternion.LookRotation(dir, _rail.Up);
+            if (IsBoardslide) rot *= Quaternion.AngleAxis(80f, Vector3.up);
+            _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, rot, 1f - Mathf.Exp(-20f * dt)));
+
+            if (input.JumpHeld) JumpCharge = Mathf.Min(1f, JumpCharge + dt / ChargeTime);
+
+            bool offEnd = _railS < 0f || _railS > _rail.Length;
+            if (offEnd || jumpReleased)
+            {
+                float pop = jumpReleased ? OllieSpeed + JumpCharge * ChargeBonus : 2f;
+                JumpCharge = 0f;
+                LeaveRail();
+                _rb.linearVelocity = dir * _grindSpeed + Vector3.up * pop;
+                EnterAir(true);
+            }
+        }
+
+        void LeaveRail()
+        {
+            _rb.isKinematic = false;
+            _railCooldown = 0.4f;
+            _rail = null;
+            State = RiderState.Air;
+            OnGrindEnd?.Invoke();
+        }
+
+        // ------------------------------------------------------------------ external
+        /// <summary>Shove impact from a rival. Loses a fraction of speed and staggers.</summary>
+        public void ApplyHit(Vector3 pushDir, float speedLoss)
+        {
+            if (IsFrozen) return;
+            if (State == RiderState.Grinding)
+            {
+                LeaveRail();
+                EnterAir(false);
+            }
+            Vector3 v = _rb.linearVelocity * (1f - speedLoss) + Flat(pushDir, Vector3.zero) * 5f;
+            _rb.linearVelocity = v;
+            _lastGroundSpeed = Vector3.ProjectOnPlane(v, _groundNormal).magnitude;
+            _stagger = 0.6f;
+            OnHit?.Invoke(pushDir);
+        }
+
+        public void AddSpeedFraction(float frac)
+        {
+            if (_rb.isKinematic) { _grindSpeed *= 1f + frac; return; }
+            _rb.linearVelocity *= 1f + frac;
+            _lastGroundSpeed *= 1f + frac;
+        }
+
+        void OnCollisionEnter(Collision c)
+        {
+            LastCollider = c.collider.name;
+            // Walls / rider bodies may cost speed; slope transitions never do.
+            foreach (var cp in c.contacts)
+            {
+                if (Vector3.Dot(cp.normal, Vector3.up) < 0.35f) { _hardImpact = true; break; }
+            }
+        }
+
+        // ------------------------------------------------------------------ helpers
+        bool Probe(Vector3 dir, float extra, out RaycastHit hit)
+        {
+            const float castRadius = 0.3f;
+            Vector3 origin = _rb.position - dir * 0.1f;
+            float dist = 0.1f + (Radius - castRadius) + extra;
+            return Physics.SphereCast(origin, castRadius, dir, out hit, dist, GroundMask, QueryTriggerInteraction.Ignore);
+        }
+
+        static Vector3 Flat(Vector3 v, Vector3 fallback)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude > 1e-4f ? v.normalized : fallback;
+        }
+    }
+}
