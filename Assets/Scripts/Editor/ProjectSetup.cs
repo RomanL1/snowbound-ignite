@@ -22,10 +22,23 @@ namespace Snowbound.EditorTools
             // Universal binary: Apple Silicon + Intel.
             UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
 
-            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
-            PlayerSettings.defaultIsNativeResolution = true;
+            // Start windowed at a fixed size: no fullscreen-space transition or mode change on launch
+            // (keeps the display pipeline quiet on high-refresh / VRR external monitors).
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultIsNativeResolution = false;
+            PlayerSettings.defaultScreenWidth = 1600;
+            PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.runInBackground = true;
             PlayerSettings.resizableWindow = true;
+
+            // vsync on for every quality level (FramePacing also enforces it at runtime).
+            int current = QualitySettings.GetQualityLevel();
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.vSyncCount = 1;
+            }
+            QualitySettings.SetQualityLevel(current, false);
 
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)
                 EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX);
