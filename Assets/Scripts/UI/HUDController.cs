@@ -289,7 +289,7 @@ namespace Snowbound
             {
                 string head = Game.Mode == GameMode.WorldCircuit
                     ? $"WORLD CIRCUIT  {Game.CircuitEventIndex + 1}/{Game.CircuitEventCount}  ({Game.CircuitPoints} pts)\n"
-                    : "";
+                    : Game.Lan != null ? Game.Lan.Status + "\n" : "";
                 string body = Game.ActiveRules switch
                 {
                     GameMode.Race => $"RACE   POS {Game.PlayerPosition}/{Game.RiderCount}\nTIME {Game.RunTime:0.00}",
@@ -301,7 +301,7 @@ namespace Snowbound
                 _results.text = Game.State == RunState.Finished ? Game.ResultText : "";
                 if (Game.State == RunState.Countdown)
                 {
-                    _callout.text = Mathf.CeilToInt(Game.Countdown).ToString();
+                    _callout.text = Game.WaitingForPeer ? "WAITING FOR\nPLAYER 2" : Mathf.CeilToInt(Game.Countdown).ToString();
                     _callout.color = Color.white;
                     _calloutTimer = 0.3f;
                 }

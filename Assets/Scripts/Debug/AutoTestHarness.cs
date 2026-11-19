@@ -20,6 +20,9 @@ namespace Snowbound
     ///                           landed; letters = each lit letter 1-5 raised top speed by the GDD +2%.
     ///                           rivalry = grudge rules hold, and staged player shoves turn one AI into a Nemesis
     ///                           whose knockdown pays the +15,000 bonus.
+    ///                           lan = (needs "-mode Lan" and a second copy on the LAN) paired, raced to the finish on
+    ///                           both machines, partner state streamed in, and one staged network shove resolved
+    ///                           (host throws it, guest takes it). Not part of "all".
     ///                           Quits early once every check passes; exit code 0 = all passed, 1 = a check failed.
     ///                           "exit" is always implied: the harness must reach its own clean quit.
     /// </summary>
@@ -69,7 +72,7 @@ namespace Snowbound
                     case "-checks":
                         foreach (var c in next.Split(','))
                             if (c == "all") _checks.AddRange(AllChecks);
-                            else if (Array.IndexOf(AllChecks, c) >= 0) _checks.Add(c);
+                            else if (Array.IndexOf(AllChecks, c) >= 0 || c == "lan") _checks.Add(c);
                             else Debug.LogError($"[AUTOTEST] unknown check '{c}'");
                         break;
                     case "-shot":
@@ -167,6 +170,7 @@ namespace Snowbound
             if (_boost.IgniteActive && _cam != null) _igniteFov = Mathf.Max(_igniteFov, _cam.Fov);
             if (_loopCourse) LoopCourse();
             if (_checks.Contains("rivalry")) StageRivalry(t);
+            if (_checks.Contains("lan")) StageLanShove();
             if (_cheatBoost && !_boost.IgniteActive && !_tricks.IsUbering && _board.State != RiderState.Air)
             {
                 // After a bail/shove a full meter must dip before Uber State re-latches; a pinned meter never would.
@@ -201,7 +205,10 @@ namespace Snowbound
                           $"surfaces={string.Join("/", _surfaces)} igniteFov={_igniteFov:0} " +
                           $"shoves={_shovesLanded} knockdowns={_knockdowns} maxGrudge={MaxGrudge():0} staged={_staged} " +
                           $"stagedGrudge={(_stageVictim != null ? _stageVictim.GrudgeAgainst(_playerRival) : 0):0}/{_expectedGrudge:0} " +
-                          $"result='{GameModeManager.Instance?.ResultText?.Split('\n')[0]}'");
+                          $"result='{GameModeManager.Instance?.ResultText?.Split('\n')[0]}'" +
+                          (GameModeManager.Instance?.Lan != null
+                              ? $" lan: host={LanSession.Instance?.IsHost} statesIn={GameModeManager.Instance.Lan.StatesIn} remoteProgress={GameModeManager.Instance.Lan.RemoteProgress:0} remoteFinished={GameModeManager.Instance.Lan.RemoteFinished} shoveResults={_lanShoveResults} shoved={_lanShoved}"
+                              : ""));
                 int failed = 0;
                 foreach (var c in _checks)
                 {
@@ -287,6 +294,49 @@ namespace Snowbound
             bool hit = _playerRival.Shove(heavy, 1f);
             Debug.Log($"[AUTOTEST] staged shove {_staged} heavy={heavy} hit={hit} grudge={_stageVictim.GrudgeAgainst(_playerRival):0} " +
                       $"tier={_stageVictim.TierAgainst(_playerRival)}");
+        }
+
+        bool _lanShoveThrown, _lanShoved, _lanHooked, _lanWasHost;
+        int _lanShoveResults;
+
+        /// <summary>Host parks itself beside the partner's rider once and shoves it; the result comes back over the LAN.</summary>
+        void StageLanShove()
+        {
+            var gm = GameModeManager.Instance;
+            var lan = gm != null ? gm.Lan : null;
+            if (lan == null) return;
+            if (!_lanHooked)
+            {
+                _lanHooked = true;
+                _playerRival.OnShoved += a => { if (a == lan.Remote) { _lanShoved = true; Debug.Log("[AUTOTEST] lan: shoved by partner"); } };
+                _playerRival.OnShoveResult += (v, r) => { if (v == lan.Remote) { _lanShoveResults++; Debug.Log($"[AUTOTEST] lan: shove result bailed={r.Bailed} stolen={r.Stolen * 100f:0}"); } };
+            }
+            var net = LanSession.Instance;
+            if (_lanShoveThrown || net == null || !net.IsHost || gm.State != RunState.Running || gm.RunTime < 4f) return;
+            var victim = lan.Remote.Board;
+            if (_board.State != RiderState.Grounded || victim.State == RiderState.Wipeout || !lan.Remote.gameObject.activeSelf) return;
+            Vector3 right = Vector3.Cross(Vector3.up, victim.Heading).normalized;
+            Vector3 pos = lan.Remote.transform.position - right * 1.2f;
+            var rb = _board.GetComponent<Rigidbody>();
+            rb.position = pos;
+            _board.transform.position = pos;
+            rb.linearVelocity = victim.Velocity;
+            _lanShoveThrown = true;
+            bool hit = _playerRival.Shove(true, 1f);
+            Debug.Log($"[AUTOTEST] lan: staged shove hit={hit}");
+            if (!hit) _lanShoveThrown = false;
+        }
+
+        bool LanHolds()
+        {
+            var gm = GameModeManager.Instance;
+            var lan = gm != null ? gm.Lan : null;
+            var net = LanSession.Instance;
+            if (lan == null || net == null) return false;
+            bool raced = gm.State == RunState.Finished && lan.RemoteFinished && lan.StatesIn > 100 && lan.RemoteProgress > 300f;
+            _lanWasHost |= net.IsHost; // the partner may already have quit (Bye drops the pairing)
+            bool shove = _lanWasHost ? _lanShoveResults > 0 : _lanShoved;
+            return raced && shove;
         }
 
         /// <summary>Mirrors D3.6/D3.7 for the staged pair so the check can compare the store against the rules.</summary>
@@ -409,6 +459,7 @@ namespace Snowbound
                 case "points": return _pointsRule ??= PointsRuleHolds();
                 case "rivalry": return (_grudgeRule ??= GrudgeRulesHold()) && RivalryHolds();
                 case "press": return _manualSeen && _tweakSeen;
+                case "lan": return LanHolds();
                 case "letters": return _letters >= TrickSystem.IgniteWord.Length && _letterBonusOk;
                 default: return false;
             }

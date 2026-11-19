@@ -115,3 +115,23 @@ Implementation choices made without an explicit owner call. Change them here if 
   course is expected.
 - **D3.14 Race size.** (2026-11-19.) Races run 6 riders: the player plus 5 AI (GDD §5.2). The greybox adds Sora
   (cyan, skilled, calm, wide right lane) and Rook (orange, aggressive, center lane, starts behind the player).
+
+## Phase 4 (2026-11-19)
+
+- **D4.1 LAN 1v1 mode.** A fifth mode, **LAN**, joins the `Tab` cycle (World Circuit → Race → Showoff → Freeride →
+  LAN). It runs Race rules for two human riders, no AI. Peers find each other by UDP broadcast on port 47777 (no
+  lobby, no IP entry; `-lanpeer <ip>` adds a unicast target for networks that drop broadcast). The first other copy
+  heard becomes the partner; the lower session id hosts and starts the countdown once both scenes are loaded.
+  `R` / `Enter` after the finish restarts both machines; `Tab` leaves LAN and tells the partner.
+
+### Phase 4 interpretations
+
+- **Netcode.** Each machine is authoritative over its own rider and streams its inputs + position/velocity/state at
+  30 Hz. The partner's rider is simulated locally from those inputs and blended toward the received state (snap past
+  5 m). Bails replicate through the state. Good enough on a LAN; not built for internet latency.
+- **Shoves over the network.** Shoves and IGNITE aura knocks on the partner go out as `ShoveHit` and resolve on the
+  partner's machine, which replies with `ShoveResult` (D3.12). No grudge or Nemesis between human players.
+- **Result.** Each side reports its own finish time; the faster time wins on both screens, even if its message
+  arrives late.
+- **Partner body.** The greybox reuses the first AI rider (Kaito, yellow) as the partner's body, labelled P2. Host
+  starts on the left lane, guest on the right.

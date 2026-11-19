@@ -3,6 +3,7 @@
 #   scripts/run.sh                 windowed, for playtesting
 #   scripts/run.sh --checks [list] headless phase checks (default "all"); exit 0 = pass
 #   scripts/run.sh --smoke         headless 60 s autopilot smoke test
+#   scripts/run.sh --lan           two headless copies race each other over LAN loopback; exit 0 = both pass
 #   extra args after these are passed to the player
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,6 +20,18 @@ case "${1:-}" in
     "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks "$list" -autoquit 180 -logFile "$LOG" "$@" >/dev/null || status=$?
     grep -E '^\[AUTOTEST\] (CHECK|RESULT|SUMMARY)' "$LOG" || true
     exit $status
+    ;;
+  --lan)
+    shift
+    LOG2="$PWD/autotest2.log"
+    a=0; b=0
+    "$PLAYER" -batchmode -nographics -autopilot -mode Lan -checks lan -autoquit 150 -logFile "$LOG" "$@" >/dev/null & pid=$!
+    sleep 2
+    "$PLAYER" -batchmode -nographics -autopilot -mode Lan -checks lan -autoquit 150 -logFile "$LOG2" "$@" >/dev/null || b=$?
+    wait $pid || a=$?
+    grep -hE '^\[AUTOTEST\] (CHECK|RESULT)' "$LOG" "$LOG2" || true
+    [ $a -eq 0 ] && [ $b -eq 0 ]
+    exit $?
     ;;
   --smoke)
     shift

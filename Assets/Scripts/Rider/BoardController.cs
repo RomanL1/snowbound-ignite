@@ -632,6 +632,39 @@ namespace Snowbound
             OnHit?.Invoke(pushDir);
         }
 
+        /// <summary>
+        /// LAN: pulls a locally simulated copy of the partner's rider toward the partner's own state. Small errors blend
+        /// in; large ones (or a state the copy can't reach on its own) snap.
+        /// </summary>
+        public void NetCorrect(Vector3 pos, Vector3 vel, Quaternion rot, RiderState state, float blend)
+        {
+            if (IsFrozen) { _rb.position = pos; transform.position = pos; _rb.rotation = rot; _heading = Flat(rot * Vector3.forward, _heading); return; }
+            if (state == RiderState.Wipeout && State != RiderState.Wipeout) Bail();
+
+            Vector3 err = pos - _rb.position;
+            bool snap = err.sqrMagnitude > 5f * 5f;
+            if (State == RiderState.Grinding)
+            {
+                if (state == RiderState.Grinding && !snap) return; // rail motion is kinematic and deterministic enough
+                LeaveRail();
+                EnterAir(false);
+            }
+            if (snap)
+            {
+                _rb.position = pos;
+                transform.position = pos;
+                _rb.rotation = rot;
+            }
+            else _rb.position += err * blend;
+            if (_rb.isKinematic) return;
+            _rb.linearVelocity = vel;
+            if (State == RiderState.Grounded)
+            {
+                _lastGroundSpeed = Vector3.ProjectOnPlane(vel, _groundNormal).magnitude;
+                _heading = Flat(rot * Vector3.forward, _heading);
+            }
+        }
+
         public void AddSpeedFraction(float frac)
         {
             if (_rb.isKinematic) { _grindSpeed *= 1f + frac; return; }

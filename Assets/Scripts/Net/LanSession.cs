@@ -1,0 +1,261 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using UnityEngine;
+
+namespace Snowbound
+{
+    public enum LanMsg : byte { Beacon = 1, Ready, Start, State, Hit, HitResult, Finish, Restart, Bye }
+
+    /// <summary>
+    /// LAN 1v1 transport (DECISIONS D4.x). Survives scene reloads. Plain UDP, no package:
+    /// <list type="bullet">
+    /// <item>Discovery: every peer broadcasts a beacon to <see cref="DiscoveryPort"/> from its data socket. The first
+    /// other peer heard (beacon or any data packet) becomes the partner. Lower id hosts (owns the start signal).</item>
+    /// <item>Rounds: a scene load is one round. Restart bumps the round on both sides; packets of other rounds are dropped.</item>
+    /// </list>
+    /// Game code gets messages through <see cref="OnMessage"/>; it never touches sockets.
+    /// </summary>
+    public class LanSession : MonoBehaviour
+    {
+        public const int DiscoveryPort = 47777;
+        const uint Magic = 0x53424931; // "SBI1"
+        const float BeaconInterval = 0.5f, PeerTimeout = 5f;
+
+        public static LanSession Instance { get; private set; }
+
+        public int Id { get; private set; }
+        public string LocalName { get; private set; }
+        public bool Paired => _peer != null;
+        public bool IsHost => Paired && Id < PeerId;
+        public int PeerId { get; private set; }
+        public string PeerName { get; private set; } = "";
+        public int Round { get; private set; }
+        public int PacketsIn { get; private set; }
+
+        /// <summary>(type, reader positioned after the header). Only from the partner, only for the current round.</summary>
+        public event Action<LanMsg, BinaryReader> OnMessage;
+        public event Action OnPaired, OnPeerLost;
+
+        UdpClient _data, _discovery;
+        IPEndPoint _peer;
+        float _lastHeard, _nextBeacon;
+        readonly List<IPEndPoint> _beaconTargets = new List<IPEndPoint>();
+        readonly MemoryStream _out = new MemoryStream(256);
+        BinaryWriter _w;
+
+        /// <summary>Starts (or returns) the session. Fails soft: logs and returns null when sockets can't open.</summary>
+        public static LanSession Ensure()
+        {
+            if (Instance != null) return Instance;
+            var go = new GameObject("LanSession");
+            DontDestroyOnLoad(go);
+            var s = go.AddComponent<LanSession>();
+            return s.Open() ? s : null;
+        }
+
+        /// <summary>Leaves LAN play: tells the partner and closes sockets.</summary>
+        public static void Shutdown()
+        {
+            if (Instance == null) return;
+            Instance.Send(LanMsg.Bye);
+            Destroy(Instance.gameObject);
+        }
+
+        bool Open()
+        {
+            Instance = this;
+            Id = new System.Random().Next(1, int.MaxValue);
+            LocalName = Environment.MachineName;
+            if (LocalName.Length > 16) LocalName = LocalName.Substring(0, 16);
+            _w = new BinaryWriter(_out);
+            try
+            {
+                _data = new UdpClient(new IPEndPoint(IPAddress.Any, 0)) { EnableBroadcast = true };
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[LAN] socket open failed: {e.Message}");
+                Destroy(gameObject);
+                return false;
+            }
+            try
+            {
+                _discovery = new UdpClient { ExclusiveAddressUse = false };
+                _discovery.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                _discovery.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+            }
+            catch (Exception e)
+            {
+                // Port taken (another copy on this machine without port sharing): we still beacon, and the peer that
+                // hears us pairs by sending to our data socket.
+                Debug.LogWarning($"[LAN] discovery port {DiscoveryPort} unavailable ({e.Message}); beacon-only");
+                _discovery?.Close();
+                _discovery = null;
+            }
+            BuildBeaconTargets();
+            Debug.Log($"[LAN] session id={Id} data port={((IPEndPoint)_data.Client.LocalEndPoint).Port}");
+            return true;
+        }
+
+        void BuildBeaconTargets()
+        {
+            _beaconTargets.Add(new IPEndPoint(IPAddress.Broadcast, DiscoveryPort));
+            _beaconTargets.Add(new IPEndPoint(IPAddress.Loopback, DiscoveryPort)); // two copies on one machine
+            try
+            {
+                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                    foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ua.Address) || ua.IPv4Mask == null) continue;
+                        byte[] ip = ua.Address.GetAddressBytes(), mask = ua.IPv4Mask.GetAddressBytes();
+                        for (int i = 0; i < 4; i++) ip[i] = (byte)(ip[i] | ~mask[i]);
+                        _beaconTargets.Add(new IPEndPoint(new IPAddress(ip), DiscoveryPort));
+                    }
+                }
+            }
+            catch (Exception e) { Debug.LogWarning($"[LAN] interface scan failed: {e.Message}"); }
+
+            // -lanpeer <ip>: unicast beacons for networks that drop broadcast.
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (args[i] == "-lanpeer" && IPAddress.TryParse(args[i + 1], out var peer))
+                    _beaconTargets.Add(new IPEndPoint(peer, DiscoveryPort));
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            _data?.Close();
+            _discovery?.Close();
+        }
+
+        void OnApplicationQuit() { if (Instance == this) Send(LanMsg.Bye); }
+
+        void Update()
+        {
+            if (_data == null) return;
+            if (Time.unscaledTime >= _nextBeacon && !Paired)
+            {
+                _nextBeacon = Time.unscaledTime + BeaconInterval;
+                var pkt = Packet(LanMsg.Beacon);
+                foreach (var t in _beaconTargets) TrySend(pkt, t);
+            }
+            Drain(_discovery);
+            Drain(_data);
+            if (Paired && Time.unscaledTime - _lastHeard > PeerTimeout) LosePeer("timeout");
+        }
+
+        void Drain(UdpClient sock)
+        {
+            if (sock == null) return;
+            try
+            {
+                while (sock.Available > 0)
+                {
+                    var from = new IPEndPoint(IPAddress.Any, 0);
+                    byte[] buf = sock.Receive(ref from);
+                    Handle(buf, from);
+                }
+            }
+            catch (SocketException) { } // ICMP port unreachable from a closed peer, etc.
+            catch (ObjectDisposedException) { }
+        }
+
+        void Handle(byte[] buf, IPEndPoint from)
+        {
+            if (buf.Length < 13) return;
+            using var r = new BinaryReader(new MemoryStream(buf));
+            if (r.ReadUInt32() != Magic) return;
+            var type = (LanMsg)r.ReadByte();
+            int sender = r.ReadInt32();
+            int round = r.ReadInt32();
+            if (sender == Id) return; // our own broadcast
+
+            if (!Paired)
+            {
+                if (type == LanMsg.Bye) return;
+                _peer = from; // beacons come from the sender's data socket, so this is its data endpoint
+                PeerId = sender;
+                Round = Math.Max(Round, round); // both sides converge on the higher round
+                _lastHeard = Time.unscaledTime;
+                Debug.Log($"[LAN] paired with {sender} at {from} host={IsHost}");
+                Send(LanMsg.Ready); // lets a peer that only heard our beacon learn our endpoint
+                OnPaired?.Invoke();
+            }
+            if (sender != PeerId) return; // a third copy on the LAN: ignore
+            _lastHeard = Time.unscaledTime;
+            PacketsIn++;
+
+            switch (type)
+            {
+                case LanMsg.Beacon: return;
+                case LanMsg.Bye: LosePeer("left"); return;
+                case LanMsg.Restart:
+                    if (round > Round) { Round = round; OnMessage?.Invoke(type, r); }
+                    return;
+            }
+            if (type == LanMsg.Ready) PeerName = r.BaseStream.Position < buf.Length ? r.ReadString() : PeerName;
+            if (round != Round) return;
+            OnMessage?.Invoke(type, r);
+        }
+
+        void LosePeer(string why)
+        {
+            Debug.Log($"[LAN] lost peer {PeerId}: {why}");
+            _peer = null;
+            PeerId = 0;
+            PeerName = "";
+            OnPeerLost?.Invoke();
+        }
+
+        /// <summary>Bumps the round for both sides; the caller reloads the scene.</summary>
+        public void RequestRestart()
+        {
+            Round++;
+            for (int i = 0; i < 3; i++) Send(LanMsg.Restart);
+        }
+
+        // ------------------------------------------------------------------ writing
+        /// <summary>Starts a packet; write the payload to the returned writer, then call <see cref="Flush"/>.</summary>
+        public BinaryWriter Begin(LanMsg type)
+        {
+            _out.SetLength(0);
+            _w.Write(Magic);
+            _w.Write((byte)type);
+            _w.Write(Id);
+            _w.Write(Round);
+            if (type == LanMsg.Ready) _w.Write(LocalName);
+            return _w;
+        }
+
+        public void Flush()
+        {
+            if (_peer != null) TrySend(_out.ToArray(), _peer);
+        }
+
+        public void Send(LanMsg type)
+        {
+            Begin(type);
+            Flush();
+        }
+
+        byte[] Packet(LanMsg type)
+        {
+            Begin(type);
+            return _out.ToArray();
+        }
+
+        void TrySend(byte[] pkt, IPEndPoint to)
+        {
+            try { _data?.Send(pkt, pkt.Length, to); }
+            catch (SocketException) { } // unreachable broadcast address on some interfaces
+            catch (ObjectDisposedException) { }
+        }
+    }
+}

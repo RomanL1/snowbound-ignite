@@ -9,6 +9,7 @@ namespace Snowbound
     {
         public string AttackerId;
         public bool Heavy;
+        public bool Aura;         // IGNITE aura knock: push only, no bail roll, steal or grudge
         public Vector3 PushDir;   // flat world direction the victim is pushed
     }
 
@@ -33,6 +34,8 @@ namespace Snowbound
         public string RiderId = "Player";
         public string DisplayName = "You";
         public bool IsPlayer;
+        /// <summary>LAN partner's rider: simulated here, but its shoves and the hits it takes resolve on its own machine.</summary>
+        [NonSerialized] public bool IsRemote;
         public Color Color = Color.white;
 
         public BoardController Board;
@@ -50,6 +53,11 @@ namespace Snowbound
         public event Action<RivalSystem> OnShoveLanded;              // victim
         public event Action<RivalSystem, ShoveResult> OnShoveResult;  // victim, what happened
         public event Action<RivalSystem> OnShoved;                   // attacker
+        /// <summary>
+        /// A hit on an <see cref="IsRemote"/> rider: the network layer sends it to the partner and calls
+        /// <see cref="ConfirmRemoteHit"/> with the reply. (attacker, victim, hit)
+        /// </summary>
+        public static event Action<RivalSystem, RivalSystem, ShoveHit> OnRemoteHit;
         /// <summary>This AI taunts <c>target</c> (D3.11 text trash talk).</summary>
         public event Action<RivalSystem, string> OnTrashTalk;
         /// <summary>Riders knocked by this rider's IGNITE aura (diagnostics).</summary>
@@ -71,7 +79,7 @@ namespace Snowbound
         }
 
         /// <summary>Grudge this rider holds against <paramref name="other"/> (the player holds none).</summary>
-        public float GrudgeAgainst(RivalSystem other) => IsPlayer || other == null ? 0f : GrudgeStore.Get(RiderId, other.RiderId);
+        public float GrudgeAgainst(RivalSystem other) => IsPlayer || IsRemote || other == null ? 0f : GrudgeStore.Get(RiderId, other.RiderId);
         public GrudgeTier TierAgainst(RivalSystem other) => GrudgeStore.TierOf(GrudgeAgainst(other), T);
 
         bool CanAct => Board.State != RiderState.Wipeout && !Board.IsFrozen;
@@ -82,6 +90,7 @@ namespace Snowbound
             float dt = Time.fixedDeltaTime;
             CooldownRemaining -= dt;
             _shoveAnim -= dt;
+            if (IsRemote) return; // the partner's machine throws its shoves
             TickShoveInput(Board.CurrentInput, dt);
             if (Boost != null && Boost.IgniteActive && Boost.IsBoosting) IgniteAura();
         }
@@ -119,7 +128,8 @@ namespace Snowbound
             var victim = ShoveTarget(dir, out Vector3 push);
             if (victim == null) return false;
             var hit = new ShoveHit { AttackerId = RiderId, Heavy = heavy, PushDir = push };
-            ConfirmHit(victim, hit, victim.ReceiveHit(this, hit));
+            if (victim.IsRemote) OnRemoteHit?.Invoke(this, victim, hit);
+            else ConfirmHit(victim, hit, victim.ReceiveHit(this, hit));
             return true;
         }
 
@@ -156,6 +166,12 @@ namespace Snowbound
         {
             var result = new ShoveResult();
             if (!CanBeHit) return result;
+            if (hit.Aura)
+            {
+                Board.ApplyHit(hit.PushDir, T.ShoveSpeedSteal, T.LightShovePush);
+                OnShoved?.Invoke(attacker);
+                return result;
+            }
 
             bool wasNemesis = TierAgainst(attacker) == GrudgeTier.Nemesis;
             result.Bailed = UnityEngine.Random.value < (hit.Heavy ? T.HeavyShoveBailChance : T.LightShoveBailChance);
@@ -183,6 +199,13 @@ namespace Snowbound
             OnShoveResult?.Invoke(victim, result);
         }
 
+        /// <summary>Attacker side of a hit the LAN partner resolved (shove only; aura knocks need no reply).</summary>
+        public void ConfirmRemoteHit(RivalSystem victim, ShoveHit hit, ShoveResult result)
+        {
+            if (hit.Aura) { AuraKnocks++; OnShoveLanded?.Invoke(victim); return; }
+            ConfirmHit(victim, hit, result);
+        }
+
         /// <summary>Called by AI to taunt; rate-limited per rider.</summary>
         public bool TrashTalk(RivalSystem target, string line)
         {
@@ -208,10 +231,11 @@ namespace Snowbound
                 if (_auraNext.TryGetValue(r, out float next) && now < next) continue;
                 _auraNext[r] = now + T.IgniteAuraCooldown;
                 push.y = 0f;
-                r.Board.ApplyHit(push.sqrMagnitude > 1e-4f ? push.normalized : transform.right, T.ShoveSpeedSteal, T.LightShovePush);
-                AuraKnocks++;
                 _shoveAnim = 0.3f;
-                r.OnShoved?.Invoke(this);
+                var hit = new ShoveHit { AttackerId = RiderId, Aura = true, PushDir = push.sqrMagnitude > 1e-4f ? push.normalized : transform.right };
+                if (r.IsRemote) { OnRemoteHit?.Invoke(this, r, hit); continue; }
+                r.ReceiveHit(this, hit);
+                AuraKnocks++;
                 OnShoveLanded?.Invoke(r);
             }
         }

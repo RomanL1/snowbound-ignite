@@ -40,6 +40,9 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.Edit
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$PWD/autotest.log"
 ```
 
+LAN mode (`-mode Lan`) has its own check, not part of `all`: `scripts/run.sh --lan` starts two headless copies that
+pair over loopback, race and trade one network shove; both must print `RESULT PASS`.
+
 The player resolves a relative `-logFile` against `Builds/macOS/`, so pass an absolute path (or use
 `scripts/run.sh --checks`, which does). Otherwise you read a stale log in the project root.
 

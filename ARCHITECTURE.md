@@ -25,6 +25,7 @@ Assets/
     FX/         IgniteFX, SurfaceFX (placeholder per-surface particles)
     Audio/      SfxSynth (procedural placeholder clips), RiderAudio (per-rider loops + event one-shots),
                 GameAudio (self-spawning; attaches RiderAudio on scene load, countdown/finish cues)
+    Net/        LanSession (UDP discovery/pairing/rounds, survives reloads), LanRaceLink (LAN 1v1: state sync, network shoves, finish)
     Debug/      AutoTestHarness (command-line smoke test for player builds; -checks lap,trick,combo,ignite,surfaces,landing,points,press,letters → exit code)
     Editor/     GreyboxBuilder (scene + materials + prefab), ProjectSetup (macOS/Metal), BuildScript
   Prefabs/Rider.prefab
@@ -110,7 +111,10 @@ States: `Countdown → Running → Finished`. Modes:
 - **Showoff:** score threshold + multiplier targets (e.g. 25 000 pts, reach ×3).
 - **Freeride:** no rivals, no timer, restart anytime.
 - **World Circuit:** ordered event list (Race → Showoff) accumulating circuit points; finishing advances the event.
-Mode persists across scene reloads through a static `PendingMode`.
+- **LAN (1v1):** Race rules for two humans on one LAN (DECISIONS D4.1). `LanRaceLink` swaps the first AI body's brain
+  for `NetInputSource`, marks it `RivalSystem.IsRemote`, and corrects it with `BoardController.NetCorrect`. Hits on a
+  remote rider go through `RivalSystem.OnRemoteHit` and resolve on the partner's machine.
+Mode persists across scene reloads through a static `PendingMode`; `Tab` cycles the modes.
 
 ### Presentation
 - `ArcadeCamera`: velocity-oriented chase with lag, look-ahead, landing shake and FOV 65° + speed + boost (max ~80°), 88° in IGNITE (GDD §1.1).

@@ -5,7 +5,8 @@ using UnityEngine.SceneManagement;
 
 namespace Snowbound
 {
-    public enum GameMode { WorldCircuit, Race, Showoff, Freeride }
+    /// <summary>Tab cycles in this order. Lan = LAN 1v1 on Race rules (DECISIONS D4.1).</summary>
+    public enum GameMode { WorldCircuit, Race, Showoff, Freeride, Lan }
     public enum RunState { Countdown, Running, Finished }
 
     /// <summary>
@@ -44,6 +45,11 @@ namespace Snowbound
         public int CircuitEventCount => CircuitEvents.Length;
         public int CircuitPoints => _circuitPoints;
         public string ResultText { get; private set; } = "";
+        /// <summary>LAN 1v1 link, only in <see cref="GameMode.Lan"/>.</summary>
+        public LanRaceLink Lan { get; private set; }
+        /// <summary>LAN: frozen at the start until both machines are ready.</summary>
+        public bool WaitingForPeer => _holdCountdown;
+        bool _holdCountdown;
 
         public event Action<string, float> OnMessage;
 
@@ -57,10 +63,7 @@ namespace Snowbound
         {
             Instance = this;
             Mode = PendingMode;
-            ActiveRules = Mode == GameMode.WorldCircuit ? CircuitEvents[_circuitEvent % CircuitEvents.Length] : Mode;
-
-            bool rivals = ActiveRules == GameMode.Race;
-            foreach (var r in Rivals) if (r != null) r.gameObject.SetActive(rivals);
+            ActiveRules = RulesFor(Mode, _circuitEvent);
 
             var args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
@@ -68,10 +71,28 @@ namespace Snowbound
                 {
                     PendingMode = m;
                     Mode = m;
-                    ActiveRules = m == GameMode.WorldCircuit ? CircuitEvents[0] : m;
-                    foreach (var r in Rivals) if (r != null) r.gameObject.SetActive(ActiveRules == GameMode.Race);
+                    ActiveRules = RulesFor(m, 0);
                 }
+
+            // Race: every AI. LAN: the first AI body becomes the partner's rider. Otherwise solo.
+            for (int i = 0; i < Rivals.Count; i++)
+                if (Rivals[i] != null) Rivals[i].gameObject.SetActive(Mode == GameMode.Lan ? i == 0 : ActiveRules == GameMode.Race);
+            if (Mode == GameMode.Lan && Rivals.Count > 0 && Rivals[0] != null)
+            {
+                Lan = gameObject.AddComponent<LanRaceLink>();
+                Lan.Game = this;
+                Lan.Local = Player;
+                Lan.Remote = Rivals[0];
+                _holdCountdown = true;
+            }
         }
+
+        static GameMode RulesFor(GameMode mode, int circuitEvent) => mode switch
+        {
+            GameMode.WorldCircuit => CircuitEvents[circuitEvent % CircuitEvents.Length],
+            GameMode.Lan => GameMode.Race,
+            _ => mode,
+        };
 
         void OnDestroy() { if (Instance == this) Instance = null; }
 
@@ -81,9 +102,12 @@ namespace Snowbound
             Countdown = CountdownSeconds;
             SetFrozen(true);
             string rules = ActiveRules == GameMode.Showoff ? "SHOWOFF: SOLO RUN" : ActiveRules.ToString().ToUpper();
-            string title = Mode == GameMode.WorldCircuit
-                ? $"WORLD CIRCUIT {_circuitEvent + 1}/{CircuitEvents.Length}\n{rules}"
-                : rules;
+            string title = Mode switch
+            {
+                GameMode.WorldCircuit => $"WORLD CIRCUIT {_circuitEvent + 1}/{CircuitEvents.Length}\n{rules}",
+                GameMode.Lan => "LAN 1V1 RACE",
+                _ => rules,
+            };
             OnMessage?.Invoke(title, CountdownSeconds);
         }
 
@@ -100,6 +124,7 @@ namespace Snowbound
             switch (State)
             {
                 case RunState.Countdown:
+                    if (_holdCountdown) break;
                     Countdown -= Time.deltaTime;
                     if (Countdown <= 0f)
                     {
@@ -113,7 +138,7 @@ namespace Snowbound
                     RunTime += Time.deltaTime;
                     UpdatePositions();
                     RespawnIfLost(Player);
-                    foreach (var r in Rivals) if (r != null && r.gameObject.activeSelf) RespawnIfLost(r);
+                    foreach (var r in Rivals) if (r != null && r.gameObject.activeSelf && !r.IsRemote) RespawnIfLost(r);
                     break;
             }
         }
@@ -121,10 +146,11 @@ namespace Snowbound
         void HandleMetaInput()
         {
             if (PlayerInput == null || SettingsMenu.IsOpen) return;
-            if (PlayerInput.Restart.WasPressedThisFrame()) Reload();
+            if (PlayerInput.Restart.WasPressedThisFrame()) Restart();
             if (PlayerInput.NextMode.WasPressedThisFrame())
             {
-                PendingMode = (GameMode)(((int)Mode + 1) % 4);
+                PendingMode = (GameMode)(((int)Mode + 1) % Enum.GetValues(typeof(GameMode)).Length);
+                if (Mode == GameMode.Lan) LanSession.Shutdown();
                 _circuitEvent = 0;
                 _circuitPoints = 0;
                 Reload();
@@ -137,8 +163,15 @@ namespace Snowbound
             (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame ?? false) ||
             (UnityEngine.InputSystem.Gamepad.current?.buttonSouth.wasPressedThisFrame ?? false);
 
+        void Restart()
+        {
+            if (Lan != null) Lan.RequestRestart(); // the partner reloads with us
+            Reload();
+        }
+
         void Continue()
         {
+            if (Mode == GameMode.Lan) { Restart(); return; }
             if (Mode == GameMode.WorldCircuit)
             {
                 _circuitEvent++;
@@ -148,6 +181,45 @@ namespace Snowbound
         }
 
         static void Reload() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+
+        // ------------------------------------------------------------------ LAN (called by LanRaceLink)
+        /// <summary>Both machines are in: run the countdown from <paramref name="remaining"/> seconds.</summary>
+        public void BeginLanCountdown(float remaining)
+        {
+            if (State != RunState.Countdown || !_holdCountdown) return;
+            _holdCountdown = false;
+            Countdown = Mathf.Clamp(remaining, 0f, CountdownSeconds);
+            if (Lan != null && Lan.Remote != null) Lan.Remote.Board.SetFrozen(true);
+            OnMessage?.Invoke("LAN 1V1 RACE", Countdown);
+        }
+
+        /// <summary>The partner restarted: reload without bumping the round again.</summary>
+        public void ReloadForLan() => Reload();
+
+        public void LanPeerLost()
+        {
+            OnMessage?.Invoke("PLAYER 2 LEFT", 2f);
+            _finishers.RemoveAll(r => r == null || r.IsRemote);
+        }
+
+        /// <summary>The partner crossed the line on its own machine after <paramref name="time"/> seconds.</summary>
+        public void RemoteFinished(RivalSystem remote, float time)
+        {
+            if (_finishers.Contains(remote)) return;
+            if (State == RunState.Finished)
+            {
+                _finishers.Add(remote);
+                // The partner crossed first but its message landed after our finish: fix the result.
+                if (time < RunTime && PlayerPosition == 1)
+                {
+                    PlayerPosition = 2;
+                    ResultText = ResultText.Replace("FINISHED 1st", "FINISHED 2nd").Replace("   YOU WIN", $"   P2 WINS ({time:0.00}s)");
+                }
+                return;
+            }
+            _finishers.Insert(0, remote);
+            OnMessage?.Invoke($"P2 FINISHED  {time:0.00}s", 1.5f);
+        }
 
         void UpdatePositions()
         {
@@ -192,7 +264,7 @@ namespace Snowbound
         /// <summary>Called by the FinishLine trigger.</summary>
         public void RiderFinished(RivalSystem rider)
         {
-            if (State != RunState.Running || _finishers.Contains(rider)) return;
+            if (State != RunState.Running || _finishers.Contains(rider) || rider.IsRemote) return; // LAN partner: its own machine reports it
             _finishers.Add(rider);
             if (rider != Player) return;
 
@@ -207,6 +279,7 @@ namespace Snowbound
                 case GameMode.Race:
                     points = Mathf.Max(0, 4 - PlayerPosition) * 10;
                     ResultText = $"FINISHED {Ordinal(PlayerPosition)}  -  {RunTime:0.00}s";
+                    if (Mode == GameMode.Lan) ResultText += PlayerPosition == 1 ? "   YOU WIN" : $"   P2 WINS ({Lan.RemoteTime:0.00}s)";
                     break;
                 case GameMode.Showoff:
                     bool score = tricks.TotalScore >= ShowoffScoreTarget;
@@ -226,7 +299,8 @@ namespace Snowbound
                 _circuitPoints += points;
                 ResultText += $"\nCIRCUIT POINTS {_circuitPoints}";
             }
-            ResultText += "\n[Enter / A] continue    [R / Start] retry    [Tab / Select] change mode";
+            if (Lan != null) Lan.LocalFinished();
+            ResultText += Mode == GameMode.Lan ? "\n[Enter / A] or [R / Start] rematch    [Tab / Select] change mode" : "\n[Enter / A] continue    [R / Start] retry    [Tab / Select] change mode";
             OnMessage?.Invoke("FINISH!", 2f);
             GrudgeStore.Save();
         }
