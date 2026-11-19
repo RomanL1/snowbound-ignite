@@ -119,7 +119,7 @@ namespace Snowbound
 
         void HandleMetaInput()
         {
-            if (PlayerInput == null) return;
+            if (PlayerInput == null || SettingsMenu.IsOpen) return;
             if (PlayerInput.Restart.WasPressedThisFrame()) Reload();
             if (PlayerInput.NextMode.WasPressedThisFrame())
             {

@@ -1,0 +1,96 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using Object = UnityEngine.Object;
+
+namespace Snowbound
+{
+    /// <summary>
+    /// Player-facing video settings (vsync, frame cap, graphics quality), persisted in PlayerPrefs.
+    /// FramePacing applies them at startup; SettingsMenu edits them at runtime.
+    /// </summary>
+    public static class GameSettings
+    {
+        // No "unlimited": an uncapped, non-vsynced swap chain is what triggered the WindowServer panic (see FramePacing).
+        public static readonly int[] FpsOptions = { 30, 60, 90, 120, 144, 165, 240 };
+
+        struct QualityPreset
+        {
+            public string Name, Level;
+            public float RenderScale, ShadowDistance;
+            public int Msaa;
+        }
+
+        static readonly QualityPreset[] Presets =
+        {
+            new QualityPreset { Name = "LOW", Level = "Mobile", RenderScale = 0.7f, Msaa = 1, ShadowDistance = 25f },
+            new QualityPreset { Name = "MEDIUM", Level = "Mobile", RenderScale = 0.85f, Msaa = 2, ShadowDistance = 40f },
+            new QualityPreset { Name = "HIGH", Level = "PC", RenderScale = 1f, Msaa = 2, ShadowDistance = 60f },
+            new QualityPreset { Name = "ULTRA", Level = "PC", RenderScale = 1f, Msaa = 4, ShadowDistance = 100f },
+        };
+
+        public const int DefaultQuality = 2;
+        const string KeyVsync = "settings.vsync", KeyFps = "settings.fpsCap", KeyQuality = "settings.quality";
+
+        public static int QualityCount => Presets.Length;
+        public static string QualityName(int i) => Presets[Mathf.Clamp(i, 0, Presets.Length - 1)].Name;
+
+        public static bool VSync => PlayerPrefs.GetInt(KeyVsync, 1) == 1;
+        public static int FpsCap => PlayerPrefs.GetInt(KeyFps, FramePacing.DefaultCap);
+        public static int Quality => Mathf.Clamp(PlayerPrefs.GetInt(KeyQuality, DefaultQuality), 0, Presets.Length - 1);
+        public static bool HasSavedQuality => PlayerPrefs.HasKey(KeyQuality);
+
+        public static void SetVSync(bool on)
+        {
+            PlayerPrefs.SetInt(KeyVsync, on ? 1 : 0);
+            PlayerPrefs.Save();
+            ApplyPacing(on, FpsCap);
+        }
+
+        public static void SetFpsCap(int fps)
+        {
+            PlayerPrefs.SetInt(KeyFps, fps);
+            PlayerPrefs.Save();
+            ApplyPacing(VSync, fps);
+        }
+
+        public static void SetQuality(int preset)
+        {
+            PlayerPrefs.SetInt(KeyQuality, preset);
+            PlayerPrefs.Save();
+            ApplyQuality(preset);
+            ApplyPacing(VSync, FpsCap); // quality levels carry their own vSyncCount
+        }
+
+        public static void ApplyPacing(bool vsync, int cap)
+        {
+            QualitySettings.vSyncCount = vsync && !Application.isBatchMode ? 1 : 0;
+            Application.targetFrameRate = cap;
+            QualitySettings.maxQueuedFrames = 2;
+        }
+
+        static UniversalRenderPipelineAsset _pipeline;
+        static int _pipelineLevel = -1;
+
+        public static void ApplyQuality(int preset)
+        {
+            var p = Presets[Mathf.Clamp(preset, 0, Presets.Length - 1)];
+            int level = Array.IndexOf(QualitySettings.names, p.Level);
+            if (level < 0) level = QualitySettings.names.Length - 1;
+            QualitySettings.SetQualityLevel(level, true);
+
+            var src = QualitySettings.GetRenderPipelineAssetAt(level) as UniversalRenderPipelineAsset;
+            if (src == null) return;
+            // Edit a runtime copy so the project asset isn't modified (it would persist when run in the Editor).
+            if (_pipelineLevel != level)
+            {
+                _pipeline = Object.Instantiate(src);
+                _pipelineLevel = level;
+            }
+            _pipeline.renderScale = p.RenderScale;
+            _pipeline.msaaSampleCount = p.Msaa;
+            _pipeline.shadowDistance = p.ShadowDistance;
+            QualitySettings.renderPipeline = _pipeline;
+        }
+    }
+}

@@ -131,7 +131,7 @@ namespace Snowbound
             _results.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
 
             _hint = MakeText("Hint", _root,
-                "STEER A/D or ARROWS · TUCK W · BRAKE S · JUMP SPACE (hold, release on full crouch; WASD = tricks, ARROWS steer) · BOOST SHIFT · GRAB J · UBER E · SHOVE F · RESTART R · MODE TAB\n" +
+                "STEER A/D or ARROWS · TUCK W · BRAKE S · JUMP SPACE (hold, release on full crouch; WASD = tricks, ARROWS steer) · BOOST SHIFT · GRAB J · UBER E · SHOVE F · RESTART R · MODE TAB · MENU ESC\n" +
                 "PAD: L-STICK steer/spin/flip · A/Cross jump · X/Square or RT boost · RB/R1 grab · Y/Triangle uber · LB/L1 or B/Circle shove",
                 22, TextAnchor.LowerRight, new Color(1, 1, 1, 0.75f));
             Anchor(_hint.rectTransform, new Vector2(1, 0), new Vector2(-28, 96), new Vector2(1300, 70), new Vector2(1, 0));
