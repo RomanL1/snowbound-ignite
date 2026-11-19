@@ -33,7 +33,7 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.Edit
 # Smoke test the built player with the bot, no window (prints an [AUTOTEST] summary)
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -autoquit 60 -logFile autotest.log
 
-# Phase checks: lap, trick, combo, ignite (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
+# Phase checks: lap, trick, combo, ignite, surfaces, landing (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile autotest.log
 ```
 

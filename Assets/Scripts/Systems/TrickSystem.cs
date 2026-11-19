@@ -193,6 +193,7 @@ namespace Snowbound
 
         void HandleBail()
         {
+            if (Boost != null) Boost.Drain(Boost.Meter * T.BailBoostDrain); // wipeout: lose 30% of the current meter
             if (IsUbering) Boost?.Drain(T.UberBailCost);
             Boost?.ExitUber();
             IsUbering = false;

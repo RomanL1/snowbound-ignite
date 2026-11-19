@@ -26,6 +26,21 @@ namespace Snowbound
         [Tooltip("Slope (degrees) the speed targets are defined on. Drag coefficients are derived from it.")]
         public float ReferenceSlopeDeg = 15f;
 
+        [Header("Surfaces (GDD §1.2)")]
+        public SurfaceProfile PackedSnow = new SurfaceProfile(1f, 1f, 1f);
+        public SurfaceProfile Powder = new SurfaceProfile(1.35f, 0.82f, 1.15f);
+        public SurfaceProfile Ice = new SurfaceProfile(0.45f, 1.12f, 0.55f);
+        [Tooltip("Rails are spline-locked, so TurnGrip is unused.")]
+        public SurfaceProfile Rail = new SurfaceProfile(0.15f, 1.05f, 1f);
+        [Tooltip("How fast handling blends to a new surface (1/s). Avoids a hard step at surface edges.")]
+        public float SurfaceBlendRate = 8f;
+
+        [Header("Wipeout")]
+        [Tooltip("Seconds of tumble before the rider recovers.")]
+        public float WipeoutDuration = 1.6f;
+        [Tooltip("Fraction of the current boost meter lost on a wipeout.")]
+        public float BailBoostDrain = 0.3f;
+
         [Header("Freshness")]
         [Tooltip("Score factor for the Nth repeat of a trick name (index 0 = first time). The last entry is the floor.")]
         public float[] FreshnessTiers = { 1f, 0.6f, 0.3f, 0.1f };
@@ -103,6 +118,17 @@ namespace Snowbound
         {
             float topMs = Mathf.Max(0.1f, topKmh / 3.6f);
             return gravity * Mathf.Sin(ReferenceSlopeDeg * Mathf.Deg2Rad) / (topMs * topMs);
+        }
+
+        public SurfaceProfile Profile(SurfaceType type)
+        {
+            switch (type)
+            {
+                case SurfaceType.Powder: return Powder;
+                case SurfaceType.Ice: return Ice;
+                case SurfaceType.Rail: return Rail;
+                default: return PackedSnow;
+            }
         }
 
         /// <summary>Score factor for a trick repeated <paramref name="repeats"/> times before (0 = first time).</summary>

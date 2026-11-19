@@ -12,17 +12,23 @@ namespace Snowbound
     {
         public BoardController Target;
 
+        /// <summary>Current camera FOV (diagnostics).</summary>
+        public float Fov => _cam != null ? _cam.fieldOfView : BaseFov;
+
         public float Distance = 7.5f;
         public float Height = 2.8f;
         public float LookAhead = 6f;
         public float PositionSharpness = 6f;
         public float RotationSharpness = 10f;
 
-        [Header("FOV")]
-        public float BaseFov = 62f;
-        public float SpeedFov = 10f;
-        public float BoostFov = 12f;
-        public float IgniteFov = 8f;
+        [Header("FOV (GDD §1.1: 65° → 88° in IGNITE)")]
+        public float BaseFov = 65f;
+        [Tooltip("Added at boost top speed, scaled by speed.")]
+        public float SpeedFov = 8f;
+        [Tooltip("Added while boosting.")]
+        public float BoostFov = 7f;
+        [Tooltip("Absolute FOV while IGNITE is active.")]
+        public float IgniteFov = 88f;
         public float FovSharpness = 4f;
 
         Camera _cam;
@@ -76,7 +82,7 @@ namespace Snowbound
             float speed01 = Mathf.Clamp01(Target.Speed / Target.MaxBoostSpeed);
             bool boosting = Target.Boost != null && Target.Boost.IsBoosting;
             bool ignite = Target.Boost != null && Target.Boost.IgniteActive;
-            float fov = BaseFov + SpeedFov * speed01 + (boosting ? BoostFov : 0f) + (ignite ? IgniteFov : 0f);
+            float fov = ignite ? IgniteFov : BaseFov + SpeedFov * speed01 + (boosting ? BoostFov : 0f);
             _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, fov, 1f - Mathf.Exp(-FovSharpness * dt));
         }
 

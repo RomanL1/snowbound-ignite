@@ -415,6 +415,7 @@ GameObject:
   - component: {fileID: 8561757331492707150}
   - component: {fileID: 9205788805659330644}
   - component: {fileID: 863715174565187642}
+  - component: {fileID: 5577502240153895135}
   m_Layer: 0
   m_Name: Rider
   m_TagString: Untagged
@@ -503,7 +504,7 @@ MonoBehaviour:
   Tuning: {fileID: 11400000, guid: 3cca63abdb05e4eceb91ff2ff688fa06, type: 2}
   Radius: 0.4
   Gravity: 22
-  StickAccel: 30
+  StickAccel: 35
   AlignSharpness: 12
   EdgeGrip: 7
   CarveConversion: 0.8
@@ -511,23 +512,24 @@ MonoBehaviour:
   BrakeDecel: 6
   PushSpeed: 12
   PushAccel: 4
-  BoostAccel: 14
+  BoostAccel: 18
   TurnRateLow: 150
   TurnRateHigh: 80
   OllieSpeed: 8
   SweetSpotTime: 0.66
   SweetSpotWidth: 0.06
   HeldMultiplier: 1.5
-  PeakMultiplier: 3
-  AirGravityMul: 1
-  SpinRate: 600
-  FlipRate: 420
+  PeakMultiplier: 3.3
+  AirGravity: 24
+  SpinRate: 540
+  FlipRate: 480
   SpinAccel: 3000
   AutoLevelRate: 5
-  CleanYawTolerance: 55
-  CleanPitchTolerance: 55
+  CleanTiltTolerance: 35
+  CleanYawTolerance: 40
+  LandingAssistHeight: 2.5
+  LandingAssistRate: 6
   RailMagnetRadius: 1.8
-  GrindFriction: 0.6
 --- !u!114 &5336546402381660360
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -594,6 +596,20 @@ MonoBehaviour:
   Boost: {fileID: 5336546402381660360}
   Trail: {fileID: 8531826848967460504}
   BoardRenderer: {fileID: 5343146514458828763}
+--- !u!114 &5577502240153895135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4746080969340381649}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 815c999f7d427475ebbd99ecf5ea63f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.SurfaceFX
+  Board: {fileID: 4449925672640777940}
+  Material: {fileID: 2100000, guid: 5d4918d78e5624714ae77b5b343a77d6, type: 2}
 --- !u!1 &4833429555680342545
 GameObject:
   m_ObjectHideFlags: 0

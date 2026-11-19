@@ -13,7 +13,7 @@
 
 ### 1.1 Speed & Gravity Parameters
 * **Base Cruise Speed (No Tuck):** $75\text{ km/h}$ ($20.8\text{ m/s}$) on a $15^\circ$ downward slope.
-* **Tuck Top Speed (No Boost):** $105\text{ km/h}$ ($29.2\text{ m/s}$). Holding the Tuck input lowers the rider's center of mass, reduces aerodynamic drag by $35\%$, and reduces turn responsiveness by $40\%$.
+* **Tuck Top Speed (No Boost):** $105\text{ km/h}$ ($29.2\text{ m/s}$). Holding the Tuck input lowers the rider's center of mass, reduces aerodynamic drag by about $49\%$ (whatever the $75 \rightarrow 105\text{ km/h}$ targets require on the $15^\circ$ slope), and reduces turn responsiveness by $40\%$.
 * **Standard Boost Top Speed:** $135\text{ km/h}$ ($37.5\text{ m/s}$) with an instantaneous acceleration impulse of $+18\text{ m/s}^2$.
 * **IGNITE Mode Top Speed:** $155\text{ km/h}$ ($43.1\text{ m/s}$) with persistent fiery trail VFX and dynamic camera FOV widening ($65^\circ \rightarrow 88^\circ$).
 * **Sticky Slope Gravity:** Downward normal force scales with slope angle ($35\text{ m/s}^2$ grounded vs. $24\text{ m/s}^2$ airborne) so the rider hugs undulating terrain instead of unintentionally bouncing off small bumps.
@@ -27,10 +27,11 @@
 | **Metal / Wood Rail** | $0.15\times$ | $105\%$ | Spline-locked | Metallic grind sparks; rhythmic clatter |
 
 ### 1.3 Jump, Air Control & Auto-Leveling
-* **Pre-Wind (Ollie Charge):** Holding Jump compresses the rider's knees for up to $0.45\text{ s}$, scaling vertical launch impulse from $8\text{ m/s}$ (tap) to $14.5\text{ m/s}$ (full charge).
+* **Pre-Wind (Ollie Charge):** Holding Jump compresses the rider's knees, building a charge multiplier that rises from $\times 1$ (tap) to $\times 1.5$ at the $0.66\text{ s}$ sweet spot. Releasing exactly on the sweet spot (a narrow $\sim 0.06\text{ s}$ window) gives a **Perfect Pop** of $\times 3.3$; holding past it falls back to $\times 1.5$. Launch speed is $8\text{ m/s} \times \sqrt{\text{multiplier}}$: $8\text{ m/s}$ tap, $\approx 9.8\text{ m/s}$ held, $14.5\text{ m/s}$ Perfect Pop. Jump height scales linearly with the multiplier.
 * **Air Rotations:**
   * **Spins (Yaw):** $540^\circ/\text{sec}$ base angular velocity (scales with rider's *Trick* stat).
   * **Flips (Pitch/Roll):** $480^\circ/\text{sec}$ base angular velocity.
+  * Both rates scale by $\sqrt{\text{charge multiplier}}$ of the pop (up to $\approx \times 1.8$ on a Perfect Pop).
 * **Landing Tolerance & Auto-Level:** When within $2.5\text{ m}$ of the ground while descending, the board smoothly auto-levels if pitch/roll are within $\pm 35^\circ$ of the slope normal and yaw is within $\pm 40^\circ$ of travel direction.
 * **Wipeout (Bail) Condition:** Landing outside the $\pm 35^\circ / \pm 40^\circ$ tolerance triggers a ragdoll/tumble wipeout ($1.6\text{ s}$ recovery), forfeiting the active unbanked combo and draining $30\%$ of the current Boost Meter.
 

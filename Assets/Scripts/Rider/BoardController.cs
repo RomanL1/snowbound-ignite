@@ -12,6 +12,9 @@ namespace Snowbound
         public float AirTime;
         public float SpinDegrees;   // signed total yaw rotated in the air
         public float FlipDegrees;   // signed total pitch rotated in the air
+        public float TiltError;     // deg between board up and ground normal at touchdown
+        public float YawError;      // deg between board and travel direction (fakie-aware)
+        public SurfaceType Surface;
     }
 
     /// <summary>
@@ -37,8 +40,10 @@ namespace Snowbound
         public float Radius = 0.4f;
 
         [Header("Ground")]
+        [Tooltip("Gravity along the slope while grounded. Speed-target drag is derived from it.")]
         public float Gravity = 22f;            // stronger than real for arcade weight
-        public float StickAccel = 30f;         // sticky gravity into the slope
+        [Tooltip("Sticky gravity into the slope while grounded (GDD 35 m/s²).")]
+        public float StickAccel = 35f;
         public float AlignSharpness = 12f;
         public float EdgeGrip = 7f;
         [Range(0, 1)] public float CarveConversion = 0.8f;
@@ -46,7 +51,8 @@ namespace Snowbound
         public float BrakeDecel = 6f;
         public float PushSpeed = 12f;
         public float PushAccel = 4f;
-        public float BoostAccel = 14f;
+        [Tooltip("Boost acceleration (GDD +18 m/s²).")]
+        public float BoostAccel = 18f;
         public float TurnRateLow = 150f;
         public float TurnRateHigh = 80f;
 
@@ -59,21 +65,31 @@ namespace Snowbound
         public float SweetSpotWidth = 0.06f;
         [Tooltip("Multiplier reached by a plain hold up to the sweet spot, and the cap when held past it.")]
         public float HeldMultiplier = 1.5f;
-        [Tooltip("Multiplier for a release exactly on the sweet spot.")]
-        public float PeakMultiplier = 3f;
+        [Tooltip("Multiplier for a release exactly on the sweet spot. 3.3 gives the GDD's 14.5 m/s full-charge pop.")]
+        public float PeakMultiplier = 3.3f;
 
         [Header("Air")]
-        public float AirGravityMul = 1.0f;
-        public float SpinRate = 600f;
-        public float FlipRate = 420f;
+        [Tooltip("Gravity while airborne (GDD 24 m/s²).")]
+        public float AirGravity = 24f;
+        [Tooltip("Base spin rate (deg/s) of an uncharged pop. Scales with sqrt of the charge multiplier.")]
+        public float SpinRate = 540f;
+        [Tooltip("Base flip rate (deg/s) of an uncharged pop. Scales with sqrt of the charge multiplier.")]
+        public float FlipRate = 480f;
         public float SpinAccel = 3000f;
         public float AutoLevelRate = 5f;
-        public float CleanYawTolerance = 55f;
-        public float CleanPitchTolerance = 55f;
+
+        [Header("Landing")]
+        [Tooltip("Max angle (deg) between the board's up and the ground normal for a clean landing (pitch/roll).")]
+        public float CleanTiltTolerance = 35f;
+        [Tooltip("Max angle (deg) between the board and the travel direction for a clean landing. Fakie counts.")]
+        public float CleanYawTolerance = 40f;
+        [Tooltip("Height (m) below which a descending board inside tolerance auto-levels to the ground normal.")]
+        public float LandingAssistHeight = 2.5f;
+        [Tooltip("How fast (1/s) the landing assist blends in.")]
+        public float LandingAssistRate = 6f;
 
         [Header("Rails")]
         public float RailMagnetRadius = 1.8f;
-        public float GrindFriction = 0.6f;
 
         // ---- speed targets (from RiderTuning, m/s) ----
         public float CruiseDrag => RiderTuning.OrDefault(Tuning).DragFor(RiderTuning.OrDefault(Tuning).CruiseKmh, Gravity);
@@ -121,6 +137,12 @@ namespace Snowbound
         /// <summary>Name of the last collider hit (diagnostics).</summary>
         public string LastCollider { get; private set; } = "";
         public Vector3 Heading => _heading;
+        /// <summary>Surface under the board (Rail while grinding). Kept from the last contact while airborne.</summary>
+        public SurfaceType Surface { get; private set; } = SurfaceType.PackedSnow;
+        /// <summary>Handling modifiers in effect, blended toward the current surface's profile.</summary>
+        public SurfaceProfile SurfaceHandling => _handling;
+        /// <summary>0..1 blend of the landing auto-level assist (diagnostics / visuals).</summary>
+        public float LandingAssist => _assist;
 
         /// <summary>Set by the trick system while an uncompletable move (uber) is in progress: landing = bail.</summary>
         public bool LandingBlocked { get; set; }
@@ -137,6 +159,15 @@ namespace Snowbound
         bool _prevJumpHeld, _hardImpact;
         Rail _rail;
         float _railS, _railSign, _grindSpeed;
+        SurfaceProfile _handling = new SurfaceProfile(1f, 1f, 1f);
+        Quaternion _airBaseRot = Quaternion.identity;
+        Vector3 _belowNormal = Vector3.up;
+        float _assist;
+        Vector3 _wantedSlide;
+        int _pinnedSteps;
+        bool _wallContact;
+
+        RiderTuning T => RiderTuning.OrDefault(Tuning);
 
         void Awake()
         {
@@ -181,6 +212,7 @@ namespace Snowbound
             _groundIgnore -= dt;
             _railCooldown -= dt;
             _stagger -= dt;
+            Unpin();
 
             switch (State)
             {
@@ -190,6 +222,25 @@ namespace Snowbound
                 case RiderState.Wipeout: TickWipeout(dt); break;
             }
             _hardImpact = false;
+            _wantedSlide = _rb.isKinematic ? Vector3.zero : Vector3.ProjectOnPlane(_rb.linearVelocity, _groundNormal);
+        }
+
+        /// <summary>
+        /// PhysX CCD can pin a ContinuousDynamic body that starts a step overlapping a collider (e.g. after a high-speed
+        /// bail onto a kicker face): every sweep hits at distance 0 and the body never moves again. Detect "asked to
+        /// slide along the surface, got no motion at all" for a few steps and lift the rider clear.
+        /// </summary>
+        void Unpin()
+        {
+            if (_rb.isKinematic) { _pinnedSteps = 0; return; }
+            // A rider pressed against a wall or tree is blocked, not pinned.
+            bool pinned = !_wallContact && _wantedSlide.sqrMagnitude > 0.05f * 0.05f && _rb.linearVelocity.sqrMagnitude < 1e-6f;
+            _wallContact = false;
+            _pinnedSteps = pinned ? _pinnedSteps + 1 : 0;
+            if (_pinnedSteps < 10) return;
+            _pinnedSteps = 0;
+            _rb.position += _groundNormal * 0.3f;
+            Debug.Log($"[Snowbound] unpinned {name} on '{LastCollider}' (state {State})");
         }
 
         // ------------------------------------------------------------------ grounded
@@ -206,6 +257,8 @@ namespace Snowbound
             _groundNormal = Vector3.Slerp(_groundNormal, hit.normal, 1f - Mathf.Exp(-20f * dt)).normalized;
             Vector3 n = _groundNormal;
             HeightAboveGround = 0f;
+            BlendSurface(Snowbound.Surface.Of(hit.collider), dt);
+            var sp = _handling;
 
             // Momentum preservation: re-project onto the surface, restore magnitude lost to solver on transitions.
             Vector3 v = _rb.linearVelocity;
@@ -219,7 +272,8 @@ namespace Snowbound
             float speed01 = Mathf.Clamp01(speed / MaxSpeed);
 
             // Carving: rotate heading.
-            float turnRate = Mathf.Lerp(TurnRateLow, TurnRateHigh, speed01) * (IsBraking ? 1.35f : IsTucking ? 0.6f : 1f);
+            // Tuck: -40% turn responsiveness (GDD §1.1). Surface grip scales turning and edge hold.
+            float turnRate = Mathf.Lerp(TurnRateLow, TurnRateHigh, speed01) * (IsBraking ? 1.35f : IsTucking ? 0.6f : 1f) * sp.TurnGrip;
             _heading = Quaternion.AngleAxis(input.Move.x * turnRate * dt, Vector3.up) * _heading;
 
             Vector3 fwd = Vector3.ProjectOnPlane(_heading, n).normalized;
@@ -234,7 +288,7 @@ namespace Snowbound
             // Edge grip converts lateral slide into forward speed.
             float fwdSpeed = Vector3.Dot(v, fwd);
             float lateral = Vector3.Dot(v, right);
-            float newLateral = lateral * Mathf.Exp(-EdgeGrip * (IsBraking ? 0.5f : 1f) * dt);
+            float newLateral = lateral * Mathf.Exp(-EdgeGrip * sp.TurnGrip * (IsBraking ? 0.5f : 1f) * dt);
             fwdSpeed += (Mathf.Abs(lateral) - Mathf.Abs(newLateral)) * CarveConversion * Mathf.Sign(fwdSpeed + 1e-3f) * (IsBraking ? 0f : 1f);
             v = fwd * fwdSpeed + right * newLateral;
 
@@ -248,10 +302,9 @@ namespace Snowbound
 
             // Drag.
             speed = v.magnitude;
-            float k = IsBraking ? BrakeDrag : IsTucking ? TuckDrag : CruiseDrag;
+            float k = (IsBraking ? BrakeDrag : IsTucking ? TuckDrag : CruiseDrag) * sp.Friction;
             float decel = k * speed * speed + (IsBraking ? BrakeDecel : 0f);
-            bool ignite = Boost != null && Boost.IgniteActive;
-            float cap = ignite ? MaxIgniteSpeed : boosting ? MaxBoostSpeed : MaxSpeed;
+            float cap = SpeedCap(boosting) * sp.MaxSpeed;
             if (speed > cap) decel += (speed - cap) * 2f;
             if (speed > 1e-3f) v = v / speed * Mathf.Max(0f, speed - decel * dt);
 
@@ -277,6 +330,19 @@ namespace Snowbound
             {
                 _chargeTime = 0f;
             }
+        }
+
+        float SpeedCap(bool boosting)
+        {
+            bool ignite = Boost != null && Boost.IgniteActive;
+            return ignite ? MaxIgniteSpeed : boosting ? MaxBoostSpeed : MaxSpeed;
+        }
+
+        void BlendSurface(SurfaceType type, float dt)
+        {
+            Surface = type;
+            var t = T;
+            _handling = SurfaceProfile.Lerp(_handling, t.Profile(type), 1f - Mathf.Exp(-t.SurfaceBlendRate * dt));
         }
 
         /// <summary>
@@ -314,6 +380,7 @@ namespace Snowbound
             AirYaw = 0f;
             AirPitch = 0f;
             _spinVel = _flipVel = 0f;
+            _assist = 0f;
             IsTucking = IsBraking = false;
             _groundIgnore = jumped ? 0.2f : 0.1f;
             Vector3 v = _rb.linearVelocity;
@@ -326,15 +393,16 @@ namespace Snowbound
         {
             AirTime += dt;
             Vector3 v = _rb.linearVelocity;
-            v += Vector3.down * Gravity * AirGravityMul * dt;
+            v += Vector3.down * AirGravity * dt;
             if (Boost != null && Boost.IsBoosting) v += _airHeading * (BoostAccel * 0.25f) * dt;
             // A touch of air steering keeps lines correctable.
             v += Vector3.Cross(Vector3.up, _airHeading) * input.Move.x * 1.5f * dt;
             _rb.linearVelocity = v;
 
             // Spin (yaw) — magnetised to the nearest 180 when released.
-            // Charged pops spin and flip faster.
-            float spinRate = SpinRate * AirMultiplier, flipRate = FlipRate * AirMultiplier, accel = SpinAccel * AirMultiplier;
+            // Charged pops spin and flip faster, by sqrt of the multiplier like the pop speed (×3.3 peak → ~×1.8 rate).
+            float rateMul = Mathf.Sqrt(Mathf.Max(1f, AirMultiplier));
+            float spinRate = SpinRate * rateMul, flipRate = FlipRate * rateMul, accel = SpinAccel * rateMul;
             if (Mathf.Abs(input.Move.x) > 0.25f)
                 _spinVel = Mathf.MoveTowards(_spinVel, input.Move.x * spinRate, accel * dt);
             else
@@ -350,15 +418,21 @@ namespace Snowbound
             AirPitch += _flipVel * dt;
             _takeoffTilt = Quaternion.Slerp(_takeoffTilt, Quaternion.identity, 1f - Mathf.Exp(-AutoLevelRate * dt));
 
-            var rot = Quaternion.AngleAxis(AirYaw, Vector3.up)
-                      * Quaternion.LookRotation(_airHeading, Vector3.up)
-                      * Quaternion.AngleAxis(AirPitch, Vector3.right)
-                      * _takeoffTilt;
-            _rb.MoveRotation(rot);
+            _airBaseRot = Quaternion.AngleAxis(AirYaw, Vector3.up)
+                          * Quaternion.LookRotation(_airHeading, Vector3.up)
+                          * Quaternion.AngleAxis(AirPitch, Vector3.right)
+                          * _takeoffTilt;
 
-            HeightAboveGround = Physics.Raycast(_rb.position, Vector3.down, out var down, 200f, GroundMask, QueryTriggerInteraction.Ignore)
-                ? Mathf.Max(0f, down.distance - Radius)
-                : 200f;
+            bool groundBelow = Physics.Raycast(_rb.position, Vector3.down, out var down, 200f, GroundMask, QueryTriggerInteraction.Ignore);
+            HeightAboveGround = groundBelow ? Mathf.Max(0f, down.distance - Radius) : 200f;
+            if (groundBelow) _belowNormal = down.normal;
+
+            // Landing assist (GDD §1.3): descending within LandingAssistHeight and inside tolerance → level to the slope.
+            bool assist = groundBelow && v.y < 0f && HeightAboveGround < LandingAssistHeight && !LandingBlocked
+                          && EvaluateLanding(_airBaseRot, _belowNormal, v, out _, out _, out _);
+            _assist = Mathf.MoveTowards(_assist, assist ? 1f : 0f, LandingAssistRate * dt);
+            var level = Quaternion.FromToRotation(_airBaseRot * Vector3.up, _belowNormal);
+            _rb.MoveRotation(Quaternion.Slerp(Quaternion.identity, level, _assist) * _airBaseRot);
 
             if (TryRailSnap(false)) return;
 
@@ -368,15 +442,19 @@ namespace Snowbound
 
         void Land(RaycastHit hit)
         {
-            float yawWrapped = Mathf.DeltaAngle(0f, AirYaw);
-            bool fakie = Mathf.Abs(yawWrapped) > 90f;
-            float yawErr = fakie ? 180f - Mathf.Abs(yawWrapped) : Mathf.Abs(yawWrapped);
-            float pitchErr = Mathf.Abs(Mathf.DeltaAngle(0f, AirPitch));
-            bool clean = yawErr < CleanYawTolerance && pitchErr < CleanPitchTolerance && !LandingBlocked;
+            // Judge the rider's own orientation (before the cosmetic assist) against the surface actually hit.
+            bool clean = EvaluateLanding(_airBaseRot, hit.normal, _rb.linearVelocity, out float tiltErr, out float yawErr, out bool fakie)
+                         && !LandingBlocked;
+            var surface = Snowbound.Surface.Of(hit.collider);
 
-            var info = new LandingInfo { Clean = clean, Fakie = fakie, AirTime = AirTime, SpinDegrees = AirYaw, FlipDegrees = AirPitch };
+            var info = new LandingInfo
+            {
+                Clean = clean, Fakie = fakie, AirTime = AirTime, SpinDegrees = AirYaw, FlipDegrees = AirPitch,
+                TiltError = tiltErr, YawError = yawErr, Surface = surface,
+            };
 
             _groundNormal = hit.normal;
+            Surface = surface;
             Vector3 v = _rb.linearVelocity;
             Vector3 vPlane = Vector3.ProjectOnPlane(v, hit.normal);
             // Forgiving: convert part of the impact into forward speed.
@@ -391,12 +469,29 @@ namespace Snowbound
             if (!clean) Bail();
         }
 
+        /// <summary>
+        /// GDD §1.3 landing rule: board up within <see cref="CleanTiltTolerance"/> of the ground normal (pitch/roll) and
+        /// board direction within <see cref="CleanYawTolerance"/> of travel, either way round (fakie).
+        /// </summary>
+        public bool EvaluateLanding(Quaternion boardRot, Vector3 groundNormal, Vector3 velocity,
+            out float tiltError, out float yawError, out bool fakie)
+        {
+            tiltError = Vector3.Angle(boardRot * Vector3.up, groundNormal);
+            Vector3 travel = Vector3.ProjectOnPlane(velocity, groundNormal);
+            if (travel.sqrMagnitude < 1f) travel = Vector3.ProjectOnPlane(_airHeading, groundNormal);
+            Vector3 board = Vector3.ProjectOnPlane(boardRot * Vector3.forward, groundNormal);
+            float yaw = board.sqrMagnitude > 1e-4f ? Vector3.Angle(board, travel) : 90f;
+            fakie = yaw > 90f;
+            yawError = fakie ? 180f - yaw : yaw;
+            return tiltError <= CleanTiltTolerance && yawError <= CleanYawTolerance;
+        }
+
         // ------------------------------------------------------------------ wipeout
         public void Bail()
         {
             if (State == RiderState.Grinding) LeaveRail();
             State = RiderState.Wipeout;
-            _wipeoutTimer = 1.3f;
+            _wipeoutTimer = T.WipeoutDuration;
             _rb.linearVelocity *= 0.4f;
             _lastGroundSpeed = 0f;
             _chargeTime = 0f;
@@ -459,6 +554,8 @@ namespace Snowbound
             _railSign = along >= 0f ? 1f : -1f;
             _grindSpeed = Mathf.Max(Mathf.Abs(along), 8f);
             GrindTime = 0f;
+            Surface = SurfaceType.Rail;
+            _handling = T.Profile(SurfaceType.Rail);
             IsBoardslide = Mathf.Abs(CurrentInput.Move.x) > 0.5f;
             _kinematicVelocity = rail.Direction * _railSign * _grindSpeed;
             _rb.isKinematic = true;
@@ -471,9 +568,14 @@ namespace Snowbound
         {
             Vector3 dir = _rail.Direction * _railSign;
             GrindTime += dt;
-            _grindSpeed += (Vector3.Dot(Vector3.down * Gravity, dir) - GrindFriction) * dt;
-            if (Boost != null && Boost.IsBoosting) _grindSpeed += BoostAccel * 0.5f * dt;
-            _grindSpeed = Mathf.Clamp(_grindSpeed, 4f, MaxBoostSpeed);
+            // Rail: cruise drag × rail friction (0.15×), top speed × 1.05 (GDD §1.2).
+            var rail = _handling;
+            bool boosting = Boost != null && Boost.IsBoosting;
+            _grindSpeed += (Vector3.Dot(Vector3.down * Gravity, dir) - CruiseDrag * rail.Friction * _grindSpeed * _grindSpeed) * dt;
+            if (boosting) _grindSpeed += BoostAccel * 0.5f * dt;
+            float cap = SpeedCap(boosting) * rail.MaxSpeed;
+            if (_grindSpeed > cap) _grindSpeed -= (_grindSpeed - cap) * 2f * dt;
+            _grindSpeed = Mathf.Max(_grindSpeed, 4f);
             _railS += _railSign * _grindSpeed * dt;
             _kinematicVelocity = dir * _grindSpeed;
 
@@ -537,6 +639,12 @@ namespace Snowbound
             {
                 if (Vector3.Dot(cp.normal, Vector3.up) < 0.35f) { _hardImpact = true; break; }
             }
+        }
+
+        void OnCollisionStay(Collision c)
+        {
+            for (int i = 0; i < c.contactCount; i++)
+                if (Vector3.Dot(c.GetContact(i).normal, Vector3.up) < 0.35f) { _wallContact = true; return; }
         }
 
         // ------------------------------------------------------------------ helpers

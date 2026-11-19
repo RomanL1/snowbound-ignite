@@ -46,6 +46,8 @@ namespace Snowbound.EditorTools
             Mat("Pine", new Color(0.12f, 0.36f, 0.3f), 0.1f);
             Mat("Finish", new Color(1f, 0.3f, 0.1f), 0.3f);
             Mat("Wall", new Color(0.62f, 0.72f, 0.86f), 0.1f);
+            Mat("Powder", new Color(1f, 1f, 1f), 0.05f);
+            Mat("Ice", new Color(0.55f, 0.82f, 1f), 0.95f, 0.1f);
             Mat("RiderPlayer", new Color(0.95f, 0.18f, 0.2f), 0.4f);
             Mat("RiderKaito", new Color(0.55f, 0.25f, 0.95f), 0.4f);
             Mat("RiderMira", new Color(0.2f, 0.85f, 0.45f), 0.4f);
@@ -117,6 +119,11 @@ namespace Snowbound.EditorTools
             Box("EndWall", ct, new Vector3(0, 3f, SlabLength - 29f), new Vector3(HalfWidth * 2f + 4f, 8f, 2f), "Wall");
             Box("StartLine", ct, new Vector3(0, 0.01f, 14f), new Vector3(HalfWidth * 2f, 0.02f, 0.6f), "Gate", collider: false);
 
+            // Surfaces (GDD §1.2). Overlays sit 5 mm proud of the slab so the ground probe hits them first; the step is
+            // far below the board radius, so it never registers as a wall hit.
+            SurfacePatch("Powder_Open", ct, 450f, 600f, SurfaceType.Powder, "Powder");
+            SurfacePatch("Ice_KickerL", ct, 690f, 768f, SurfaceType.Ice, "Ice");
+
             // Carving section 1: slalom gates.
             for (int i = 0; i < 6; i++)
             {
@@ -173,7 +180,7 @@ namespace Snowbound.EditorTools
             // Camera.
             cam.farClipPlane = 1500f;
             cam.nearClipPlane = 0.1f;
-            cam.fieldOfView = 62f;
+            cam.fieldOfView = 65f;
             cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             cam.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             var arcade = cam.gameObject.AddComponent<ArcadeCamera>();
@@ -276,6 +283,9 @@ namespace Snowbound.EditorTools
             fx.Boost = boost;
             fx.Trail = trail;
             fx.BoardRenderer = boardMesh.GetComponent<Renderer>();
+            var surfaceFx = root.AddComponent<SurfaceFX>();
+            surfaceFx.Board = board;
+            surfaceFx.Material = trailMat;
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
@@ -335,6 +345,13 @@ namespace Snowbound.EditorTools
             Box($"{name}_Lip", course, start + new Vector3(0, h + 0.01f, length - 0.3f), new Vector3(width, 0.04f, 0.6f), "KickerLip",
                 rot: null, collider: false).transform.localRotation = Quaternion.Euler(-angleDeg, 0, 0);
             return start.z + length;
+        }
+
+        static void SurfacePatch(string name, Transform course, float z0, float z1, SurfaceType type, string mat)
+        {
+            const float top = 0.005f, thick = 0.5f;
+            var go = Box(name, course, new Vector3(0, top - thick / 2f, (z0 + z1) / 2f), new Vector3(HalfWidth * 2f, thick, z1 - z0), mat);
+            go.AddComponent<Surface>().Type = type;
         }
 
         static void RailObj(string name, Transform course, Vector3 centre, float length)

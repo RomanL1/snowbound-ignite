@@ -7,11 +7,11 @@ Status legend: ✅ done in greybox · 🟡 partial · ⬜ not started
 
 ---
 
-## Current state (greybox vertical slice, commits `25d802c`, `0d3bf1b`)
+## Current state (greybox vertical slice, through `33acb9d`)
 
 Working: BoardController (grounded/air/grind/wipeout states, sticky gravity, carving, tuck/brake, ollie charge, auto-level landings, rails), BoostManager (meter, uber state, IGNITE lock), TrickSystem (spins/flips, grabs, combo banking, freshness decay, 6-letter I-G-N-I-T-E, uber tricks), RivalSystem + GrudgeBook (shove, AI steering), GameModeManager (Race / Showoff / Freeride / World Circuit ordering), HUD, ArcadeCamera, IgniteFX, AutoTestHarness, greybox builder.
 
-Baseline committed in `bc65593`. Speeds and freshness now follow the GDD via `RiderTuning` (Open Decisions 1–2 resolved). Tuning changes are uncommitted until reviewed.
+Baseline committed in `bc65593`. Speeds and freshness follow the GDD via `RiderTuning` (Open Decisions 1–2 resolved). Since Phase 0: timed jump charge (`17757b6`), Esc settings menu (`cdbf798`), procedural placeholder SFX (`7d42c54`), latched Uber State + HUD meter column (`33acb9d`).
 
 ---
 
@@ -32,15 +32,17 @@ Goal: one clean baseline and one place for numbers.
 
 Goal: the board feels right before anything else is built on top of it.
 
-- ⬜ **Surface material system.** Packed Snow (1.0×), Deep Powder (1.35× friction, 82% max speed, 115% turn grip, particle plume), Blue Ice (0.45× friction, 112% max speed, 55% grip, spark SFX), Rail (0.15×, spline-locked). Surfaces tagged per collider; BoardController reads a `SurfaceProfile`.
-- 🟡 **Speed model.** Verify cruise / tuck / boost / IGNITE tops against the tuning config; apply tuck drag −35% and turn responsiveness −40%; boost impulse +18 m/s². *(Tops now set from GDD via `RiderTuning`. Harness: ground speed peaked ~151 km/h in IGNITE, under 155. Air speed is uncapped and reached 165 km/h on a kicker. Conflict: 105 vs 75 km/h tops imply ~−49% tuck drag, not −35%. Pick one in playtest.)*
-- 🟡 **Sticky gravity.** Grounded 35 m/s² vs airborne 24 m/s² normal-force scaling with slope.
-- 🟡 **Ollie charge.** 0.45 s charge scaling launch 8 → 14.5 m/s (verify current curve).
-- ⬜ **Air rotation.** Spin base 540°/s and flip base 480°/s, scaled by the *Trick* stat (depends on Phase 5 roster data; stub with a constant first).
-- 🟡 **Landing & wipeout.** Enforce ±35° pitch/roll and ±40° yaw tolerance within 2.5 m of ground; wipeout = 1.6 s ragdoll/tumble recovery, forfeit unbanked combo, drain 30% boost.
-- ⬜ **Camera.** FOV 65° → 88° tied to IGNITE; verify landing shake and speed scaling.
+- ✅ **Surface material system.** `Surface` tag per collider (default packed snow); BoardController blends to the `SurfaceProfile` in `RiderTuning`: Packed 1.0×, Powder 1.35× drag / 82% top / 115% grip, Ice 0.45× / 112% / 55%, Rail 0.15× drag / 105% top. Greybox: powder band 450–600 m, ice strip 690–768 m before `Kicker_L`. Placeholder `SurfaceFX` particles (spray, powder plume, ice and rail sparks); surface audio stays in Phase 6.
+- ✅ **Speed model.** GDD tops via `RiderTuning`; tuck drag derived from the 75 → 105 km/h targets (~−49%, GDD text updated); tuck turn −40%; boost accel 18 m/s². *(Harness: ground ≤ ~151 km/h on ice while boosting. Air speed is uncapped, ~168 km/h off `Kicker_L` from the ice.)*
+- ✅ **Sticky gravity.** `StickAccel` 35 m/s² into the slope while grounded, air gravity 24 m/s²; slope gravity stays 22 so speed-target drag is unchanged.
+- ✅ **Ollie charge.** Timed sweet-spot curve kept: ×1.5 held, ×3.3 Perfect Pop at 0.66 s → 8 / ~9.8 / 14.5 m/s pop. GDD updated to describe it.
+- ✅ **Air rotation.** Spin 540°/s, flip 480°/s base, × √charge multiplier (~×1.8 on a Perfect Pop). *Trick* stat scaling waits for Phase 5.
+- ✅ **Landing & wipeout.** `EvaluateLanding`: ±35° tilt to ground normal, ±40° yaw to travel (fakie OK), on the rider's own orientation. Landing assist levels to the slope below 2.5 m when inside tolerance. Wipeout 1.6 s, combo lost, −30% of current boost (`RiderTuning.WipeoutDuration`, `BailBoostDrain`). Also fixed: CCD could pin a rider after a bail onto a kicker face (`BoardController.Unpin`).
+- ✅ **Camera.** FOV 65° base, + speed and boost (max ~80°), 88° in IGNITE. Landing shake unchanged.
 
-**Exit criteria:** a player can carve, charge, jump, and land across all four surfaces with consistent feel; wipeout triggers at the stated tolerance.
+Harness: `-checks all` now also runs `surfaces` (packed, powder, ice and rail all ridden) and `landing` (tolerance edges ±1° accept/reject); 6/6 pass in ~120 s.
+
+**Exit criteria:** a player can carve, charge, jump, and land across all four surfaces with consistent feel; wipeout triggers at the stated tolerance. 🟡 *Headless checks pass; "consistent feel" needs a windowed playtest (ice approach into `Kicker_L` is now a real bail risk at speed).*
 
 ---
 
@@ -52,9 +54,10 @@ Goal: scoring and boost loop matches the GDD exactly, so later content can be tu
 - ⬜ **Trick values.** Spins 180°→900°+ (500 / 1200 / 2200 / 3500 / 5000 pts); off-axis/rodeo/misty +50%; grabs 800 pts/s (tweaked 1400 pts/s); rail grinds 1000 pts/s + 1× multiplier per transition.
 - ⬜ **Flatland manual/press.** Nose/tail buttering keeps the combo alive up to 3.0 s on flat snow. Needs Right Stick / `I` / `M` input.
 - 🟡 **Freshness decay.** GDD tiers (100 / 60 / 30 / 10%) in `RiderTuning.FreshnessTiers`. Still missing: "3 distinct tricks refreshes older tier by +1".
-- 🟡 **Combo banking.** Banked = (Σ base × freshness) × chain multiplier; combo banks after 1.2 s grounded window; lost on bail.
+- 🟡 **Combo banking.** Banked = (Σ base × freshness) × chain multiplier; combo banks after 1.2 s grounded window; lost on bail. *(`17757b6`: combo window is 20 s of riding without a trick; bails and shoves end it immediately. Diverges from GDD 1.2 s; confirm in playtest.)*
 - 🟡 **I-G-N-I-T-E letters.** Letters 1–5: +2% permanent top speed each, +35 boost refill on landing. Letter 6 → IGNITE mode. *(Speed bonus and refill not yet confirmed in code.)*
 - ⬜ **Tier-2 Ignite Uber.** Signature move per character, 25,000 base pts, IGNITE only. Needs a placeholder animation for greybox.
+- ✅ **Uber State latch.** Full boost meter latches Uber State; holds while the meter drains until a bail, a shove, or `UberIdleTimeout` without an uber landing. Uber bail cost 0.5. HUD shows uber/combo timers. *(`33acb9d`)*
 - 🟡 **IGNITE mode.** Infinite boost (meter locked at 100%), plasma trail, Ignite Uber access, aggressive aura (touch-to-knock while boosting).
 
 **Exit criteria:** a scripted run hits every point value above in the harness; I-G-N-I-T-E completes once per run and grants IGNITE.
@@ -104,7 +107,7 @@ Goal: shove and grudge create the race's personality.
 - 🟡 **Audio foundation.** Mixer with music, SFX, wind, and foley buses. *(Placeholder procedural SFX in `Scripts/Audio`: wind/carve/grind/boost loops, jump/land/bail/shove, trick/combo/IGNITE cues, countdown; master volume in the Esc menu. No mixer, music or real clips yet.)*
 - ⬜ **Dynamic ducking.** Launching >6 m above terrain applies low-pass to the breakbeat track; restores to 100% on landing.
 - ⬜ **Surface SFX/VFX.** Powder plume, ice scrape/sparks, rail clatter and grind sparks, per surface.
-- 🟡 **HUD.** Top-left position/score, top-right speed + vertical elevation radar with rival icons (red pulse on Nemesis), boost arc with cyan → gold → plasma-white color states, trick ticker with FRESH!/STALE badges and live multiplier. *(Radar and color states still to confirm.)*
+- 🟡 **HUD.** Top-left position/score, top-right speed + vertical elevation radar with rival icons (red pulse on Nemesis), boost arc with cyan → gold → plasma-white color states, trick ticker with FRESH!/STALE badges and live multiplier. *(`33acb9d`: right-hand meter column with IGNITE arc, vertical boost bar, combo/uber timers. Radar and color states still to confirm.)*
 - ⬜ **Ignite visuals.** Fiery trail VFX on IGNITE/boost; I-G-N-I-T-E letter flame shaders; flames bridging all six letters at completion.
 
 **Exit criteria:** HUD matches GDD §7 at 1080p and on a 14" MacBook Pro; audio ducking audible in playtest.
@@ -126,7 +129,7 @@ Greybox geometry stays the default until a track passes playtest; the builder re
 
 - ⬜ **Performance targets.** Stable frame pacing on M1 base model (fixed cap from `FramePacing`, verify on M-series Pro/Max). Profile with Metal System Trace.
 - ⬜ **Input.** Full keyboard and gamepad test pass (DualSense, Xbox controller). Remap menu.
-- ⬜ **Settings.** Display (windowed/fullscreen, Retina), audio levels, camera (FOV, shake), accessibility (reduced motion, colorblind-safe boost and freshness colors, subtitles for callouts).
+- 🟡 **Settings.** *(`cdbf798`, `7d42c54`: Esc menu pauses the game; vsync, frame cap 30–240, Low/Medium/High/Ultra quality presets on a runtime URP copy, master volume; persisted in PlayerPrefs.)* Still to do: display (windowed/fullscreen, Retina), audio levels, camera (FOV, shake), accessibility (reduced motion, colorblind-safe boost and freshness colors, subtitles for callouts).
 - ⬜ **Universal binary build** signed and notarized for macOS.
 - ⬜ **QA.** Full World Circuit run, crash soak, save migration test.
 
@@ -137,6 +140,8 @@ Greybox geometry stays the default until a track passes playtest; the builder re
 ## Open Decisions
 
 These conflict between the GDD and current code. Pick one before Phase 1 ends.
+
+**Phase 1 decisions (2026-11-19):** tuck top speed 105 km/h wins over the −35% drag figure; keep the timed sweet-spot ollie (GDD updated, Perfect Pop = 14.5 m/s); landing tolerance tightened to GDD ±35°/±40°; GDD 35/24 m/s² map to stick force and air gravity, slope gravity stays 22; 540/480°/s are base rates, scaled by √multiplier; rails use GDD 0.15× / 105%; combo window stays 20 s until Phase 2.
 
 1. ✅ **Base cruise / tuck speeds.** **Resolved: GDD values** (75 / 105 / 135 / 155 km/h) in `RiderTuning`; `ARCHITECTURE.md` updated.
 2. ✅ **Freshness decay.** **Resolved: GDD tiers** (100 / 60 / 30 / 10%, 4th+ floor) in `RiderTuning.FreshnessTiers`.

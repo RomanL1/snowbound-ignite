@@ -13,7 +13,9 @@ namespace Snowbound
     ///   -shot &lt;path&gt;@&lt;seconds&gt;  capture a screenshot (repeatable)
     ///   -loopcourse             warp the player back to the start after the finish (letters and score carry over),
     ///                           so long checks like "ignite" aren't cut short by the ~35 s greybox course
-    ///   -checks &lt;list&gt;        pass/fail checks, comma-separated or "all": lap, trick, combo, ignite.
+    ///   -checks &lt;list&gt;        pass/fail checks, comma-separated or "all": lap, trick, combo, ignite, surfaces, landing.
+    ///                           surfaces = rode packed snow, powder and ice and ground a rail; landing = the GDD
+    ///                           tolerance (±35° tilt, ±40° yaw) accepts/rejects synthetic orientations at the edges.
     ///                           Quits early once every check passes; exit code 0 = all passed, 1 = a check failed.
     ///                           "exit" is always implied: the harness must reach its own clean quit.
     /// </summary>
@@ -33,7 +35,11 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite" };
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing" };
+        readonly HashSet<SurfaceType> _surfaces = new HashSet<SurfaceType>();
+        bool? _landingRule;
+        ArcadeCamera _cam;
+        float _igniteFov;
 
         void Awake()
         {
@@ -78,7 +84,9 @@ namespace Snowbound
             }
 
             _board.OnLand += i => { if (i.Clean) _landings++; };
-            _board.OnLand += i => Debug.Log($"[AUTOTEST] land clean={i.Clean} air={i.AirTime:0.00}s yaw={i.SpinDegrees:0} pitch={i.FlipDegrees:0} uber={_tricks.IsUbering}");
+            _board.OnLand += i => Debug.Log($"[AUTOTEST] land clean={i.Clean} air={i.AirTime:0.00}s yaw={i.SpinDegrees:0} pitch={i.FlipDegrees:0} " +
+                                            $"tiltErr={i.TiltError:0} yawErr={i.YawError:0} surface={i.Surface} uber={_tricks.IsUbering}");
+            _cam = FindAnyObjectByType<ArcadeCamera>();
             _board.OnBail += () => _bails++;
             _board.OnGrindStart += _ => _grinds++;
             _tricks.OnIgniteLetter += i => { _letters = i + 1; Debug.Log($"[AUTOTEST] letter {TrickSystem.IgniteWord[i]} lit at t={Time.timeSinceLevelLoad:0.0}"); };
@@ -101,8 +109,18 @@ namespace Snowbound
         {
             float t = Time.timeSinceLevelLoad;
             _maxSpeed = Mathf.Max(_maxSpeed, _board.SpeedKmh);
+            if (_board.State == RiderState.Grounded || _board.State == RiderState.Grinding)
+            {
+                if (_surfaces.Add(_board.Surface)) Debug.Log($"[AUTOTEST] surface {_board.Surface} at t={t:0.0} speed={_board.SpeedKmh:0}kmh");
+            }
+            if (_boost.IgniteActive && _cam != null) _igniteFov = Mathf.Max(_igniteFov, _cam.Fov);
             if (_loopCourse) LoopCourse();
-            if (_cheatBoost && !_boost.IgniteActive && !_tricks.IsUbering && _board.State != RiderState.Air) _boost.Add(1f);
+            if (_cheatBoost && !_boost.IgniteActive && !_tricks.IsUbering && _board.State != RiderState.Air)
+            {
+                // After a bail/shove a full meter must dip before Uber State re-latches; a pinned meter never would.
+                if (!_boost.IsUberState && _boost.Meter >= 0.999f) _boost.Drain(0.05f);
+                else _boost.Add(1f);
+            }
 
             _logTimer -= Time.deltaTime;
             if (_logTimer <= 0f)
@@ -111,6 +129,7 @@ namespace Snowbound
                 Debug.Log($"[AUTOTEST] t={t:0.0} state={_board.State} speed={_board.SpeedKmh:0}kmh boost={_boost.Meter:0.00} " +
                           $"score={_tricks.TotalScore} combo={_tricks.ComboScore}x{_tricks.Multiplier:0.0} letters={_tricks.LettersLit} " +
                           $"pos={LocalPos(_board.transform.position)} n.y={_board.GroundNormal.y:0.00} kin={_board.IsKinematic} hit='{_board.LastCollider}' " +
+                          $"vel={_board.Velocity} surf={_board.Surface} jump={_board.CurrentInput.JumpHeld} move={_board.CurrentInput.Move} frozen={_board.IsFrozen} " +
                           $"run={GameModeManager.Instance?.State}");
             }
 
@@ -127,6 +146,7 @@ namespace Snowbound
             {
                 Debug.Log($"[AUTOTEST] SUMMARY landings={_landings} bails={_bails} grinds={_grinds} laps={_laps} letters={_letters} ignite={_ignite} " +
                           $"tricks={_tricksLanded} combos={_combosBanked} maxSpeed={_maxSpeed:0}kmh score={_tricks.TotalScore} " +
+                          $"surfaces={string.Join("/", _surfaces)} igniteFov={_igniteFov:0} " +
                           $"result='{GameModeManager.Instance?.ResultText?.Split('\n')[0]}'");
                 int failed = 0;
                 foreach (var c in _checks)
@@ -157,6 +177,34 @@ namespace Snowbound
             Debug.Log($"[AUTOTEST] loop {_laps} back to start at t={Time.timeSinceLevelLoad:0.0}");
         }
 
+        /// <summary>Probe the landing rule just inside and just outside each GDD tolerance on a level surface.</summary>
+        bool LandingRuleHolds()
+        {
+            Vector3 n = Vector3.up, v = Vector3.forward * 20f;
+            float tilt = _board.CleanTiltTolerance, yaw = _board.CleanYawTolerance;
+            var cases = new (string name, Quaternion rot, bool clean)[]
+            {
+                ("level", Quaternion.identity, true),
+                ("fakie", Quaternion.Euler(0, 180f, 0), true),
+                ("pitch in", Quaternion.Euler(tilt - 1f, 0, 0), true),
+                ("pitch out", Quaternion.Euler(tilt + 1f, 0, 0), false),
+                ("roll in", Quaternion.Euler(0, 0, tilt - 1f), true),
+                ("roll out", Quaternion.Euler(0, 0, tilt + 1f), false),
+                ("yaw in", Quaternion.Euler(0, yaw - 1f, 0), true),
+                ("yaw out", Quaternion.Euler(0, yaw + 1f, 0), false),
+                ("fakie yaw out", Quaternion.Euler(0, 180f - yaw - 1f, 0), false),
+                ("upside down", Quaternion.Euler(180f, 0, 0), false),
+            };
+            bool ok = true;
+            foreach (var c in cases)
+            {
+                bool clean = _board.EvaluateLanding(c.rot, n, v, out float te, out float ye, out _);
+                if (clean != c.clean) ok = false;
+                Debug.Log($"[AUTOTEST] landing rule '{c.name}' tilt={te:0} yaw={ye:0} clean={clean} expected={c.clean}");
+            }
+            return ok;
+        }
+
         bool Passed(string check)
         {
             switch (check)
@@ -165,6 +213,10 @@ namespace Snowbound
                 case "trick": return _tricksLanded > 0;
                 case "combo": return _combosBanked > 0;
                 case "ignite": return _ignite;
+                case "surfaces":
+                    return _surfaces.Contains(SurfaceType.PackedSnow) && _surfaces.Contains(SurfaceType.Powder)
+                           && _surfaces.Contains(SurfaceType.Ice) && _surfaces.Contains(SurfaceType.Rail);
+                case "landing": return _landingRule ??= LandingRuleHolds();
                 default: return false;
             }
         }
@@ -227,7 +279,7 @@ namespace Snowbound
                     _maxTtl = Mathf.Max(_maxTtl, TimeToLand());
                     _maxH = Mathf.Max(_maxH, Board.HeightAboveGround);
                     // Only commit to an uber when the predicted time to touchdown covers the animation.
-                    if (Boost != null && Boost.IsUberState && TimeToLand() > 1.0f) s.UberPressed = true;
+                    if (Boost != null && Boost.IsUberState && TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + 0.15f) s.UberPressed = true;
                     if (Mathf.Abs(Board.AirYaw) < 320f && Board.AirTime > 0.1f && TimeToLand() > 0.45f) s.Move.x = _spinDir;
                     s.GrabHeld = Board.AirTime > 0.3f;
                     break;
@@ -244,7 +296,7 @@ namespace Snowbound
         {
             // Course slope, not the last ground normal (that is the kicker face right after takeoff).
             Vector3 n = CourseInfo.Instance != null ? CourseInfo.Instance.transform.up : Vector3.up;
-            float g = Board.Gravity * Board.AirGravityMul * n.y;       // gravity component into the slope
+            float g = Board.AirGravity * n.y;       // gravity component into the slope
             float vn = Vector3.Dot(Board.Velocity, n);                  // speed away from the slope
             float h = Board.HeightAboveGround * n.y;                    // height along the slope normal
             return (vn + Mathf.Sqrt(Mathf.Max(0f, vn * vn + 2f * g * h))) / g;
