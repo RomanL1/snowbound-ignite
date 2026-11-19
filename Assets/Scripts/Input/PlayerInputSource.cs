@@ -9,16 +9,18 @@ namespace Snowbound
     /// </summary>
     public class PlayerInputSource : RiderInputSource
     {
-        InputAction _move, _jump, _boost, _grab, _uber, _shove;
+        InputAction _wasd, _move, _jump, _boost, _grab, _uber, _shove;
         public InputAction Restart { get; private set; }
         public InputAction NextMode { get; private set; }
 
         void Awake()
         {
-            _move = new InputAction("Move", InputActionType.Value, expectedControlType: "Vector2");
-            _move.AddCompositeBinding("2DVector")
+            // WASD is its own action: while jump is charging it feeds tricks only, not the board.
+            _wasd = new InputAction("MoveWASD", InputActionType.Value, expectedControlType: "Vector2");
+            _wasd.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
                 .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
+            _move = new InputAction("Move", InputActionType.Value, expectedControlType: "Vector2");
             _move.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
                 .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
@@ -56,15 +58,20 @@ namespace Snowbound
             foreach (var a in All()) a.Dispose();
         }
 
-        InputAction[] All() => new[] { _move, _jump, _boost, _grab, _uber, _shove, Restart, NextMode };
+        InputAction[] All() => new[] { _wasd, _move, _jump, _boost, _grab, _uber, _shove, Restart, NextMode };
 
         void Update()
         {
             var prev = State;
+            bool jumpHeld = _jump.IsPressed();
+            Vector2 wasd = _wasd.ReadValue<Vector2>();
+            Vector2 move = _move.ReadValue<Vector2>();
             State = new RiderInputState
             {
-                Move = Vector2.ClampMagnitude(_move.ReadValue<Vector2>(), 1f),
-                JumpHeld = _jump.IsPressed(),
+                // Holding jump: WASD is reserved for tricks; arrows / gamepad still steer the board.
+                Move = Vector2.ClampMagnitude(jumpHeld ? move : move + wasd, 1f),
+                TrickMove = jumpHeld ? Vector2.ClampMagnitude(wasd, 1f) : Vector2.zero,
+                JumpHeld = jumpHeld,
                 BoostHeld = _boost.IsPressed(),
                 GrabHeld = _grab.IsPressed(),
                 UberPressed = prev.UberPressed || _uber.WasPressedThisFrame(),

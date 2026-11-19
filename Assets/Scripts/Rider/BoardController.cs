@@ -51,11 +51,16 @@ namespace Snowbound
         public float TurnRateHigh = 80f;
 
         [Header("Jump")]
-        public float OllieSpeed = 6f;
-        public float ChargeBonus = 5f;
-        public float ChargeTime = 0.6f;
-        [Tooltip("Extra pop for a fully charged jump: big enough air to land an uber trick away from kickers.")]
-        public float FullChargeBonus = 3.5f;
+        [Tooltip("Pop speed of an uncharged tap (multiplier 1). Jump height scales linearly with the charge multiplier.")]
+        public float OllieSpeed = 8f;
+        [Tooltip("Hold time (s) of the perfect release. Rider is fully crouched here.")]
+        public float SweetSpotTime = 0.66f;
+        [Tooltip("Width (s) of the perfect-release peak. Smaller = harder to nail the peak multiplier.")]
+        public float SweetSpotWidth = 0.06f;
+        [Tooltip("Multiplier reached by a plain hold up to the sweet spot, and the cap when held past it.")]
+        public float HeldMultiplier = 1.5f;
+        [Tooltip("Multiplier for a release exactly on the sweet spot.")]
+        public float PeakMultiplier = 3f;
 
         [Header("Air")]
         public float AirGravityMul = 1.0f;
@@ -84,6 +89,7 @@ namespace Snowbound
         public event Action OnGrindEnd;
         public event Action OnBail;
         public event Action<Vector3> OnHit;
+        public event Action<float> OnPop;           // charge multiplier of a released jump
 
         // ---- read-only state ----
         public RiderState State { get; private set; } = RiderState.Grounded;
@@ -96,7 +102,14 @@ namespace Snowbound
         public float AirPitch { get; private set; }
         public float GrindTime { get; private set; }
         public float HeightAboveGround { get; private set; }
-        public float JumpCharge { get; private set; }
+        /// <summary>Crouch depth while charging: 0 = none, 1 = at/after the sweet spot.</summary>
+        public float JumpCharge => SweetSpotTime > 0f ? Mathf.Clamp01(_chargeTime / SweetSpotTime) : 0f;
+        /// <summary>Seconds jump has been held while charging (0 when not charging).</summary>
+        public float ChargeTime => _chargeTime;
+        /// <summary>Multiplier the current charge would give if released now.</summary>
+        public float ChargeMultiplier => ChargeMultiplierAt(_chargeTime);
+        /// <summary>Height and rotation-speed multiplier of the current air (1 when not popped).</summary>
+        public float AirMultiplier { get; private set; } = 1f;
         public bool IsTucking { get; private set; }
         public bool IsBraking { get; private set; }
         public bool IsBoardslide { get; private set; }
@@ -120,7 +133,7 @@ namespace Snowbound
         Vector3 _kinematicVelocity;
         float _lastGroundSpeed;
         float _groundIgnore, _railCooldown, _stagger, _wipeoutTimer;
-        float _spinVel, _flipVel;
+        float _spinVel, _flipVel, _chargeTime;
         bool _prevJumpHeld, _hardImpact;
         Rail _rail;
         float _railS, _railSign, _grindSpeed;
@@ -158,7 +171,9 @@ namespace Snowbound
 
             var input = InputSource != null && ControlEnabled ? InputSource.State : default;
             if (InputSource != null) InputSource.ConsumeEdges();
-            if (_stagger > 0) { input.Move = Vector2.zero; input.JumpHeld = false; }
+            if (_stagger > 0) { input.Move = input.TrickMove = Vector2.zero; input.JumpHeld = false; }
+            // Trick-only input (e.g. WASD while charging a jump) drives spins/flips/grabs once airborne.
+            if (State == RiderState.Air) input.Move = Vector2.ClampMagnitude(input.Move + input.TrickMove, 1f);
             CurrentInput = input;
 
             bool jumpReleased = _prevJumpHeld && !input.JumpHeld;
@@ -241,7 +256,7 @@ namespace Snowbound
             if (speed > 1e-3f) v = v / speed * Mathf.Max(0f, speed - decel * dt);
 
             // Jump charge / release.
-            if (input.JumpHeld) JumpCharge = Mathf.Min(1f, JumpCharge + dt / ChargeTime);
+            if (input.JumpHeld) _chargeTime += dt;
 
             _rb.linearVelocity = v;
             _lastGroundSpeed = v.magnitude;
@@ -254,23 +269,47 @@ namespace Snowbound
 
             if (jumpReleased)
             {
-                _rb.linearVelocity = v + n * PopSpeed();
-                JumpCharge = 0f;
-                EnterAir(true);
+                float mul = ReleaseCharge();
+                _rb.linearVelocity = v + n * PopSpeed(mul);
+                EnterAir(true, mul);
             }
             else if (!input.JumpHeld)
             {
-                JumpCharge = 0f;
+                _chargeTime = 0f;
             }
         }
 
-        /// <summary>Ollie speed for the current charge; a full charge earns the "big ollie" bonus.</summary>
-        float PopSpeed() => OllieSpeed + JumpCharge * ChargeBonus + (JumpCharge >= 1f ? FullChargeBonus : 0f);
+        /// <summary>
+        /// Charge curve: a smooth rise from 1 to <see cref="HeldMultiplier"/> at the sweet spot, plus a narrow Gaussian
+        /// peak on top of it reaching <see cref="PeakMultiplier"/> exactly at the sweet spot. Holding past it falls back
+        /// to <see cref="HeldMultiplier"/>, so charging early and waiting never beats timing the release.
+        /// </summary>
+        public float ChargeMultiplierAt(float t)
+        {
+            if (t <= 0f) return 1f;
+            float rise = Mathf.SmoothStep(0f, 1f, SweetSpotTime > 0f ? t / SweetSpotTime : 1f);
+            float d = (t - SweetSpotTime) / Mathf.Max(1e-3f, SweetSpotWidth);
+            float peak = (PeakMultiplier - HeldMultiplier) * Mathf.Exp(-d * d);
+            return 1f + (HeldMultiplier - 1f) * rise + peak;
+        }
+
+        float ReleaseCharge()
+        {
+            float mul = ChargeMultiplierAt(_chargeTime);
+            _chargeTime = 0f;
+            OnPop?.Invoke(mul);
+            return mul;
+        }
+
+        /// <summary>Pop speed for a multiplier. Height ~ v^2, so v scales with sqrt to make height scale linearly.</summary>
+        float PopSpeed(float mul) => OllieSpeed * Mathf.Sqrt(mul);
 
         // ------------------------------------------------------------------ air
-        void EnterAir(bool jumped)
+        void EnterAir(bool jumped, float trickMul = 1f)
         {
             State = RiderState.Air;
+            AirMultiplier = trickMul;
+            _chargeTime = 0f; // holding through a lip doesn't carry a stale charge into the landing
             AirTime = 0f;
             AirYaw = 0f;
             AirPitch = 0f;
@@ -294,16 +333,18 @@ namespace Snowbound
             _rb.linearVelocity = v;
 
             // Spin (yaw) — magnetised to the nearest 180 when released.
+            // Charged pops spin and flip faster.
+            float spinRate = SpinRate * AirMultiplier, flipRate = FlipRate * AirMultiplier, accel = SpinAccel * AirMultiplier;
             if (Mathf.Abs(input.Move.x) > 0.25f)
-                _spinVel = Mathf.MoveTowards(_spinVel, input.Move.x * SpinRate, SpinAccel * dt);
+                _spinVel = Mathf.MoveTowards(_spinVel, input.Move.x * spinRate, accel * dt);
             else
-                _spinVel = Mathf.MoveTowards(_spinVel, Mathf.Clamp((Mathf.Round(AirYaw / 180f) * 180f - AirYaw) * 8f, -SpinRate, SpinRate), SpinAccel * dt);
+                _spinVel = Mathf.MoveTowards(_spinVel, Mathf.Clamp((Mathf.Round(AirYaw / 180f) * 180f - AirYaw) * 8f, -spinRate, spinRate), accel * dt);
 
             // Flip (pitch) — magnetised to the nearest 360 when released.
             if (Mathf.Abs(input.Move.y) > 0.5f)
-                _flipVel = Mathf.MoveTowards(_flipVel, input.Move.y * FlipRate, SpinAccel * dt);
+                _flipVel = Mathf.MoveTowards(_flipVel, input.Move.y * flipRate, accel * dt);
             else
-                _flipVel = Mathf.MoveTowards(_flipVel, Mathf.Clamp((Mathf.Round(AirPitch / 360f) * 360f - AirPitch) * 8f, -FlipRate, FlipRate), SpinAccel * dt);
+                _flipVel = Mathf.MoveTowards(_flipVel, Mathf.Clamp((Mathf.Round(AirPitch / 360f) * 360f - AirPitch) * 8f, -flipRate, flipRate), accel * dt);
 
             AirYaw += _spinVel * dt;
             AirPitch += _flipVel * dt;
@@ -358,7 +399,7 @@ namespace Snowbound
             _wipeoutTimer = 1.3f;
             _rb.linearVelocity *= 0.4f;
             _lastGroundSpeed = 0f;
-            JumpCharge = 0f;
+            _chargeTime = 0f;
             LandingBlocked = false;
             OnBail?.Invoke();
         }
@@ -422,7 +463,7 @@ namespace Snowbound
             _kinematicVelocity = rail.Direction * _railSign * _grindSpeed;
             _rb.isKinematic = true;
             State = RiderState.Grinding;
-            JumpCharge = 0f;
+            _chargeTime = 0f;
             OnGrindStart?.Invoke(rail);
         }
 
@@ -441,16 +482,17 @@ namespace Snowbound
             if (IsBoardslide) rot *= Quaternion.AngleAxis(80f, Vector3.up);
             _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, rot, 1f - Mathf.Exp(-20f * dt)));
 
-            if (input.JumpHeld) JumpCharge = Mathf.Min(1f, JumpCharge + dt / ChargeTime);
+            if (input.JumpHeld) _chargeTime += dt;
 
             bool offEnd = _railS < 0f || _railS > _rail.Length;
             if (offEnd || jumpReleased)
             {
-                float pop = jumpReleased ? PopSpeed() : 2f;
-                JumpCharge = 0f;
+                float mul = jumpReleased ? ReleaseCharge() : 1f;
+                float pop = jumpReleased ? PopSpeed(mul) : 2f;
+                _chargeTime = 0f;
                 LeaveRail();
                 _rb.linearVelocity = dir * _grindSpeed + Vector3.up * pop;
-                EnterAir(true);
+                EnterAir(true, mul);
             }
         }
 

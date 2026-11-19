@@ -514,10 +514,11 @@ MonoBehaviour:
   BoostAccel: 14
   TurnRateLow: 150
   TurnRateHigh: 80
-  OllieSpeed: 6
-  ChargeBonus: 5
-  ChargeTime: 0.6
-  FullChargeBonus: 3.5
+  OllieSpeed: 8
+  SweetSpotTime: 0.66
+  SweetSpotWidth: 0.06
+  HeldMultiplier: 1.5
+  PeakMultiplier: 3
   AirGravityMul: 1
   SpinRate: 600
   FlipRate: 420
@@ -559,7 +560,7 @@ MonoBehaviour:
   Board: {fileID: 4449925672640777940}
   Boost: {fileID: 5336546402381660360}
   Tuning: {fileID: 11400000, guid: 3cca63abdb05e4eceb91ff2ff688fa06, type: 2}
-  ComboWindow: 1.2
+  ComboWindow: 20
   MaxMultiplier: 5
   MultiplierPerLink: 0.5
   UberDuration: 0.75

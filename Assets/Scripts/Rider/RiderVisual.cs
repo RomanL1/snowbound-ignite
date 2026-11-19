@@ -32,7 +32,13 @@ namespace Snowbound
             switch (Board.State)
             {
                 case RiderState.Grounded:
-                    squash = Board.IsTucking ? 0.7f : 1f - 0.3f * Board.JumpCharge;
+                    if (Board.ChargeTime > 0f)
+                    {
+                        // Crouch deepens to a full tuck at the sweet spot, then eases up when held past it.
+                        float over = Mathf.Clamp01((Board.ChargeTime - Board.SweetSpotTime) / (Board.SweetSpotWidth * 3f));
+                        squash = 1f - 0.38f * Board.JumpCharge + 0.15f * over;
+                    }
+                    else squash = Board.IsTucking ? 0.7f : 1f;
                     if (Board.IsBraking) localRot = Quaternion.Euler(0f, 60f, -10f);
                     else localRot = Quaternion.Euler(0f, 0f, -Board.CurrentInput.Move.x * 18f);
                     break;

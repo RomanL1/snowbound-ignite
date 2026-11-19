@@ -20,7 +20,8 @@ namespace Snowbound
         public RiderTuning Tuning;
 
         [Header("Tuning")]
-        public float ComboWindow = 1.2f;
+        [Tooltip("Seconds without a new trick before the combo banks. Bails and shoves lose it immediately.")]
+        public float ComboWindow = 20f;
         public float MaxMultiplier = 5f;
         public float MultiplierPerLink = 0.5f;
         public float UberDuration = 0.75f;
@@ -61,6 +62,7 @@ namespace Snowbound
             Board.OnLand += HandleLand;
             Board.OnBail += HandleBail;
             Board.OnGrindEnd += HandleGrindEnd;
+            Board.OnHit += HandleHit;
         }
 
         void OnDisable()
@@ -69,6 +71,7 @@ namespace Snowbound
             Board.OnLand -= HandleLand;
             Board.OnBail -= HandleBail;
             Board.OnGrindEnd -= HandleGrindEnd;
+            Board.OnHit -= HandleHit;
         }
 
         void HandleTakeoff()
@@ -132,11 +135,13 @@ namespace Snowbound
             else
             {
                 CurrentGrab = null;
-                if (Board.State == RiderState.Grounded && ComboScore > 0)
-                {
-                    _comboTimer -= dt;
-                    if (_comboTimer <= 0f) BankCombo();
-                }
+            }
+
+            // Combo window runs everywhere except mid-trick (air / grind), so cruising a slope keeps it alive.
+            if (Board.State == RiderState.Grounded && ComboScore > 0)
+            {
+                _comboTimer -= dt;
+                if (_comboTimer <= 0f) BankCombo();
             }
         }
 
@@ -199,6 +204,13 @@ namespace Snowbound
             _uberCompleted = false;
             CurrentGrab = null;
             LiveTrickName = "";
+            LoseCombo();
+        }
+
+        void HandleHit(Vector3 _) => LoseCombo();
+
+        void LoseCombo()
+        {
             if (ComboScore > 0) OnComboLost?.Invoke();
             ComboScore = 0;
             ComboLinks = 0;

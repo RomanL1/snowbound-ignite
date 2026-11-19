@@ -6,6 +6,7 @@ namespace Snowbound
     public struct RiderInputState
     {
         public Vector2 Move;        // x: steer / spin, y: +tuck / -brake (air: flip)
+        public Vector2 TrickMove;   // trick-only direction (ignored for board movement; merged into Move in the air)
         public bool JumpHeld;
         public bool BoostHeld;
         public bool GrabHeld;
