@@ -19,7 +19,7 @@ namespace Snowbound
         static readonly Color Row = new Color(1f, 1f, 1f, 0.06f);
         static readonly Color RowSelected = new Color(1f, 0.45f, 0.1f, 0.35f);
 
-        enum Item { VSync, FpsCap, Quality, Volume, Controls, Resume, Quit }
+        enum Item { VSync, FpsCap, Quality, Volume, Controls, ResetRivalries, Resume, Quit }
         static readonly Item[] Items = (Item[])Enum.GetValues(typeof(Item));
 
         public static bool IsOpen { get; private set; }
@@ -167,6 +167,7 @@ namespace Snowbound
             switch (item)
             {
                 case Item.Controls: ShowControls(true); break;
+                case Item.ResetRivalries: GrudgeStore.Reset(); break; // D3.9
                 case Item.Resume: Close(); break;
                 case Item.Quit:
 #if UNITY_EDITOR
@@ -252,6 +253,7 @@ namespace Snowbound
                     Item.Quality => "GRAPHICS",
                     Item.Volume => "VOLUME",
                     Item.Controls => "CONTROLS",
+                    Item.ResetRivalries => "RESET RIVALRIES",
                     Item.Resume => "RESUME",
                     _ => "QUIT GAME",
                 };
@@ -288,8 +290,8 @@ namespace Snowbound
             { "GRAB", "J", "RB / R1" },
             { "TWEAK (while grabbing)", "K", "LT / L2" },
             { "PRESS NOSE / TAIL", "I / M", "R-STICK UP / DOWN" },
-            { "UBER", "E", "Y / TRIANGLE" },
-            { "SHOVE", "F", "LB / L1  or  B / CIRCLE" },
+            { "UBER", "U", "Y / TRIANGLE" },
+            { "SHOVE LEFT / RIGHT (hold = heavy)", "Q / E", "B / CIRCLE + L-STICK" },
             { "RESTART", "R", "START / OPTIONS" },
             { "NEXT MODE", "TAB", "VIEW / CREATE" },
             { "PAUSE MENU", "ESC", "" },

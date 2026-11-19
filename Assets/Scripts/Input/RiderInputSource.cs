@@ -13,7 +13,9 @@ namespace Snowbound
         public bool TweakHeld;      // held with a grab → tweaked grab
         public float Press;         // flatland press / manual: +1 nose, -1 tail, 0 none
         public bool UberPressed;    // edge-triggered
-        public bool ShovePressed;   // edge-triggered
+        public bool ShovePressed;   // edge-triggered: a shove starts
+        public bool ShoveHeld;      // level: held 0.3 s → heavy shove (DECISIONS D3.3)
+        public float ShoveDir;      // side of the shove: -1 left, +1 right, 0 toward the nearest rival
     }
 
     /// <summary>Anything that can drive a rider. Swap the component to swap the brain.</summary>

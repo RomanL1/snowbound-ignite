@@ -72,13 +72,27 @@ Harness: `-checks all` adds `points` (GDD table and boost amounts through `Trick
 
 Goal: shove and grudge create the race's personality.
 
-- ⬜ **Shove split.** Light shove (tap): 3.5 m lateral push, carve disruption, +10 boost. Heavy knockdown (hold 0.3 s, or shove while boosting): forced wipeout, +25 boost, grudge increment. Shove range 2.2 m lateral / 1.8 m longitudinal. *(Current code: single shove, 3 m range, 35% speed loss.)*
-- ⬜ **Grudge meter 0–100.** Replace `GrudgeBook` (PlayerPrefs, victim→attacker counts) with a 0–100 float per AI, persisted to a save file.
-- ⬜ **Grudge tiers.** 0–29 Neutral (standard lines, defensive shove). 30–69 Annoyed (steer to contest rails/ramps, trash talk). 70–100 Nemesis (red skull icon, +5% rubber-band speed when behind, heavy-knockdown attempts within 3 m).
-- ⬜ **Nemesis reward.** Knockdown = +50 boost steal and +15,000 bonus points.
-- ⬜ **AI behavior.** Tiered behavior above; keep AI on the same `RiderInputSource` interface as the player.
+Decisions: `DECISIONS.md` D3.1–D3.12 plus the Phase 3 interpretations.
+
+- ✅ **Shove split.** `Q` / `E` shove left / right; gamepad `B` + stick side (Uber moved to `U`). Tap = light, hold
+  0.3 s or shove while boosting = heavy. Shove box 2.2 m lateral / 1.8 m longitudinal; both types take 35% speed. Bail
+  roll: light 20%, heavy 75%. Real boost steal +10 / +25 / +50 (Nemesis).
+- ✅ **Grudge meter 0–100.** `GrudgeStore` replaces `GrudgeBook`: float per (holder, target), heavy +15, light +5,
+  revenge −10, saved to `persistentDataPath/save.json` (v1). Pause menu "Reset rivalries".
+- ✅ **Grudge tiers.** Neutral (defensive shoves only), Annoyed (contests the target's line on straights, light shoves,
+  text trash talk), Nemesis (hunts everywhere, heavy knockdowns within 3 m, +5% top speed when behind the player, red
+  NEMESIS tag). AI hold grudges against each other too.
+- ✅ **Nemesis reward.** Knockdown = +50 boost steal and +15,000 straight to banked score.
+- ✅ **AI behavior.** Same `RiderInputSource` path as the player (ShovePressed / ShoveHeld / ShoveDir). Hits go
+  through `ShoveHit` → `ShoveResult` (attacker detects, victim applies), ready for a network layer later.
+
+Harness: `-checks all` adds `rivalry` (grudge rule table, then staged player shoves turn one AI Nemesis and a Nemesis
+knockdown pays +15,000); 10/10 pass in ~105 s.
 
 **Exit criteria:** a 6-rider race produces at least one visible Nemesis rivalry over three runs in the harness.
+🟡 *Nemesis rivalry is produced in one harness run, but the greybox race has 4 riders (player + 3 AI), and the
+encounters are staged because riders rarely meet inside the shove box on their own. Natural contact frequency, push
+strength and the HUD tag need a windowed playtest.*
 
 ---
 

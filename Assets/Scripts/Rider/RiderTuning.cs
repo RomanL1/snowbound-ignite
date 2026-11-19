@@ -101,14 +101,34 @@ namespace Snowbound
         public float UberDuration = 0.75f;
         public float UberMinHeight = 2f;
 
-        [Header("Shove")]
-        public float ShoveRange = 3.2f;
+        [Header("Shove (GDD §4.2, DECISIONS D3.1-D3.5)")]
+        [Tooltip("Max sideways distance (m) to a rival for a shove to connect.")]
+        public float ShoveRangeLateral = 2.2f;
+        [Tooltip("Max distance (m) ahead or behind for a shove to connect.")]
+        public float ShoveRangeLongitudinal = 1.8f;
         public float ShoveCooldown = 1f;
-        [Tooltip("Fraction of the victim's speed removed by a shove.")]
+        [Tooltip("Seconds the shove button is held for a heavy knockdown (shoving while boosting is heavy at once).")]
+        public float HeavyShoveHold = 0.3f;
+        [Tooltip("Fraction of the victim's speed removed by any shove.")]
         public float ShoveSpeedSteal = 0.35f;
         [Tooltip("Fraction of the steal the attacker gains as speed.")]
         public float ShoveAttackerSpeedShare = 0.25f;
-        public float BoostShove = 0.08f;
+        [Tooltip("Sideways speed (m/s) a light shove gives the victim (about a 3.5 m push).")]
+        public float LightShovePush = 6f;
+        [Tooltip("Sideways speed (m/s) a heavy shove gives the victim.")]
+        public float HeavyShovePush = 10f;
+        [Tooltip("Chance a light shove forces a wipeout (D3.4).")]
+        public float LightShoveBailChance = 0.2f;
+        [Tooltip("Chance a heavy shove forces a wipeout (D3.4).")]
+        public float HeavyShoveBailChance = 0.75f;
+        [Tooltip("Boost stolen by a light shove (GDD +10).")]
+        public float BoostStealLight = 0.10f;
+        [Tooltip("Boost stolen by a heavy shove (GDD +25).")]
+        public float BoostStealHeavy = 0.25f;
+        [Tooltip("Boost stolen by knocking down a Nemesis (GDD +50).")]
+        public float BoostStealNemesis = 0.50f;
+        [Tooltip("Banked points for knocking down a Nemesis (GDD 15,000, D3.10).")]
+        public int NemesisKnockdownPoints = 15000;
 
         [Header("IGNITE aura")]
         [Tooltip("In IGNITE, boosting within this distance (m) of a rival knocks them aside.")]
@@ -116,13 +136,29 @@ namespace Snowbound
         [Tooltip("Seconds before the aura can knock the same rider again.")]
         public float IgniteAuraCooldown = 1f;
 
-        [Header("Grudge (AI)")]
-        [Tooltip("AI aggression added per recorded grudge against the player.")]
-        public float AggressionPerGrudge = 0.2f;
-        [Tooltip("Aggression at or above which the AI steers to intercept the player's line.")]
-        public float HuntAggression = 0.5f;
-        [Tooltip("Distance (m) within which a hunting AI intercepts the player.")]
+        [Header("Grudge (GDD §4.3, DECISIONS D3.6-D3.8)")]
+        [Tooltip("Grudge (0-100) a victim gains against its attacker per light shove.")]
+        public float GrudgeLight = 5f;
+        [Tooltip("Grudge a victim gains against its attacker per heavy shove.")]
+        public float GrudgeHeavy = 15f;
+        [Tooltip("Grudge an attacker drops against the victim when it knocks them down (revenge).")]
+        public float GrudgeRevenge = 10f;
+        [Tooltip("Grudge at or above which an AI is Annoyed.")]
+        public float AnnoyedGrudge = 30f;
+        [Tooltip("Grudge at or above which an AI is a Nemesis.")]
+        public float NemesisGrudge = 70f;
+        [Tooltip("Extra top speed for a Nemesis AI while behind the player (GDD +5%).")]
+        public float NemesisRubberBand = 0.05f;
+        [Tooltip("Distance (m) within which a Nemesis AI goes for a heavy knockdown (GDD 3 m).")]
+        public float NemesisKnockdownRange = 3f;
+        [Tooltip("Distance (m) within which an Annoyed or Nemesis AI steers to intercept its target.")]
         public float HuntDistance = 25f;
+        [Tooltip("Chance per second a Neutral AI shoves a rider crowding it.")]
+        public float DefensiveShoveRate = 0.3f;
+        [Tooltip("Chance per second an Annoyed AI shoves its target when in range.")]
+        public float AnnoyedShoveRate = 1.2f;
+        [Tooltip("Minimum seconds between trash-talk lines from one AI (D3.11).")]
+        public float TrashTalkCooldown = 10f;
 
         /// <summary>Asset if assigned, otherwise shared GDD defaults.</summary>
         public static RiderTuning OrDefault(RiderTuning asset)

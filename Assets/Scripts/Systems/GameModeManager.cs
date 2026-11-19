@@ -80,9 +80,10 @@ namespace Snowbound
             State = RunState.Countdown;
             Countdown = CountdownSeconds;
             SetFrozen(true);
+            string rules = ActiveRules == GameMode.Showoff ? "SHOWOFF: SOLO RUN" : ActiveRules.ToString().ToUpper();
             string title = Mode == GameMode.WorldCircuit
-                ? $"WORLD CIRCUIT {_circuitEvent + 1}/{CircuitEvents.Length}: {ActiveRules.ToString().ToUpper()}"
-                : Mode.ToString().ToUpper();
+                ? $"WORLD CIRCUIT {_circuitEvent + 1}/{CircuitEvents.Length}\n{rules}"
+                : rules;
             OnMessage?.Invoke(title, CountdownSeconds);
         }
 
@@ -227,7 +228,7 @@ namespace Snowbound
             }
             ResultText += "\n[Enter / A] continue    [R / Start] retry    [Tab / Select] change mode";
             OnMessage?.Invoke("FINISH!", 2f);
-            GrudgeBook.Save();
+            GrudgeStore.Save();
         }
 
         static string Ordinal(int n) => n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => n + "th" };

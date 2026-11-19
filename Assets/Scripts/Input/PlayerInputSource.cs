@@ -9,7 +9,7 @@ namespace Snowbound
     /// </summary>
     public class PlayerInputSource : RiderInputSource
     {
-        InputAction _wasd, _move, _jump, _boost, _grab, _tweak, _uber, _shove, _pressNose, _pressTail;
+        InputAction _wasd, _move, _jump, _boost, _grab, _tweak, _uber, _shoveLeft, _shoveRight, _shovePad, _pressNose, _pressTail;
         public InputAction Restart { get; private set; }
         public InputAction NextMode { get; private set; }
 
@@ -31,11 +31,14 @@ namespace Snowbound
             _boost = Button("Boost", "<Keyboard>/leftShift", "<Gamepad>/buttonWest", "<Gamepad>/rightTrigger");
             _grab = Button("Grab", "<Keyboard>/j", "<Gamepad>/rightShoulder");
             _tweak = Button("Tweak", "<Keyboard>/k", "<Gamepad>/leftTrigger");
-            _uber = Button("Uber", "<Keyboard>/e", "<Gamepad>/buttonNorth");
+            _uber = Button("Uber", "<Keyboard>/u", "<Gamepad>/buttonNorth"); // D3.2: E is Shove Right
             // Flatland press: I / M or right stick up / down (GDD §6).
             _pressNose = Button("PressNose", "<Keyboard>/i", "<Gamepad>/rightStick/up");
             _pressTail = Button("PressTail", "<Keyboard>/m", "<Gamepad>/rightStick/down");
-            _shove = Button("Shove", "<Keyboard>/f", "<Gamepad>/leftShoulder", "<Gamepad>/buttonEast");
+            // D3.1: Q / E shove left / right; gamepad B + left stick picks the side (no stick = nearest rival).
+            _shoveLeft = Button("ShoveLeft", "<Keyboard>/q");
+            _shoveRight = Button("ShoveRight", "<Keyboard>/e");
+            _shovePad = Button("ShovePad", "<Gamepad>/buttonEast");
             Restart = Button("Restart", "<Keyboard>/r", "<Gamepad>/start");
             NextMode = Button("NextMode", "<Keyboard>/tab", "<Gamepad>/select");
         }
@@ -62,7 +65,7 @@ namespace Snowbound
             foreach (var a in All()) a.Dispose();
         }
 
-        InputAction[] All() => new[] { _wasd, _move, _jump, _boost, _grab, _tweak, _uber, _shove, _pressNose, _pressTail, Restart, NextMode };
+        InputAction[] All() => new[] { _wasd, _move, _jump, _boost, _grab, _tweak, _uber, _shoveLeft, _shoveRight, _shovePad, _pressNose, _pressTail, Restart, NextMode };
 
         void Update()
         {
@@ -70,6 +73,11 @@ namespace Snowbound
             bool jumpHeld = _jump.IsPressed();
             Vector2 wasd = _wasd.ReadValue<Vector2>();
             Vector2 move = _move.ReadValue<Vector2>();
+            bool shoveStart = _shoveLeft.WasPressedThisFrame() || _shoveRight.WasPressedThisFrame() || _shovePad.WasPressedThisFrame();
+            float shoveDir = prev.ShoveDir;
+            if (_shoveLeft.WasPressedThisFrame()) shoveDir = -1f;
+            else if (_shoveRight.WasPressedThisFrame()) shoveDir = 1f;
+            else if (_shovePad.WasPressedThisFrame()) shoveDir = Mathf.Abs(move.x) > 0.3f ? Mathf.Sign(move.x) : 0f;
             State = new RiderInputState
             {
                 // Holding jump: WASD is reserved for tricks; arrows / gamepad still steer the board.
@@ -81,7 +89,9 @@ namespace Snowbound
                 TweakHeld = _tweak.IsPressed(),
                 Press = (_pressNose.IsPressed() ? 1f : 0f) - (_pressTail.IsPressed() ? 1f : 0f),
                 UberPressed = prev.UberPressed || _uber.WasPressedThisFrame(),
-                ShovePressed = prev.ShovePressed || _shove.WasPressedThisFrame(),
+                ShovePressed = prev.ShovePressed || shoveStart,
+                ShoveHeld = _shoveLeft.IsPressed() || _shoveRight.IsPressed() || _shovePad.IsPressed(),
+                ShoveDir = shoveDir,
             };
         }
     }

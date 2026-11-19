@@ -18,6 +18,8 @@ namespace Snowbound
     ///                           tolerance (±35° tilt, ±40° yaw) accepts/rejects synthetic orientations at the edges.
     ///                           points = GDD §3.1 point table and freshness tiers; press = a manual and a tweaked grab
     ///                           landed; letters = each lit letter 1-5 raised top speed by the GDD +2%.
+    ///                           rivalry = grudge rules hold, and staged player shoves turn one AI into a Nemesis
+    ///                           whose knockdown pays the +15,000 bonus.
     ///                           Quits early once every check passes; exit code 0 = all passed, 1 = a check failed.
     ///                           "exit" is always implied: the harness must reach its own clean quit.
     /// </summary>
@@ -37,8 +39,13 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters" };
-        bool? _pointsRule;
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry" };
+        bool? _pointsRule, _grudgeRule;
+        int _shovesLanded, _knockdowns, _staged;
+        RivalSystem _playerRival, _stageVictim;
+        float _nextStage = 3f, _expectedGrudge;
+        bool _nemesisKnock, _nemesisBonusOk = true;
+        int _scoreBeforeShove;
         bool _manualSeen, _tweakSeen, _letterBonusOk = true;
         int _bonusLetters;
         readonly HashSet<SurfaceType> _surfaces = new HashSet<SurfaceType>();
@@ -73,7 +80,7 @@ namespace Snowbound
             }
 
             if (!autopilot && _quitAt < 0f && _shots.Count == 0 && _checks.Count == 0) { enabled = false; return; }
-            GrudgeBook.Persist = false; // test runs never touch the player's saved grudges
+            GrudgeStore.Persist = false; // test runs never touch the player's save
 
             _board = Player.GetComponent<BoardController>();
             _boost = Player.GetComponent<BoostManager>();
@@ -115,6 +122,20 @@ namespace Snowbound
             _tricks.OnComboBanked += p => { _combosBanked++; Debug.Log($"[AUTOTEST] combo banked +{p}"); };
             var rival = Player.GetComponent<RivalSystem>();
             if (rival != null) rival.OnShoveLanded += v => Debug.Log($"[AUTOTEST] knocked {v.RiderId} ignite={_boost.IgniteActive} boosting={_boost.IsBoosting} auraKnocks={rival.AuraKnocks}");
+            _playerRival = Player.GetComponent<RivalSystem>();
+            foreach (var r in FindObjectsByType<RivalSystem>(FindObjectsInactive.Exclude))
+            {
+                var attacker = r;
+                if (_stageVictim == null && !r.IsPlayer) _stageVictim = r;
+                r.OnShoveResult += (v, res) =>
+                {
+                    _shovesLanded++;
+                    if (res.Bailed) _knockdowns++;
+                    TrackExpectedGrudge(attacker, v, res);
+                    Debug.Log($"[AUTOTEST] shove {attacker.RiderId}->{v.RiderId} bailed={res.Bailed} nemesis={res.Nemesis} " +
+                              $"stolen={res.Stolen * 100f:0} grudge={v.GrudgeAgainst(attacker):0}");
+                };
+            }
             _tricks.OnUberStarted += n => Debug.Log($"[AUTOTEST] uber start '{n}' h={_board.HeightAboveGround:0.0}");
             Debug.Log($"[AUTOTEST] harness active autopilot={autopilot} cheatboost={_cheatBoost} loop={_loopCourse} quit={_quitAt} checks={string.Join(",", _checks)}");
         }
@@ -145,6 +166,7 @@ namespace Snowbound
             }
             if (_boost.IgniteActive && _cam != null) _igniteFov = Mathf.Max(_igniteFov, _cam.Fov);
             if (_loopCourse) LoopCourse();
+            if (_checks.Contains("rivalry")) StageRivalry(t);
             if (_cheatBoost && !_boost.IgniteActive && !_tricks.IsUbering && _board.State != RiderState.Air)
             {
                 // After a bail/shove a full meter must dip before Uber State re-latches; a pinned meter never would.
@@ -177,6 +199,8 @@ namespace Snowbound
                 Debug.Log($"[AUTOTEST] SUMMARY landings={_landings} bails={_bails} grinds={_grinds} laps={_laps} letters={_letters} ignite={_ignite} " +
                           $"tricks={_tricksLanded} combos={_combosBanked} maxSpeed={_maxSpeed:0}kmh score={_tricks.TotalScore} " +
                           $"surfaces={string.Join("/", _surfaces)} igniteFov={_igniteFov:0} " +
+                          $"shoves={_shovesLanded} knockdowns={_knockdowns} maxGrudge={MaxGrudge():0} staged={_staged} " +
+                          $"stagedGrudge={(_stageVictim != null ? _stageVictim.GrudgeAgainst(_playerRival) : 0):0}/{_expectedGrudge:0} " +
                           $"result='{GameModeManager.Instance?.ResultText?.Split('\n')[0]}'");
                 int failed = 0;
                 foreach (var c in _checks)
@@ -236,6 +260,103 @@ namespace Snowbound
         }
 
         /// <summary>GDD §3.1 / §3.2 values through the same scoring function the game uses.</summary>
+        /// <summary>
+        /// Riders rarely meet inside the 2.2 x 1.8 m shove box on their own, so every 1.5 s the harness parks one AI
+        /// beside the player and the player shoves it: one light, then heavies, until the AI turns Nemesis and a
+        /// Nemesis knockdown lands (GDD: Nemesis rivalry, +15,000, D3.10).
+        /// </summary>
+        void StageRivalry(float t)
+        {
+            var gm = GameModeManager.Instance;
+            if (_playerRival == null || _stageVictim == null || t < _nextStage || _nemesisKnock || _staged >= 20) return;
+            if (gm != null && gm.State != RunState.Running) return;
+            var victimBoard = _stageVictim.Board;
+            if (_board.State != RiderState.Grounded || victimBoard.State == RiderState.Wipeout || victimBoard.IsFrozen) return;
+            _nextStage = t + 1.5f;
+
+            Vector3 right = Vector3.Cross(Vector3.up, _board.Heading).normalized;
+            Vector3 pos = _board.transform.position + right * 1.2f;
+            var rb = _stageVictim.GetComponent<Rigidbody>();
+            rb.position = pos;
+            _stageVictim.transform.position = pos;
+            rb.linearVelocity = _board.Velocity;
+
+            bool heavy = _staged > 0;
+            _scoreBeforeShove = _tricks.TotalScore;
+            _staged++;
+            bool hit = _playerRival.Shove(heavy, 1f);
+            Debug.Log($"[AUTOTEST] staged shove {_staged} heavy={heavy} hit={hit} grudge={_stageVictim.GrudgeAgainst(_playerRival):0} " +
+                      $"tier={_stageVictim.TierAgainst(_playerRival)}");
+        }
+
+        /// <summary>Mirrors D3.6/D3.7 for the staged pair so the check can compare the store against the rules.</summary>
+        void TrackExpectedGrudge(RivalSystem attacker, RivalSystem victim, ShoveResult res)
+        {
+            if (_stageVictim == null || _playerRival == null) return;
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            if (victim == _stageVictim && attacker == _playerRival)
+            {
+                // A staged shove: the first is light, the rest heavy.
+                _expectedGrudge = Mathf.Min(100f, _expectedGrudge + (_staged > 1 ? t.GrudgeHeavy : t.GrudgeLight));
+                if (res.Nemesis)
+                {
+                    _nemesisKnock = true;
+                    _nemesisBonusOk = _tricks.TotalScore - _scoreBeforeShove >= t.NemesisKnockdownPoints;
+                    Debug.Log($"[AUTOTEST] NEMESIS knockdown, score +{_tricks.TotalScore - _scoreBeforeShove}");
+                }
+            }
+            else if (attacker == _stageVictim && victim == _playerRival && res.Bailed)
+                _expectedGrudge = Mathf.Max(0f, _expectedGrudge - t.GrudgeRevenge);
+        }
+
+        bool RivalryHolds()
+        {
+            if (_stageVictim == null || _playerRival == null) return false;
+            float g = _stageVictim.GrudgeAgainst(_playerRival);
+            return Mathf.Abs(g - _expectedGrudge) < 0.01f && _nemesisKnock && _nemesisBonusOk;
+        }
+
+        /// <summary>DECISIONS D3.6-D3.7 and the GDD tiers, on throwaway rider ids (in-memory store).</summary>
+        bool GrudgeRulesHold()
+        {
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            const string a = "__test_a", b = "__test_b";
+            float heavy3 = 0f;
+            for (int i = 0; i < 3; i++) heavy3 = GrudgeStore.Add(a, b, t.GrudgeHeavy);
+            var cases = new (string name, float got, float want)[]
+            {
+                ("3 heavy", heavy3, 45f),
+                ("+light", GrudgeStore.Add(a, b, t.GrudgeLight), 50f),
+                ("revenge", GrudgeStore.Add(a, b, -t.GrudgeRevenge), 40f),
+                ("clamp 100", GrudgeStore.Add(a, b, 500f), 100f),
+                ("clamp 0", GrudgeStore.Add(a, b, -500f), 0f),
+                ("self", GrudgeStore.Add(a, a, 50f), 0f),
+                ("tier 29", (float)GrudgeStore.TierOf(29.9f, t), (float)GrudgeTier.Neutral),
+                ("tier 30", (float)GrudgeStore.TierOf(30f, t), (float)GrudgeTier.Annoyed),
+                ("tier 70", (float)GrudgeStore.TierOf(70f, t), (float)GrudgeTier.Nemesis),
+                ("steal light", t.BoostStealLight * 100f, 10f),
+                ("steal heavy", t.BoostStealHeavy * 100f, 25f),
+                ("steal nemesis", t.BoostStealNemesis * 100f, 50f),
+            };
+            bool ok = true;
+            foreach (var c in cases)
+            {
+                bool hit = Mathf.Abs(c.got - c.want) < 1e-3f;
+                ok &= hit;
+                Debug.Log($"[AUTOTEST] grudge '{c.name}' = {c.got:0.##} expected {c.want:0.##}{(hit ? "" : "  MISMATCH")}");
+            }
+            return ok;
+        }
+
+        float MaxGrudge()
+        {
+            float max = 0f;
+            foreach (var x in RivalSystem.All)
+                foreach (var y in RivalSystem.All)
+                    if (x != y) max = Mathf.Max(max, x.GrudgeAgainst(y));
+            return max;
+        }
+
         bool PointsRuleHolds()
         {
             var t = RiderTuning.OrDefault(_board.Tuning);
@@ -286,6 +407,7 @@ namespace Snowbound
                            && _surfaces.Contains(SurfaceType.Ice) && _surfaces.Contains(SurfaceType.Rail);
                 case "landing": return _landingRule ??= LandingRuleHolds();
                 case "points": return _pointsRule ??= PointsRuleHolds();
+                case "rivalry": return (_grudgeRule ??= GrudgeRulesHold()) && RivalryHolds();
                 case "press": return _manualSeen && _tweakSeen;
                 case "letters": return _letters >= TrickSystem.IgniteWord.Length && _letterBonusOk;
                 default: return false;

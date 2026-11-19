@@ -93,13 +93,16 @@ namespace Snowbound
 
         // ---- speed targets (from RiderTuning, m/s) ----
         // All targets scale with TopSpeedBonus (I-G-N-I-T-E letters: +2% each for the rest of the run).
-        public float CruiseDrag => T.DragFor(T.CruiseKmh * TopSpeedBonus, Gravity);
-        public float TuckDrag => T.DragFor(T.TuckKmh * TopSpeedBonus, Gravity);
-        public float MaxSpeed => T.TuckKmh * TopSpeedBonus / 3.6f;
-        public float MaxBoostSpeed => T.BoostKmh * TopSpeedBonus / 3.6f;
-        public float MaxIgniteSpeed => T.IgniteKmh * TopSpeedBonus / 3.6f;
+        public float CruiseDrag => T.DragFor(T.CruiseKmh * SpeedBonus, Gravity);
+        public float TuckDrag => T.DragFor(T.TuckKmh * SpeedBonus, Gravity);
+        public float MaxSpeed => T.TuckKmh * SpeedBonus / 3.6f;
+        public float MaxBoostSpeed => T.BoostKmh * SpeedBonus / 3.6f;
+        public float MaxIgniteSpeed => T.IgniteKmh * SpeedBonus / 3.6f;
         /// <summary>Run-long top-speed multiplier (1 = none). Set by TrickSystem as letters light.</summary>
         public float TopSpeedBonus { get; set; } = 1f;
+        /// <summary>Nemesis catch-up multiplier (1 = none), set by AI while behind the player (GDD §4.3).</summary>
+        public float RubberBand { get; set; } = 1f;
+        float SpeedBonus => TopSpeedBonus * RubberBand;
 
         // ---- events ----
         public event Action OnTakeoff;
@@ -613,8 +616,8 @@ namespace Snowbound
         }
 
         // ------------------------------------------------------------------ external
-        /// <summary>Shove impact from a rival. Loses a fraction of speed and staggers.</summary>
-        public void ApplyHit(Vector3 pushDir, float speedLoss)
+        /// <summary>Shove impact from a rival. Loses a fraction of speed, gets pushed sideways and staggers.</summary>
+        public void ApplyHit(Vector3 pushDir, float speedLoss, float pushSpeed = 5f)
         {
             if (IsFrozen) return;
             if (State == RiderState.Grinding)
@@ -622,7 +625,7 @@ namespace Snowbound
                 LeaveRail();
                 EnterAir(false);
             }
-            Vector3 v = _rb.linearVelocity * (1f - speedLoss) + Flat(pushDir, Vector3.zero) * 5f;
+            Vector3 v = _rb.linearVelocity * (1f - speedLoss) + Flat(pushDir, Vector3.zero) * pushSpeed;
             _rb.linearVelocity = v;
             _lastGroundSpeed = Vector3.ProjectOnPlane(v, _groundNormal).magnitude;
             _stagger = 0.6f;

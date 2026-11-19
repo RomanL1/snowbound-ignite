@@ -67,3 +67,49 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **Tier-1 uber.** 10,000 base points. It keeps the single uber button; the GDD's "uber modifier + grab" is not required.
 - **IGNITE aura.** In IGNITE, boosting into a rival within 1.5 m knocks them aside like a shove (1 s cooldown per victim).
   It gives no boost and records no grudge.
+
+## Phase 3 (2026-11-19)
+
+- **D3.1 Shove controls.** Separate Shove Left / Shove Right, as in the GDD: keyboard `Q` / `E`. Gamepad: `B` / `Circle`
+  plus left stick left/right picks the side; with no stick input it shoves toward the nearest rival. `F` and `LB` no
+  longer shove.
+- **D3.2 Uber key.** Uber moves from `E` to `U` on the keyboard. Gamepad stays `Y` / `Triangle`.
+- **D3.3 Shove effects.** Both shove types keep the 35% speed loss for the victim. Light (tap): 3.5 m lateral push.
+  Heavy (hold 0.3 s, or shove while boosting): stronger push. Range 2.2 m lateral / 1.8 m longitudinal (GDD).
+- **D3.4 Shove bail chance.** Every landed shove rolls for a forced wipeout: light 20%, heavy 75% (overrides the GDD's
+  "heavy always knocks down").
+- **D3.5 Boost steal.** Real steal: the attacker gains and the victim loses the same amount (victim floors at 0).
+  Light +10, heavy +25, Nemesis knockdown +50.
+- **D3.6 Grudge gain.** Grudge is a 0–100 float. Heavy shove +15, light +5, added to the victim's grudge against the
+  attacker.
+- **D3.7 Revenge.** When a rider knocks down the target of its grudge, its grudge against that target drops by 10. No
+  passive decay.
+- **D3.8 AI vs AI.** AI riders shove each other and hold grudges against each other, using the same gain, revenge and
+  tier rules.
+- **D3.9 Save file.** Grudge moves from PlayerPrefs to a small versioned JSON save in `Application.persistentDataPath`
+  (grudge only for now; Phase 5 extends it). The pause menu gets "Reset rivalries". Harness runs stay in-memory.
+- **D3.10 Nemesis reward.** Knocking down a Nemesis (an AI at grudge ≥ 70 against you) adds 15,000 points straight to
+  the banked score with a "NEMESIS DOWN" callout. Not multiplied, doesn't touch the combo.
+- **D3.11 Trash talk.** Annoyed and Nemesis AI show short HUD text callouts (rider name + line, ~2 s, rate-limited) until
+  Phase 6 voice audio.
+- **D3.12 Network-ready, not networked.** No multiplayer now, but hits go through events: the attacker's side detects a
+  hit and sends it, the victim's side applies push, bail roll, steal and grudge. Rider state stays in plain data so
+  netcode can slot in later.
+
+### Phase 3 interpretations
+
+- **Steal and grudge follow the hit type, not the bail roll.** A heavy shove that doesn't bail still steals 25 and
+  adds 15 grudge. A light shove that bails stays light (+10, +5). The Nemesis reward needs an actual wipeout.
+- **Tiers apply per pair.** Neutral / Annoyed / Nemesis (0–29 / 30–69 / 70–100) are judged from an AI's grudge toward
+  its current target, whether that's the player or another AI. The red skull and the +5% rubber band only apply against
+  the player.
+- **Push strength.** The GDD's 3.5 m light push is a sideways speed: light 6 m/s, heavy 10 m/s
+  (`LightShovePush` / `HeavyShovePush`). Tune in playtest.
+- **Neutral AI.** Shoves a rider inside its shove box at about 0.3/s × (0.5 + base aggression). Annoyed AI shove their
+  target at 1.2/s. "Straightaway" = no kicker lip within 30 m ahead.
+- **Trash talk.** Shown only for lines aimed at the player, one at a time, at most one line per AI every 10 s.
+- **Nemesis icon.** Red "NEMESIS" text tag over the rider until there's skull art (Phase 6).
+- **Player grudge.** Only AI hold grudges; shoving the player adds nothing to a player-side grudge.
+- **D3.13 Circuit stays Race → Showoff.** (2026-11-19.) The greybox World Circuit keeps two events instead of the
+  GDD's 2 races + 1 showoff per tier. Showoff stays solo (GDD §5.3); its countdown and HUD say "SOLO" so the empty
+  course is expected.

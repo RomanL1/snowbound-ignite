@@ -34,11 +34,14 @@ $UNITY -batchmode -nographics -quit -projectPath . -logFile build.log
 $UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.EditorTools.BuildScript.BuildMac -logFile build.log
 
 # Smoke test the built player with the bot, no window (prints an [AUTOTEST] summary)
-"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -autoquit 60 -logFile autotest.log
+"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -autoquit 60 -logFile "$PWD/autotest.log"
 
-# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
-"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile autotest.log
+# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
+"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$PWD/autotest.log"
 ```
+
+The player resolves a relative `-logFile` against `Builds/macOS/`, so pass an absolute path (or use
+`scripts/run.sh --checks`, which does). Otherwise you read a stale log in the project root.
 
 The headless run can't take screenshots (`-shot`), because it renders nothing. It is also silent: in batchmode
 `GameAudio` spawns no audio and mutes the listener, so sound can only be checked by the user in a windowed run.

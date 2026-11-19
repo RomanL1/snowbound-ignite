@@ -299,6 +299,12 @@ namespace Snowbound
             }
         }
 
+        /// <summary>Flat points straight into the banked total, outside the combo (e.g. Nemesis knockdown, D3.10).</summary>
+        public void AddBonus(int points)
+        {
+            if (points > 0) TotalScore += points;
+        }
+
         /// <summary>Banks any pending combo into the total (combo window expired, or run finished).</summary>
         public void BankCombo()
         {

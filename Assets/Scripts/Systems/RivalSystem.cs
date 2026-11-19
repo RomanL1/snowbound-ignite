@@ -4,39 +4,26 @@ using UnityEngine;
 
 namespace Snowbound
 {
-    /// <summary>Persistent victim→attacker grudge counts (PlayerPrefs), read by AI to target aggression.</summary>
-    public static class GrudgeBook
+    /// <summary>A shove as the attacker's side detected it. Network seam (DECISIONS D3.12): plain data only.</summary>
+    public struct ShoveHit
     {
-        /// <summary>False = in-memory only (smoke tests must not leak grudges into the player's saves).</summary>
-        public static bool Persist = true;
-        static readonly Dictionary<string, int> Memory = new Dictionary<string, int>();
+        public string AttackerId;
+        public bool Heavy;
+        public Vector3 PushDir;   // flat world direction the victim is pushed
+    }
 
-        static string Key(string victim, string attacker) => $"grudge.{victim}.{attacker}";
-
-        public static int Get(string victim, string attacker)
-        {
-            string k = Key(victim, attacker);
-            return Persist ? PlayerPrefs.GetInt(k, 0) : Memory.TryGetValue(k, out int v) ? v : 0;
-        }
-
-        public static int Increment(string victim, string attacker)
-        {
-            string k = Key(victim, attacker);
-            int v = Get(victim, attacker) + 1;
-            if (Persist) PlayerPrefs.SetInt(k, v);
-            else Memory[k] = v;
-            return v;
-        }
-
-        public static void Save()
-        {
-            if (Persist) PlayerPrefs.Save();
-        }
+    /// <summary>What the victim's side applied for a <see cref="ShoveHit"/>, reported back to the attacker.</summary>
+    public struct ShoveResult
+    {
+        public bool Bailed;       // the bail roll forced a wipeout
+        public bool Nemesis;      // the victim was a Nemesis of the attacker and went down
+        public float Stolen;      // boost (0..1) taken from the victim and given to the attacker
     }
 
     /// <summary>
-    /// Rider identity + shove combat. Shoving the nearest rider steals their momentum, feeds the attacker's boost,
-    /// and records a grudge that makes AI hunt whoever wronged them.
+    /// Rider identity + shove combat (GDD §4.2, DECISIONS D3.1-D3.12). The attacker detects a shove and sends a
+    /// <see cref="ShoveHit"/>; the victim applies push, bail roll, boost steal and grudge and returns a
+    /// <see cref="ShoveResult"/>. Today both sides run locally; a network layer would carry the two structs.
     /// </summary>
     [DefaultExecutionOrder(10)]
     public class RivalSystem : MonoBehaviour
@@ -54,47 +41,174 @@ namespace Snowbound
         public RiderTuning Tuning;
 
         public RiderTuning T => RiderTuning.OrDefault(Tuning);
-        public float ShoveRange => T.ShoveRange;
 
         public float CooldownRemaining { get; private set; }
         public bool IsShoving => _shoveAnim > 0f;
+        /// <summary>Shove button held, waiting to see whether it becomes a heavy.</summary>
+        public bool IsChargingShove => _charging;
 
-        public event Action<RivalSystem> OnShoveLanded;   // victim
-        public event Action<RivalSystem> OnShoved;        // attacker
+        public event Action<RivalSystem> OnShoveLanded;              // victim
+        public event Action<RivalSystem, ShoveResult> OnShoveResult;  // victim, what happened
+        public event Action<RivalSystem> OnShoved;                   // attacker
+        /// <summary>This AI taunts <c>target</c> (D3.11 text trash talk).</summary>
+        public event Action<RivalSystem, string> OnTrashTalk;
         /// <summary>Riders knocked by this rider's IGNITE aura (diagnostics).</summary>
         public int AuraKnocks { get; private set; }
 
-        float _shoveAnim;
+        TrickSystem _tricks;
+        float _shoveAnim, _chargeTime, _chargeDir, _nextTaunt;
+        bool _charging;
         readonly Dictionary<RivalSystem, float> _auraNext = new Dictionary<RivalSystem, float>();
 
+        void Awake() => _tricks = GetComponent<TrickSystem>();
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
 
+        public static RivalSystem Find(string riderId)
+        {
+            foreach (var r in All) if (r.RiderId == riderId) return r;
+            return null;
+        }
+
+        /// <summary>Grudge this rider holds against <paramref name="other"/> (the player holds none).</summary>
+        public float GrudgeAgainst(RivalSystem other) => IsPlayer || other == null ? 0f : GrudgeStore.Get(RiderId, other.RiderId);
+        public GrudgeTier TierAgainst(RivalSystem other) => GrudgeStore.TierOf(GrudgeAgainst(other), T);
+
+        bool CanAct => Board.State != RiderState.Wipeout && !Board.IsFrozen;
+        bool CanBeHit => Board.State != RiderState.Wipeout && !Board.IsFrozen;
+
         void FixedUpdate()
         {
-            CooldownRemaining -= Time.fixedDeltaTime;
-            _shoveAnim -= Time.fixedDeltaTime;
-            if (Board.CurrentInput.ShovePressed) TryShove();
+            float dt = Time.fixedDeltaTime;
+            CooldownRemaining -= dt;
+            _shoveAnim -= dt;
+            TickShoveInput(Board.CurrentInput, dt);
             if (Boost != null && Boost.IgniteActive && Boost.IsBoosting) IgniteAura();
         }
 
+        // ------------------------------------------------------------------ shove input
+        /// <summary>Tap = light; hold <see cref="RiderTuning.HeavyShoveHold"/> or shove while boosting = heavy (D3.3).</summary>
+        void TickShoveInput(RiderInputState input, float dt)
+        {
+            if (!CanAct) { _charging = false; return; }
+            if (!_charging)
+            {
+                if (!input.ShovePressed || CooldownRemaining > 0f) return;
+                _charging = true;
+                _chargeTime = 0f;
+                _chargeDir = input.ShoveDir;
+                if (Boost != null && Boost.IsBoosting) ReleaseShove(true);
+                return;
+            }
+            _chargeTime += dt;
+            if (_chargeTime >= T.HeavyShoveHold) ReleaseShove(true);
+            else if (!input.ShoveHeld) ReleaseShove(false);
+        }
+
+        void ReleaseShove(bool heavy)
+        {
+            _charging = false;
+            Shove(heavy, _chargeDir);
+        }
+
+        /// <summary>Throws a shove now, skipping the hold (harness, future network replay). True if it connected.</summary>
+        public bool Shove(bool heavy, float dir)
+        {
+            CooldownRemaining = T.ShoveCooldown;
+            _shoveAnim = 0.3f;
+            var victim = ShoveTarget(dir, out Vector3 push);
+            if (victim == null) return false;
+            var hit = new ShoveHit { AttackerId = RiderId, Heavy = heavy, PushDir = push };
+            ConfirmHit(victim, hit, victim.ReceiveHit(this, hit));
+            return true;
+        }
+
         /// <summary>
-        /// GDD §2.2: in IGNITE, boosting into a rival knocks them aside without pressing shove. Same hit as a shove,
-        /// but no boost gain and no grudge (DECISIONS, Phase 2 interpretations).
+        /// Nearest rider inside the GDD shove box (2.2 m sideways, 1.8 m ahead/behind) on the chosen side
+        /// (<paramref name="dir"/> -1 left, +1 right, 0 either).
+        /// </summary>
+        public RivalSystem ShoveTarget(float dir, out Vector3 push)
+        {
+            Vector3 fwd = Board.Heading;
+            fwd.y = 0f;
+            fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
+            Vector3 right = Vector3.Cross(Vector3.up, fwd);
+
+            RivalSystem best = null;
+            float bestD = float.MaxValue, bestLat = 0f;
+            foreach (var r in All)
+            {
+                if (r == this || !r.CanBeHit) continue;
+                Vector3 d = r.transform.position - transform.position;
+                float lat = Vector3.Dot(d, right), lon = Vector3.Dot(d, fwd);
+                if (Mathf.Abs(lat) > T.ShoveRangeLateral || Mathf.Abs(lon) > T.ShoveRangeLongitudinal) continue;
+                if (dir != 0f && lat * dir < -0.25f) continue; // wrong side (riders dead ahead/behind count for both)
+                if (d.sqrMagnitude < bestD) { bestD = d.sqrMagnitude; best = r; bestLat = lat; }
+            }
+            float side = dir != 0f ? dir : bestLat >= 0f ? 1f : -1f;
+            push = right * side;
+            return best;
+        }
+
+        // ------------------------------------------------------------------ hit resolution
+        /// <summary>Victim side: push, bail roll (D3.4), boost loss (D3.5), grudge (D3.6).</summary>
+        public ShoveResult ReceiveHit(RivalSystem attacker, ShoveHit hit)
+        {
+            var result = new ShoveResult();
+            if (!CanBeHit) return result;
+
+            bool wasNemesis = TierAgainst(attacker) == GrudgeTier.Nemesis;
+            result.Bailed = UnityEngine.Random.value < (hit.Heavy ? T.HeavyShoveBailChance : T.LightShoveBailChance);
+            result.Nemesis = wasNemesis && result.Bailed;
+            result.Stolen = result.Nemesis ? T.BoostStealNemesis : hit.Heavy ? T.BoostStealHeavy : T.BoostStealLight;
+
+            Board.ApplyHit(hit.PushDir, T.ShoveSpeedSteal, hit.Heavy ? T.HeavyShovePush : T.LightShovePush);
+            if (result.Bailed) Board.Bail();
+            Boost?.Drain(result.Stolen);
+            if (!IsPlayer && attacker != null)
+                GrudgeStore.Add(RiderId, attacker.RiderId, hit.Heavy ? T.GrudgeHeavy : T.GrudgeLight);
+
+            OnShoved?.Invoke(attacker);
+            return result;
+        }
+
+        /// <summary>Attacker side: speed share, stolen boost, revenge (D3.7) and the Nemesis bonus (D3.10).</summary>
+        void ConfirmHit(RivalSystem victim, ShoveHit hit, ShoveResult result)
+        {
+            Board.AddSpeedFraction(T.ShoveSpeedSteal * T.ShoveAttackerSpeedShare);
+            Boost?.Add(result.Stolen);
+            if (result.Bailed && !IsPlayer) GrudgeStore.Add(RiderId, victim.RiderId, -T.GrudgeRevenge);
+            if (result.Nemesis && _tricks != null) _tricks.AddBonus(T.NemesisKnockdownPoints);
+            OnShoveLanded?.Invoke(victim);
+            OnShoveResult?.Invoke(victim, result);
+        }
+
+        /// <summary>Called by AI to taunt; rate-limited per rider.</summary>
+        public bool TrashTalk(RivalSystem target, string line)
+        {
+            if (Time.time < _nextTaunt) return false;
+            _nextTaunt = Time.time + T.TrashTalkCooldown;
+            OnTrashTalk?.Invoke(target, line);
+            return true;
+        }
+
+        /// <summary>
+        /// GDD §2.2: in IGNITE, boosting into a rival knocks them aside without pressing shove. Same push as a light
+        /// shove, but no bail roll, no boost steal and no grudge (DECISIONS, Phase 2 interpretations).
         /// </summary>
         void IgniteAura()
         {
-            if (Board.State == RiderState.Wipeout || Board.IsFrozen) return;
+            if (!CanAct) return;
             float now = Time.time;
             foreach (var r in All)
             {
-                if (r == this || r.Board.State == RiderState.Wipeout || r.Board.IsFrozen) continue;
+                if (r == this || !r.CanBeHit) continue;
                 Vector3 push = r.transform.position - transform.position;
                 if (push.sqrMagnitude > T.IgniteAuraRange * T.IgniteAuraRange) continue;
                 if (_auraNext.TryGetValue(r, out float next) && now < next) continue;
                 _auraNext[r] = now + T.IgniteAuraCooldown;
                 push.y = 0f;
-                r.Board.ApplyHit(push.sqrMagnitude > 1e-4f ? push.normalized : transform.right, T.ShoveSpeedSteal);
+                r.Board.ApplyHit(push.sqrMagnitude > 1e-4f ? push.normalized : transform.right, T.ShoveSpeedSteal, T.LightShovePush);
                 AuraKnocks++;
                 _shoveAnim = 0.3f;
                 r.OnShoved?.Invoke(this);
@@ -102,40 +216,6 @@ namespace Snowbound
             }
         }
 
-        public RivalSystem Nearest(float maxDist)
-        {
-            RivalSystem best = null;
-            float bestD = maxDist;
-            foreach (var r in All)
-            {
-                if (r == this) continue;
-                float d = Vector3.Distance(r.transform.position, transform.position);
-                if (d < bestD) { bestD = d; best = r; }
-            }
-            return best;
-        }
-
-        public bool TryShove()
-        {
-            if (CooldownRemaining > 0f || Board.State == RiderState.Wipeout || Board.IsFrozen) return false;
-            CooldownRemaining = T.ShoveCooldown;
-            _shoveAnim = 0.3f;
-
-            var victim = Nearest(ShoveRange);
-            if (victim == null || victim.Board.State == RiderState.Wipeout) return false;
-
-            Vector3 push = victim.transform.position - transform.position;
-            push.y = 0f;
-            victim.Board.ApplyHit(push.normalized, T.ShoveSpeedSteal);
-            Board.AddSpeedFraction(T.ShoveSpeedSteal * T.ShoveAttackerSpeedShare);
-            Boost?.Add(T.BoostShove);
-
-            GrudgeBook.Increment(victim.RiderId, RiderId);
-            victim.OnShoved?.Invoke(this);
-            OnShoveLanded?.Invoke(victim);
-            return true;
-        }
-
-        void OnApplicationQuit() => GrudgeBook.Save();
+        void OnApplicationQuit() => GrudgeStore.Save();
     }
 }

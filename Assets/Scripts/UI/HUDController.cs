@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -28,7 +29,9 @@ namespace Snowbound
         Image[] _letterBg = new Image[6];
         Text[] _letters = new Text[6];
         float[] _letterPop = new float[6];
-        Text _speed, _boostLabel, _trick, _combo, _mult, _score, _modePanel, _callout, _results, _hint;
+        Text _speed, _boostLabel, _trick, _combo, _mult, _score, _modePanel, _callout, _results, _hint, _taunt;
+        readonly List<(RivalSystem rider, Text label)> _riderTags = new List<(RivalSystem, Text)>();
+        float _tauntTimer;
         Image _boostFill, _boostBg, _comboTimer, _uberTimer, _glow;
         RectTransform _boostFillRect, _comboTimerRect, _uberTimerRect;
         float _calloutTimer, _hintTimer = 10f, _shownScore;
@@ -52,10 +55,65 @@ namespace Snowbound
             };
             if (Rival != null)
             {
-                Rival.OnShoveLanded += v => Callout($"SHOVED {v.DisplayName.ToUpper()}!", 1f, Ice);
+                Rival.OnShoveResult += ShoveCallout;
                 Rival.OnShoved += a => Callout($"{a.DisplayName.ToUpper()} SHOVED YOU", 1f, new Color(1f, 0.3f, 0.3f));
             }
             if (Game != null) Game.OnMessage += (m, d) => Callout(m, Mathf.Max(0.8f, d), Color.white);
+        }
+
+        void Start()
+        {
+            // Every AI rider: Nemesis tag over its head and trash talk aimed at the player (D3.11).
+            foreach (var r in FindObjectsByType<RivalSystem>(FindObjectsInactive.Exclude))
+            {
+                if (r == Rival || r.IsPlayer) continue;
+                r.OnTrashTalk += (target, line) => { if (target == Rival) Taunt(r, line); };
+                var tag = MakeText($"Tag_{r.RiderId}", _root, "NEMESIS", 26, TextAnchor.LowerCenter, new Color(1f, 0.2f, 0.2f));
+                Anchor(tag.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300, 40), new Vector2(0.5f, 0f));
+                tag.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
+                tag.enabled = false;
+                _riderTags.Add((r, tag));
+            }
+        }
+
+        void ShoveCallout(RivalSystem victim, ShoveResult r)
+        {
+            string name = victim.DisplayName.ToUpper();
+            int boost = Mathf.RoundToInt(r.Stolen * 100f);
+            if (r.Nemesis) Callout($"NEMESIS DOWN!\n+{Rival.T.NemesisKnockdownPoints:N0}  +{boost} BOOST", 2f, Ember);
+            else if (r.Bailed) Callout($"KNOCKED DOWN {name}!\n+{boost} BOOST", 1.2f, Ice);
+            else Callout($"SHOVED {name}\n+{boost} BOOST", 1f, Ice);
+        }
+
+        void Taunt(RivalSystem from, string line)
+        {
+            if (_tauntTimer > 0.5f) return; // one line at a time
+            _taunt.text = $"{from.DisplayName.ToUpper()}: {line}";
+            _taunt.color = Color.Lerp(from.Color, Color.white, 0.35f);
+            _tauntTimer = 2.5f;
+        }
+
+        /// <summary>Red NEMESIS tag over every AI whose grudge against the player is in the Nemesis tier.</summary>
+        void UpdateRiderTags()
+        {
+            var cam = Camera.main;
+            foreach (var (rider, tag) in _riderTags)
+            {
+                bool show = cam != null && rider != null && Rival != null && rider.TierAgainst(Rival) == GrudgeTier.Nemesis;
+                if (show)
+                {
+                    Vector3 sp = cam.WorldToScreenPoint(rider.transform.position + Vector3.up * 2.2f);
+                    Vector2 local = default;
+                    show = sp.z > 0f && sp.z < 120f &&
+                           RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, sp, null, out local);
+                    if (show)
+                    {
+                        tag.rectTransform.anchoredPosition = local;
+                        tag.text = sp.z < 40f ? $"NEMESIS\n{rider.DisplayName.ToUpper()}" : "NEMESIS";
+                    }
+                }
+                tag.enabled = show;
+            }
         }
 
         // ------------------------------------------------------------------ build
@@ -110,6 +168,9 @@ namespace Snowbound
             _callout = MakeText("Callout", _root, "", 72, TextAnchor.MiddleCenter, Color.white);
             Anchor(_callout.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(1600, 220), new Vector2(0.5f, 0.5f));
             _callout.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
+            _taunt = MakeText("Taunt", _root, "", 34, TextAnchor.MiddleCenter, Color.white);
+            Anchor(_taunt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 330), new Vector2(1400, 60), new Vector2(0.5f, 0.5f));
+            _taunt.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
             _results = MakeText("Results", _root, "", 40, TextAnchor.MiddleCenter, Color.white);
             Anchor(_results.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(1600, 260), new Vector2(0.5f, 0.5f));
             _results.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
@@ -187,7 +248,7 @@ namespace Snowbound
             else if (Boost.IsUberState)
             {
                 _boostFill.color = Color.Lerp(Ice, Color.white, pulse);
-                _boostLabel.text = $"UBER {Mathf.RoundToInt(Boost.Meter * 100f)}\n[E / Y]";
+                _boostLabel.text = $"UBER {Mathf.RoundToInt(Boost.Meter * 100f)}\n[U / Y]";
                 _boostLabel.color = Color.Lerp(Ice, Color.white, pulse);
             }
             else
@@ -232,7 +293,7 @@ namespace Snowbound
                 string body = Game.ActiveRules switch
                 {
                     GameMode.Race => $"RACE   POS {Game.PlayerPosition}/{Game.RiderCount}\nTIME {Game.RunTime:0.00}",
-                    GameMode.Showoff => $"SHOWOFF   {Tricks.TotalScore:N0} / {Game.ShowoffScoreTarget:N0}\nBEST x{Tricks.BestMultiplier:0.0} / x{Game.ShowoffMultiplierTarget:0.0}   {Game.RunTime:0.0}s",
+                    GameMode.Showoff => $"SHOWOFF (SOLO)   {Tricks.TotalScore:N0} / {Game.ShowoffScoreTarget:N0}\nBEST x{Tricks.BestMultiplier:0.0} / x{Game.ShowoffMultiplierTarget:0.0}   {Game.RunTime:0.0}s",
                     _ => $"FREERIDE\nTIME {Game.RunTime:0.00}",
                 };
                 _modePanel.text = head + body;
@@ -257,6 +318,10 @@ namespace Snowbound
             float glow = ignite ? 0.55f + 0.25f * Mathf.Sin(t * 7f) : Boost.IsBoosting ? 0.25f : 0f;
             var gc = ignite ? Ember : Ice;
             _glow.color = Color.Lerp(_glow.color, new Color(gc.r, gc.g, gc.b, glow), 1f - Mathf.Exp(-6f * dt));
+
+            _tauntTimer -= dt;
+            _taunt.enabled = _tauntTimer > 0f;
+            UpdateRiderTags();
 
             _hintTimer -= dt;
             _hint.enabled = _hintTimer > 0f || Game == null || Game.State != RunState.Running;

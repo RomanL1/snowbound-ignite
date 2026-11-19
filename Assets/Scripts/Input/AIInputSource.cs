@@ -3,8 +3,11 @@ using UnityEngine;
 namespace Snowbound
 {
     /// <summary>
-    /// Greybox AI: follows a lane down the course, pre-loads jumps at kicker lips, spins in the air,
-    /// rubber-bands against the player and hunts riders it holds a grudge against.
+    /// Greybox AI: follows a lane down the course, pre-loads jumps at kicker lips, spins in the air, rubber-bands
+    /// against the player, and fights by grudge tier (GDD §4.3, DECISIONS D3.6-D3.11):
+    /// Neutral shoves only when crowded; Annoyed contests its target's line on straights, shoves and trash-talks;
+    /// Nemesis hunts its target everywhere, goes for heavy knockdowns within 3 m and gets +5% top speed when behind
+    /// the player.
     /// </summary>
     public class AIInputSource : RiderInputSource
     {
@@ -14,24 +17,31 @@ namespace Snowbound
         [Range(0, 1)] public float Skill = 0.6f;
         [Range(0, 1)] public float BaseAggression = 0.3f;
 
-        float _laneJitter, _jitterTimer, _spinDir, _targetSpin;
+        /// <summary>Rider this AI is currently after (null = Neutral), and how much it hates them.</summary>
+        public RivalSystem Target { get; private set; }
+        public GrudgeTier TargetTier { get; private set; }
+
+        static readonly string[] AnnoyedLines = { "Watch your line!", "That rail's mine.", "Nice try.", "Move over!" };
+        static readonly string[] NemesisLines = { "You're going down!", "Remember me?", "Payback time.", "Not this time!" };
+
+        const float StraightClearance = 30f;   // no kicker lip this far ahead = a straightaway
+        const float TauntRange = 30f;
+
+        float _laneJitter, _jitterTimer, _spinDir, _targetSpin, _shoveHold, _shoveDir;
         bool _wasAir;
 
         void Update()
         {
             var course = CourseInfo.Instance;
-            if (course == null || Board == null) return;
+            if (course == null || Board == null || Self == null) return;
 
             var s = new RiderInputState();
+            var T = Self.T;
             Vector3 local = course.ToLocal(transform.position);
 
             RivalSystem player = null;
             foreach (var r in RivalSystem.All) if (r.IsPlayer) { player = r; break; }
-
-            // Aggression scales with how many times the player has shoved us (persistent).
-            float aggression = BaseAggression;
-            if (player != null && Self != null)
-                aggression = Mathf.Clamp01(BaseAggression + Self.T.AggressionPerGrudge * GrudgeBook.Get(Self.RiderId, player.RiderId));
+            PickTarget(T);
 
             _jitterTimer -= Time.deltaTime;
             if (_jitterTimer <= 0f)
@@ -42,15 +52,26 @@ namespace Snowbound
             float targetX = Lane + _laneJitter;
 
             float progressGap = 0f;
-            if (player != null && Self != null)
+            if (player != null) progressGap = course.ToLocal(player.transform.position).z - local.z; // + = player ahead
+
+            float nextLip = float.MaxValue;
+            foreach (float lip in course.KickerLipsZ)
+                if (lip > local.z) nextLip = Mathf.Min(nextLip, lip - local.z);
+
+            // Grudge behaviour.
+            Board.RubberBand = 1f;
+            if (Target != null)
             {
-                Vector3 pl = course.ToLocal(player.transform.position);
-                progressGap = pl.z - local.z; // + = player ahead
-                float dist = Vector3.Distance(player.transform.position, transform.position);
-                if (dist < Self.T.HuntDistance && aggression >= Self.T.HuntAggression) targetX = pl.x; // hunt: intercept the player's line
-                if (dist < Self.ShoveRange * 0.9f && Self.CooldownRemaining <= 0f && Random.value < aggression * Time.deltaTime * 4f)
-                    s.ShovePressed = true;
+                bool straight = nextLip > StraightClearance;
+                if (TargetTier == GrudgeTier.Nemesis || straight) targetX = course.ToLocal(Target.transform.position).x;
+                if (TargetTier == GrudgeTier.Nemesis && Target.IsPlayer && progressGap > 0f) Board.RubberBand = 1f + T.NemesisRubberBand;
+                if (Random.value < 0.15f * Time.deltaTime && Vector3.Distance(Target.transform.position, transform.position) < TauntRange)
+                {
+                    var lines = TargetTier == GrudgeTier.Nemesis ? NemesisLines : AnnoyedLines;
+                    Self.TrashTalk(Target, lines[Random.Range(0, lines.Length)]);
+                }
             }
+            DecideShove(ref s, T);
 
             if (Board.State == RiderState.Grounded)
             {
@@ -65,11 +86,7 @@ namespace Snowbound
                 s.BoostHeld = progressGap > 20f && Board.Boost != null && Board.Boost.Meter > 0.3f;
 
                 // Pre-load jumps near kicker lips.
-                foreach (float lip in course.KickerLipsZ)
-                {
-                    float d = lip - local.z;
-                    if (d > 0f && d < 12f) { s.JumpHeld = true; s.Move.y = 0f; }
-                }
+                if (nextLip < 12f) { s.JumpHeld = true; s.Move.y = 0f; }
             }
             else if (Board.State == RiderState.Air)
             {
@@ -88,6 +105,63 @@ namespace Snowbound
             s.UberPressed |= prev.UberPressed;
             s.ShovePressed |= prev.ShovePressed;
             State = s;
+        }
+
+        /// <summary>Highest-grudge rider within hunting distance; Neutral (null) below the Annoyed threshold.</summary>
+        void PickTarget(RiderTuning T)
+        {
+            Target = null;
+            TargetTier = GrudgeTier.Neutral;
+            float best = T.AnnoyedGrudge - 0.001f;
+            foreach (var r in RivalSystem.All)
+            {
+                if (r == Self) continue;
+                float g = Self.GrudgeAgainst(r);
+                if (g <= best || Vector3.Distance(r.transform.position, transform.position) > T.HuntDistance) continue;
+                best = g;
+                Target = r;
+            }
+            if (Target != null) TargetTier = GrudgeStore.TierOf(best, T);
+        }
+
+        /// <summary>Starts or holds a shove. Holding past <see cref="RiderTuning.HeavyShoveHold"/> makes it heavy.</summary>
+        void DecideShove(ref RiderInputState s, RiderTuning T)
+        {
+            if (_shoveHold > 0f)
+            {
+                _shoveHold -= Time.deltaTime;
+                s.ShoveHeld = true;
+                s.ShoveDir = _shoveDir;
+                return;
+            }
+            if (Self.CooldownRemaining > 0f || Self.IsChargingShove) return;
+
+            float dt = Time.deltaTime;
+            if (Target != null && TargetTier == GrudgeTier.Nemesis &&
+                Vector3.Distance(Target.transform.position, transform.position) < T.NemesisKnockdownRange)
+            {
+                StartShove(ref s, SideOf(Target), T.HeavyShoveHold + 0.05f); // heavy knockdown attempt
+                return;
+            }
+            var inRange = Self.ShoveTarget(0f, out _);
+            if (inRange == null) return;
+            float rate = inRange == Target ? T.AnnoyedShoveRate : T.DefensiveShoveRate * (0.5f + BaseAggression);
+            if (Random.value < rate * dt) StartShove(ref s, SideOf(inRange), 0f);
+        }
+
+        void StartShove(ref RiderInputState s, float dir, float hold)
+        {
+            _shoveDir = dir;
+            _shoveHold = hold;
+            s.ShovePressed = true;
+            s.ShoveHeld = hold > 0f;
+            s.ShoveDir = dir;
+        }
+
+        float SideOf(RivalSystem other)
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, Board.Heading);
+            return Vector3.Dot(other.transform.position - transform.position, right) >= 0f ? 1f : -1f;
         }
     }
 }
