@@ -90,8 +90,8 @@ Harness: `-checks all` adds `rivalry` (grudge rule table, then staged player sho
 knockdown pays +15,000); 10/10 pass in ~105 s.
 
 **Exit criteria:** a 6-rider race produces at least one visible Nemesis rivalry over three runs in the harness.
-🟡 *Nemesis rivalry is produced in one harness run, but the greybox race has 4 riders (player + 3 AI), and the
-encounters are staged because riders rarely meet inside the shove box on their own. Natural contact frequency, push
+🟡 *Nemesis rivalry is produced in one harness run. The greybox race now has 6 riders (player + Kaito, Mira, Jax,
+Sora, Rook; D3.14), but the encounters are still staged because riders rarely meet inside the shove box on their own. Natural contact frequency, push
 strength and the HUD tag need a windowed playtest.*
 
 ---
@@ -166,7 +166,7 @@ Settled decisions live in `DECISIONS.md` (Phase 1: D1.x, Phase 2: D2.x).
 3. ✅ **Boost scale.** **Resolved (D2.4):** 0..1 internally, HUD shows 0–100.
 4. **Roster size for v1.** Not in GDD. Drives Phase 5/7 scope. *Recommend 6 riders for v1.*
 5. **Audio middleware.** GDD mentions FMOD *or* AudioMixer. *Recommend Unity AudioMixer until ducking needs more than snapshots.*
-6. **Race size.** GDD: 6 riders total. Code assumes 6 implicitly. *Confirm.*
+6. ✅ **Race size.** **Resolved (D3.14):** 6 riders, player + 5 AI.
 
 ---
 

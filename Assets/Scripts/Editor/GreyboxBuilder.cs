@@ -52,6 +52,8 @@ namespace Snowbound.EditorTools
             Mat("RiderKaito", new Color(0.55f, 0.25f, 0.95f), 0.4f);
             Mat("RiderMira", new Color(0.2f, 0.85f, 0.45f), 0.4f);
             Mat("RiderJax", new Color(1f, 0.8f, 0.1f), 0.4f);
+            Mat("RiderSora", new Color(0.15f, 0.8f, 0.95f), 0.4f);
+            Mat("RiderRook", new Color(1f, 0.45f, 0.1f), 0.4f);
             Mat("Skin", new Color(0.95f, 0.78f, 0.62f), 0.3f);
             Mat("Goggles", new Color(0.05f, 0.05f, 0.08f), 0.95f, 0.5f);
             var board = Mat("Board", new Color(0.1f, 0.85f, 0.95f), 0.7f);
@@ -175,6 +177,8 @@ namespace Snowbound.EditorTools
                 SpawnRider(riderPrefab, ct, new Vector3(-5f, 0.5f, 8f), "Kaito", "Kaito", "RiderKaito", false, -12f, 0.5f),
                 SpawnRider(riderPrefab, ct, new Vector3(5f, 0.5f, 8f), "Mira", "Mira", "RiderMira", false, 10f, 0.75f),
                 SpawnRider(riderPrefab, ct, new Vector3(-10f, 0.5f, 6f), "Jax", "Jax", "RiderJax", false, -2f, 0.6f, 0.6f),
+                SpawnRider(riderPrefab, ct, new Vector3(10f, 0.5f, 6f), "Sora", "Sora", "RiderSora", false, 20f, 0.7f, 0.2f),
+                SpawnRider(riderPrefab, ct, new Vector3(0f, 0.5f, 4f), "Rook", "Rook", "RiderRook", false, 4f, 0.55f, 0.8f),
             };
 
             // Game loop.

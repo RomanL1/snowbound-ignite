@@ -113,3 +113,5 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **D3.13 Circuit stays Race → Showoff.** (2026-11-19.) The greybox World Circuit keeps two events instead of the
   GDD's 2 races + 1 showoff per tier. Showoff stays solo (GDD §5.3); its countdown and HUD say "SOLO" so the empty
   course is expected.
+- **D3.14 Race size.** (2026-11-19.) Races run 6 riders: the player plus 5 AI (GDD §5.2). The greybox adds Sora
+  (cyan, skilled, calm, wide right lane) and Rook (orange, aggressive, center lane, starts behind the player).

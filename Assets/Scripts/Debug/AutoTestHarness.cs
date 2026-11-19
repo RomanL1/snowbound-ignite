@@ -453,6 +453,8 @@ namespace Snowbound
 
                     bool nearLip = false;
                     foreach (float lip in course.KickerLipsZ) if (lip - local.z > 0f && lip - local.z < 14f) nearLip = true;
+                    // Stalled on a kicker face after a bail: push on instead of charging a jump forever.
+                    if (Board.Velocity.magnitude < 8f) nearLip = false;
                     bool nearRail = false, railAhead = false, kickerAhead = false;
                     foreach (var rail in Rail.All)
                     {
