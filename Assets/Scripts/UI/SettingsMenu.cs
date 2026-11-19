@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Snowbound
 {
     /// <summary>
-    /// Esc pause menu: vsync, frame cap, graphics quality, volume, resume, quit. Spawns itself after the first scene load and
+    /// Esc pause menu: vsync, frame cap, graphics quality, volume, controls (keymap page), resume, quit. Spawns itself after the first scene load and
     /// survives scene reloads. Pauses time and disables player input while open.
     /// Keyboard: Up/Down (or W/S) select, Left/Right (or A/D) change, Enter activates, Esc closes. Mouse works too.
     /// </summary>
@@ -19,13 +19,13 @@ namespace Snowbound
         static readonly Color Row = new Color(1f, 1f, 1f, 0.06f);
         static readonly Color RowSelected = new Color(1f, 0.45f, 0.1f, 0.35f);
 
-        enum Item { VSync, FpsCap, Quality, Volume, Resume, Quit }
+        enum Item { VSync, FpsCap, Quality, Volume, Controls, Resume, Quit }
         static readonly Item[] Items = (Item[])Enum.GetValues(typeof(Item));
 
         public static bool IsOpen { get; private set; }
 
         Font _font;
-        GameObject _panel;
+        GameObject _panel, _mainBox, _controlsBox;
         Image[] _rowBg;
         Text[] _rowValue;
         int _selected;
@@ -82,6 +82,7 @@ namespace Snowbound
             foreach (var p in _pausedInputs) p.enabled = false;
             foreach (var a in NavActions()) a.Enable();
             _selected = 0;
+            ShowControls(false);
             _panel.SetActive(true);
             Refresh();
         }
@@ -100,18 +101,33 @@ namespace Snowbound
 
         void Update()
         {
+            bool controlsShown = IsOpen && _controlsBox.activeSelf;
             if (_toggle.WasPressedThisFrame())
             {
-                if (IsOpen) Close(); else Open();
+                if (controlsShown) ShowControls(false);
+                else if (IsOpen) Close();
+                else Open();
                 return;
             }
             if (!IsOpen) return;
+            if (controlsShown)
+            {
+                if (_back.WasPressedThisFrame() || _submit.WasPressedThisFrame()) ShowControls(false);
+                return;
+            }
             if (_back.WasPressedThisFrame()) { Close(); return; }
             if (_up.WasPressedThisFrame()) Select(_selected - 1);
             if (_down.WasPressedThisFrame()) Select(_selected + 1);
             if (_left.WasPressedThisFrame()) Change(Items[_selected], -1);
             if (_right.WasPressedThisFrame()) Change(Items[_selected], +1);
             if (_submit.WasPressedThisFrame()) Activate(Items[_selected]);
+        }
+
+        void ShowControls(bool show)
+        {
+            _controlsBox.SetActive(show);
+            _mainBox.SetActive(!show);
+            Deselect();
         }
 
         void Select(int i)
@@ -150,6 +166,7 @@ namespace Snowbound
         {
             switch (item)
             {
+                case Item.Controls: ShowControls(true); break;
                 case Item.Resume: Close(); break;
                 case Item.Quit:
 #if UNITY_EDITOR
@@ -209,6 +226,7 @@ namespace Snowbound
             const float rowH = 72f, gap = 10f, width = 760f;
             float height = 150f + Items.Length * (rowH + gap) + 70f;
             var box = NewImage("Panel", dim.rectTransform, Panel);
+            _mainBox = box.gameObject;
             Place(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height));
 
             var title = NewText("Title", box.rectTransform, "PAUSED", 64, TextAnchor.MiddleCenter, Ember);
@@ -233,6 +251,7 @@ namespace Snowbound
                     Item.FpsCap => "FRAME CAP",
                     Item.Quality => "GRAPHICS",
                     Item.Volume => "VOLUME",
+                    Item.Controls => "CONTROLS",
                     Item.Resume => "RESUME",
                     _ => "QUIT GAME",
                 };
@@ -254,6 +273,81 @@ namespace Snowbound
             var hint = NewText("Hint", box.rectTransform, "UP/DOWN select · LEFT/RIGHT change · ENTER confirm · ESC resume", 22,
                 TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(width, 40));
+
+            BuildControls(dim.rectTransform);
+        }
+
+        // Keymap page. Keep in sync with PlayerInputSource bindings.
+        static readonly string[,] Keymap =
+        {
+            { "STEER", "A / D  or  LEFT / RIGHT", "L-STICK  or  D-PAD" },
+            { "TUCK / BRAKE", "W / S  or  UP / DOWN", "L-STICK UP / DOWN" },
+            { "JUMP (hold, release at full crouch)", "SPACE", "A / CROSS" },
+            { "SPIN / FLIP (while holding jump)", "W A S D", "L-STICK" },
+            { "BOOST", "LEFT SHIFT", "X / SQUARE  or  RT / R2" },
+            { "GRAB", "J", "RB / R1" },
+            { "TWEAK (while grabbing)", "K", "LT / L2" },
+            { "PRESS NOSE / TAIL", "I / M", "R-STICK UP / DOWN" },
+            { "UBER", "E", "Y / TRIANGLE" },
+            { "SHOVE", "F", "LB / L1  or  B / CIRCLE" },
+            { "RESTART", "R", "START / OPTIONS" },
+            { "NEXT MODE", "TAB", "VIEW / CREATE" },
+            { "PAUSE MENU", "ESC", "" },
+        };
+
+        void BuildControls(RectTransform parent)
+        {
+            int rows = Keymap.GetLength(0);
+            const float rowH = 48f, width = 1380f, top = 210f;
+            float height = top + rows * rowH + 90f;
+            var box = NewImage("Controls", parent, Panel);
+            Place(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height));
+            _controlsBox = box.gameObject;
+            _controlsBox.SetActive(false);
+
+            var title = NewText("Title", box.rectTransform, "CONTROLS", 64, TextAnchor.MiddleCenter, Ember);
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(width, 90));
+
+            // Column x-centres relative to the box centre: action | keyboard | gamepad.
+            float[] colX = { -390f, 140f, 470f };
+            float[] colW = { 520f, 320f, 340f };
+            TextAnchor[] colAlign = { TextAnchor.MiddleLeft, TextAnchor.MiddleCenter, TextAnchor.MiddleCenter };
+
+            string[] header = { "ACTION", "KEYBOARD", "GAMEPAD" };
+            for (int c = 0; c < 3; c++)
+            {
+                var h = NewText("Header", box.rectTransform, header[c], 26, colAlign[c], Ember);
+                Place(h.rectTransform, new Vector2(0.5f, 1f), new Vector2(colX[c], -top + 30f), new Vector2(colW[c], rowH));
+            }
+
+            for (int r = 0; r < rows; r++)
+            {
+                float y = -top - r * rowH - rowH / 2f;
+                if (r % 2 == 0)
+                {
+                    var stripe = NewImage("Row", box.rectTransform, Row);
+                    Place(stripe.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(width - 80f, rowH));
+                }
+                for (int c = 0; c < 3; c++)
+                {
+                    var t = NewText("Cell", box.rectTransform, Keymap[r, c], c == 0 ? 26 : 28, colAlign[c],
+                        c == 0 ? new Color(1, 1, 1, 0.8f) : Color.white);
+                    Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(colX[c], y), new Vector2(colW[c], rowH));
+                }
+            }
+
+            var back = NewImage("Back", box.rectTransform, RowSelected);
+            back.raycastTarget = true;
+            Place(back.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 50), new Vector2(360, 56));
+            var backText = NewText("Label", back.rectTransform, "BACK", 30, TextAnchor.MiddleCenter, Color.white);
+            Stretch(backText.rectTransform);
+            var backButton = back.gameObject.AddComponent<Button>();
+            backButton.transition = Selectable.Transition.None;
+            backButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            backButton.onClick.AddListener(() => ShowControls(false));
+
+            var hint = NewText("Hint", box.rectTransform, "ESC / ENTER / B back", 22, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
+            Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-180, 50), new Vector2(320, 40));
         }
 
         void ArrowButton(RectTransform parent, string glyph, Vector2 pos, Action onClick)

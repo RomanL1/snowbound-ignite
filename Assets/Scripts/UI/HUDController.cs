@@ -114,10 +114,8 @@ namespace Snowbound
             Anchor(_results.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(1600, 260), new Vector2(0.5f, 0.5f));
             _results.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
 
-            _hint = MakeText("Hint", _root,
-                "STEER A/D or ARROWS · TUCK W · BRAKE S · JUMP SPACE (hold, release on full crouch; WASD = tricks, ARROWS steer) · BOOST SHIFT · GRAB J (+K tweak) · PRESS I/M · UBER E · SHOVE F · RESTART R · MODE TAB · MENU ESC\n" +
-                "PAD: L-STICK steer/spin/flip · A/Cross jump · X/Square or RT boost · RB/R1 grab (+LT/L2 tweak) · R-STICK press · Y/Triangle uber · LB/L1 or B/Circle shove",
-                22, TextAnchor.LowerCenter, new Color(1, 1, 1, 0.75f));
+            // Full keymap lives in the Esc menu (SettingsMenu > CONTROLS).
+            _hint = MakeText("Hint", _root, "ESC  MENU & CONTROLS", 22, TextAnchor.LowerCenter, new Color(1, 1, 1, 0.75f));
             Anchor(_hint.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(1200, 70), new Vector2(0.5f, 0));
         }
 
