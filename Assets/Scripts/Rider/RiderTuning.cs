@@ -50,12 +50,11 @@ namespace Snowbound
         public float BoostStart = 0.5f;
         [Tooltip("Meter drained per second while boosting (GDD 16/s).")]
         public float BoostDrainPerSecond = 0.16f;
-        [Tooltip("Refill for a clean landing with no trick (GDD +10), only after PlainLandingMinAir of air.")]
-        public float BoostPlainLanding = 0.10f;
-        public float PlainLandingMinAir = 0.6f;
-        [Tooltip("Refill per landed trick point (GDD 0.004 per point on the 0-100 scale).")]
+        [Tooltip("Flat refill per landed trick, scaled by freshness (DECISIONS D2.8). Plain jumps refill nothing.")]
+        public float BoostPerTrick = 0.12f;
+        [Tooltip("Extra refill per landed trick point (GDD 0.004 per point on the 0-100 scale).")]
         public float BoostPerTrickPoint = 0.00004f;
-        [Tooltip("Cap on the trick refill per landing (GDD +45).")]
+        [Tooltip("Cap on the total trick refill per landing, flat part included (GDD +45).")]
         public float BoostTrickMax = 0.45f;
         [Tooltip("Boost lost when bailing mid-uber.")]
         public float UberBailCost = 0.5f;

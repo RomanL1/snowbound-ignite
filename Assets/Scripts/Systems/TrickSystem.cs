@@ -189,8 +189,7 @@ namespace Snowbound
             string name = BuildName(out int basePoints, info);
             if (basePoints <= 0)
             {
-                // Plain landing (GDD +10) when there was real air; small hops don't refill.
-                Boost?.Add(info.AirTime > T.PlainLandingMinAir ? T.BoostPlainLanding : 0f);
+                // Plain landing: no boost (DECISIONS D2.8), only tricks refill.
                 LiveTrickName = "";
                 return;
             }
@@ -238,9 +237,10 @@ namespace Snowbound
         {
             _repeats.TryGetValue(name, out int count);
             _repeats[name] = count + 1;
-            int points = Mathf.RoundToInt(basePoints * Freshness(count));
+            float freshness = Freshness(count);
+            int points = Mathf.RoundToInt(basePoints * freshness);
             AddComboLink(name, points, multiplierStep);
-            Boost?.Add(Mathf.Min(points * T.BoostPerTrickPoint, T.BoostTrickMax));
+            Boost?.Add(TrickBoost(T, points, freshness));
             OnTrickLanded?.Invoke(count > 0 ? $"{name} (x{count + 1})" : name, points);
         }
 
@@ -342,6 +342,10 @@ namespace Snowbound
         /// degrees, +50% when both are present (off-axis). Grabs pay per second, tweaked seconds at the tweaked rate.
         /// uberTier: 0 none, 1 Tier-1, 2 Tier-2 Ignite Uber.
         /// </summary>
+        /// <summary>Boost for one landed trick (DECISIONS D2.8): flat part × freshness plus points, capped.</summary>
+        public static float TrickBoost(RiderTuning t, int points, float freshness) =>
+            Mathf.Min(t.BoostPerTrick * freshness + points * t.BoostPerTrickPoint, t.BoostTrickMax);
+
         public static int TrickPoints(RiderTuning t, int spinDeg, int flipDeg, float grabTime, float tweakTime, int uberTier)
         {
             float points = t.RotationPointsFor(Mathf.Max(spinDeg, flipDeg));

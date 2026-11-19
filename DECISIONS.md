@@ -43,6 +43,9 @@ Values are tuning defaults; the live numbers sit in `RiderTuning` (`Assets/Setti
 - **D2.6 Tier-2 Ignite Uber.** One placeholder signature uber ("Ignite Overdrive") for every rider until the Phase 5
   roster exists. While IGNITE is active, the uber button performs it.
 - **D2.7 GDD values first.** Adopt GDD point values and boost rates as written; rebalance in playtest.
+- **D2.8 Only tricks refill boost.** (Playtest, 2026-11-19.) A plain jump or landing gives no boost (overrides GDD +10).
+  Each landed trick, grind or manual gives +12 × freshness, plus points × 0.004, capped at +45 per landing. A fresh 360
+  gives about +17; a stale 4th repeat gives about +1, so spamming one small trick doesn't refill the meter.
 
 ### Phase 2 interpretations (where the GDD is ambiguous)
 
@@ -52,9 +55,9 @@ Implementation choices made without an explicit owner call. Change them here if 
   540°: 2,200, 720°: 3,500, 900°+: 5,000). Spin and flip together (off-axis) earn +50%.
 - **Grab points.** 800 pts/s (tweaked 1,400 pts/s), no flat base. Minimum hold 0.15 s.
 - **Trick boost.** Paid per landing instead of at bank time (the 20 s window would delay it): landed points × 0.004,
-  capped at +45. Grinds use the same rule.
-- **Clean landing boost.** +10 for a clean landing with no trick, only after ≥ 0.6 s of air, so ollie spam doesn't refill
-  the meter.
+  capped at +45. Grinds use the same rule. *(D2.8 adds a flat +12 × freshness.)*
+- ~~**Clean landing boost.** +10 for a clean landing with no trick, only after ≥ 0.6 s of air, so ollie spam doesn't
+  refill the meter.~~ Superseded by D2.8: no boost without a trick.
 - **Grind multiplier.** Each grind adds +1.0 to the combo multiplier (other tricks +0.5). Cap ×5.
 - **Flatland press.** Holding Press on the ground starts a Nose/Tail Manual. It pauses the combo window for up to 3.0 s
   and scores 500 pts/s (no GDD value). Holding Press while grinding names the grind Nosepress / Tailpress.

@@ -52,7 +52,7 @@ Goal: scoring and boost loop matches the GDD exactly, so later content can be tu
 
 Decisions: `DECISIONS.md` D2.1–D2.7 plus the Phase 2 interpretations.
 
-- ✅ **Boost gain.** Clean landing +10 (≥ 0.6 s air); per landed trick points × 0.004, capped +45; drain −16/s; HUD shows 0–100. Shove values stay for Phase 3. Boost now only accelerates up to the top speed (it used to overshoot the soft cap by ~40 km/h).
+- ✅ **Boost gain.** No boost for a plain landing (D2.8); per landed trick +12 × freshness + points × 0.004, capped +45; drain −16/s; HUD shows 0–100. Shove values stay for Phase 3. Boost now only accelerates up to the top speed (it used to overshoot the soft cap by ~40 km/h).
 - ✅ **Trick values.** Rotation table 500 / 1,200 / 2,200 / 3,500 / 5,000 by the larger of spin/flip, off-axis +50%; grabs 800 pts/s, tweaked 1,400 (new Tweak input `K` / `LT`); grinds 1,000 pts/s, +1× multiplier per grind link.
 - ✅ **Flatland manual/press.** `I` / `M` / right stick: Nose/Tail Manual on the ground (500 pts/s, pauses the combo clock up to 3 s); Nosepress/Tailpress on rails.
 - ✅ **Freshness decay.** GDD tiers, plus the 3-distinct-tricks refresh (once per combo).

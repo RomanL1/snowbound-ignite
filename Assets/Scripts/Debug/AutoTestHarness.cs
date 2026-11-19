@@ -259,7 +259,8 @@ namespace Snowbound
                 ("4th+ x10", Mathf.RoundToInt(t.FreshnessFor(5) * 100), 10),
                 ("grind 1s", Mathf.RoundToInt(t.GrindPointsPerSecond), 1000),
                 ("drain/s", Mathf.RoundToInt(t.BoostDrainPerSecond * 100), 16),
-                ("clean landing", Mathf.RoundToInt(t.BoostPlainLanding * 100), 10),
+                ("boost fresh 360", Mathf.RoundToInt(TrickSystem.TrickBoost(t, 1200, 1f) * 100), 17),
+                ("boost stale 180", Mathf.RoundToInt(TrickSystem.TrickBoost(t, 50, 0.1f) * 100), 1),
                 ("trick boost cap", Mathf.RoundToInt(t.BoostTrickMax * 100), 45),
                 ("letter refill", Mathf.RoundToInt(t.LetterBoostRefill * 100), 35),
             };
