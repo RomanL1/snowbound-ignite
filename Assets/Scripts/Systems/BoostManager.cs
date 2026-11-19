@@ -4,9 +4,9 @@ using UnityEngine;
 namespace Snowbound
 {
     /// <summary>
-    /// Boost meter (0..1). Filled by tricks, grinds and shoves; drained by holding Boost.
-    /// Filling the meter latches Uber State (uber tricks available). It then holds while the meter drains, until a
-    /// bail, a shove, or UberIdleTimeout passes without an uber landing or a refill. IGNITE locks the meter full
+    /// Boost meter (0..1 internally, shown 0-100: DECISIONS D2.4). Filled by tricks, grinds and shoves; drained by holding Boost.
+    /// Filling the meter latches Uber State (uber tricks available). It then holds whatever the meter does, until a
+    /// bail, a shove, or UberIdleTimeout (15 s) passes without an uber landing or a full meter (DECISIONS D2.2). IGNITE locks the meter full
     /// and keeps Uber State on for the rest of the run.
     /// Runs before BoardController so the controller sees this step's boost flag.
     /// </summary>

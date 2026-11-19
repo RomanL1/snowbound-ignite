@@ -1,5 +1,7 @@
 # SNOWBOUND: IGNITE — Master Game Design & Technical Specification
 
+> Owner decisions in `DECISIONS.md` override this document where they differ.
+
 **Target Platform:** macOS (Apple Silicon M1–M4+, Universal Binary, Metal Graphics API)  
 **Engine:** Unity 6 (Universal Render Pipeline / URP)  
 **Genre:** High-Speed Arcade Snowboarding / Combative Downhill Racing  

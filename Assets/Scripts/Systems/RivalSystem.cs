@@ -61,8 +61,11 @@ namespace Snowbound
 
         public event Action<RivalSystem> OnShoveLanded;   // victim
         public event Action<RivalSystem> OnShoved;        // attacker
+        /// <summary>Riders knocked by this rider's IGNITE aura (diagnostics).</summary>
+        public int AuraKnocks { get; private set; }
 
         float _shoveAnim;
+        readonly Dictionary<RivalSystem, float> _auraNext = new Dictionary<RivalSystem, float>();
 
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
@@ -72,6 +75,31 @@ namespace Snowbound
             CooldownRemaining -= Time.fixedDeltaTime;
             _shoveAnim -= Time.fixedDeltaTime;
             if (Board.CurrentInput.ShovePressed) TryShove();
+            if (Boost != null && Boost.IgniteActive && Boost.IsBoosting) IgniteAura();
+        }
+
+        /// <summary>
+        /// GDD §2.2: in IGNITE, boosting into a rival knocks them aside without pressing shove. Same hit as a shove,
+        /// but no boost gain and no grudge (DECISIONS, Phase 2 interpretations).
+        /// </summary>
+        void IgniteAura()
+        {
+            if (Board.State == RiderState.Wipeout || Board.IsFrozen) return;
+            float now = Time.time;
+            foreach (var r in All)
+            {
+                if (r == this || r.Board.State == RiderState.Wipeout || r.Board.IsFrozen) continue;
+                Vector3 push = r.transform.position - transform.position;
+                if (push.sqrMagnitude > T.IgniteAuraRange * T.IgniteAuraRange) continue;
+                if (_auraNext.TryGetValue(r, out float next) && now < next) continue;
+                _auraNext[r] = now + T.IgniteAuraCooldown;
+                push.y = 0f;
+                r.Board.ApplyHit(push.sqrMagnitude > 1e-4f ? push.normalized : transform.right, T.ShoveSpeedSteal);
+                AuraKnocks++;
+                _shoveAnim = 0.3f;
+                r.OnShoved?.Invoke(this);
+                OnShoveLanded?.Invoke(r);
+            }
         }
 
         public RivalSystem Nearest(float maxDist)

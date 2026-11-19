@@ -9,7 +9,7 @@ namespace Snowbound
     /// </summary>
     public class PlayerInputSource : RiderInputSource
     {
-        InputAction _wasd, _move, _jump, _boost, _grab, _uber, _shove;
+        InputAction _wasd, _move, _jump, _boost, _grab, _tweak, _uber, _shove, _pressNose, _pressTail;
         public InputAction Restart { get; private set; }
         public InputAction NextMode { get; private set; }
 
@@ -30,7 +30,11 @@ namespace Snowbound
             _jump = Button("Jump", "<Keyboard>/space", "<Gamepad>/buttonSouth");
             _boost = Button("Boost", "<Keyboard>/leftShift", "<Gamepad>/buttonWest", "<Gamepad>/rightTrigger");
             _grab = Button("Grab", "<Keyboard>/j", "<Gamepad>/rightShoulder");
+            _tweak = Button("Tweak", "<Keyboard>/k", "<Gamepad>/leftTrigger");
             _uber = Button("Uber", "<Keyboard>/e", "<Gamepad>/buttonNorth");
+            // Flatland press: I / M or right stick up / down (GDD §6).
+            _pressNose = Button("PressNose", "<Keyboard>/i", "<Gamepad>/rightStick/up");
+            _pressTail = Button("PressTail", "<Keyboard>/m", "<Gamepad>/rightStick/down");
             _shove = Button("Shove", "<Keyboard>/f", "<Gamepad>/leftShoulder", "<Gamepad>/buttonEast");
             Restart = Button("Restart", "<Keyboard>/r", "<Gamepad>/start");
             NextMode = Button("NextMode", "<Keyboard>/tab", "<Gamepad>/select");
@@ -58,7 +62,7 @@ namespace Snowbound
             foreach (var a in All()) a.Dispose();
         }
 
-        InputAction[] All() => new[] { _wasd, _move, _jump, _boost, _grab, _uber, _shove, Restart, NextMode };
+        InputAction[] All() => new[] { _wasd, _move, _jump, _boost, _grab, _tweak, _uber, _shove, _pressNose, _pressTail, Restart, NextMode };
 
         void Update()
         {
@@ -74,6 +78,8 @@ namespace Snowbound
                 JumpHeld = jumpHeld,
                 BoostHeld = _boost.IsPressed(),
                 GrabHeld = _grab.IsPressed(),
+                TweakHeld = _tweak.IsPressed(),
+                Press = (_pressNose.IsPressed() ? 1f : 0f) - (_pressTail.IsPressed() ? 1f : 0f),
                 UberPressed = prev.UberPressed || _uber.WasPressedThisFrame(),
                 ShovePressed = prev.ShovePressed || _shove.WasPressedThisFrame(),
             };

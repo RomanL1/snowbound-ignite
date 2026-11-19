@@ -1,6 +1,6 @@
 # SNOWBOUND: IGNITE — Roadmap
 
-Source of truth for design: `game_design_document_snowbound_ignite.md`. Source of truth for code: `ARCHITECTURE.md`.
+Source of truth for design: `game_design_document_snowbound_ignite.md`, **overridden by `DECISIONS.md`**. Source of truth for code: `ARCHITECTURE.md`.
 Where the two disagree, the roadmap lists a decision (see **Open Decisions**) rather than picking a side silently.
 
 Status legend: ✅ done in greybox · 🟡 partial · ⬜ not started
@@ -50,17 +50,21 @@ Harness: `-checks all` now also runs `surfaces` (packed, powder, ice and rail al
 
 Goal: scoring and boost loop matches the GDD exactly, so later content can be tuned against it.
 
-- 🟡 **Boost gain.** Clean landing +10; banked combo +(score × 0.004), capped at +45 per landing; shove steal +25 (light +10). Consumption −16/s while held.
-- ⬜ **Trick values.** Spins 180°→900°+ (500 / 1200 / 2200 / 3500 / 5000 pts); off-axis/rodeo/misty +50%; grabs 800 pts/s (tweaked 1400 pts/s); rail grinds 1000 pts/s + 1× multiplier per transition.
-- ⬜ **Flatland manual/press.** Nose/tail buttering keeps the combo alive up to 3.0 s on flat snow. Needs Right Stick / `I` / `M` input.
-- 🟡 **Freshness decay.** GDD tiers (100 / 60 / 30 / 10%) in `RiderTuning.FreshnessTiers`. Still missing: "3 distinct tricks refreshes older tier by +1".
-- 🟡 **Combo banking.** Banked = (Σ base × freshness) × chain multiplier; combo banks after 1.2 s grounded window; lost on bail. *(`17757b6`: combo window is 20 s of riding without a trick; bails and shoves end it immediately. Diverges from GDD 1.2 s; confirm in playtest.)*
-- 🟡 **I-G-N-I-T-E letters.** Letters 1–5: +2% permanent top speed each, +35 boost refill on landing. Letter 6 → IGNITE mode. *(Speed bonus and refill not yet confirmed in code.)*
-- ⬜ **Tier-2 Ignite Uber.** Signature move per character, 25,000 base pts, IGNITE only. Needs a placeholder animation for greybox.
-- ✅ **Uber State latch.** Full boost meter latches Uber State; holds while the meter drains until a bail, a shove, or `UberIdleTimeout` without an uber landing. Uber bail cost 0.5. HUD shows uber/combo timers. *(`33acb9d`)*
-- 🟡 **IGNITE mode.** Infinite boost (meter locked at 100%), plasma trail, Ignite Uber access, aggressive aura (touch-to-knock while boosting).
+Decisions: `DECISIONS.md` D2.1–D2.7 plus the Phase 2 interpretations.
 
-**Exit criteria:** a scripted run hits every point value above in the harness; I-G-N-I-T-E completes once per run and grants IGNITE.
+- ✅ **Boost gain.** Clean landing +10 (≥ 0.6 s air); per landed trick points × 0.004, capped +45; drain −16/s; HUD shows 0–100. Shove values stay for Phase 3. Boost now only accelerates up to the top speed (it used to overshoot the soft cap by ~40 km/h).
+- ✅ **Trick values.** Rotation table 500 / 1,200 / 2,200 / 3,500 / 5,000 by the larger of spin/flip, off-axis +50%; grabs 800 pts/s, tweaked 1,400 (new Tweak input `K` / `LT`); grinds 1,000 pts/s, +1× multiplier per grind link.
+- ✅ **Flatland manual/press.** `I` / `M` / right stick: Nose/Tail Manual on the ground (500 pts/s, pauses the combo clock up to 3 s); Nosepress/Tailpress on rails.
+- ✅ **Freshness decay.** GDD tiers, plus the 3-distinct-tricks refresh (once per combo).
+- ✅ **Combo banking.** (Σ base × freshness) × chain multiplier; banks after 20 s without a trick (D2.1); lost on bail or shove.
+- ✅ **I-G-N-I-T-E letters.** Letters 1–5: +2% top speed each (`TopSpeedBonus`), +35 boost. Letter 6 → IGNITE.
+- ✅ **Tier-2 Ignite Uber.** Placeholder "Ignite Overdrive" for all riders, 25,000 pts, IGNITE only (D2.6). Reuses the uber spin animation.
+- ✅ **Uber State.** Full meter latches; ends only on bail, shove or 15 s without an uber landing (D2.2). No uber landing cost (D2.3). Tier-1 uber 10,000 pts.
+- ✅ **IGNITE mode.** Infinite boost, trail, Ignite Uber, aura (boosting within 1.5 m knocks a rival aside). *Aura is not exercised by the harness yet (rivals are rarely near the bot once IGNITE starts); verify in playtest.*
+
+Harness: `-checks all` adds `points` (GDD table and boost amounts through `TrickSystem.TrickPoints`), `press` (manual and tweaked grab landed) and `letters` (+2% per letter 1–5); 9/9 pass in ~65–90 s.
+
+**Exit criteria:** a scripted run hits every point value above in the harness; I-G-N-I-T-E completes once per run and grants IGNITE. ✅ *Headless. Open for playtest: score inflation (one 20 s combo at ×5 banked ~235k; Showoff target is 25k, which is Phase 4), and post-landing speed spikes up to ~195 km/h that decay within ~1 s.*
 
 ---
 
@@ -141,11 +145,11 @@ Greybox geometry stays the default until a track passes playtest; the builder re
 
 These conflict between the GDD and current code. Pick one before Phase 1 ends.
 
-**Phase 1 decisions (2026-11-19):** tuck top speed 105 km/h wins over the −35% drag figure; keep the timed sweet-spot ollie (GDD updated, Perfect Pop = 14.5 m/s); landing tolerance tightened to GDD ±35°/±40°; GDD 35/24 m/s² map to stick force and air gravity, slope gravity stays 22; 540/480°/s are base rates, scaled by √multiplier; rails use GDD 0.15× / 105%; combo window stays 20 s until Phase 2.
+Settled decisions live in `DECISIONS.md` (Phase 1: D1.x, Phase 2: D2.x).
 
 1. ✅ **Base cruise / tuck speeds.** **Resolved: GDD values** (75 / 105 / 135 / 155 km/h) in `RiderTuning`; `ARCHITECTURE.md` updated.
 2. ✅ **Freshness decay.** **Resolved: GDD tiers** (100 / 60 / 30 / 10%, 4th+ floor) in `RiderTuning.FreshnessTiers`.
-3. **Boost scale.** GDD uses 0–100; code uses 0..1. *Recommend keeping 0..1 internally, display 0–100.*
+3. ✅ **Boost scale.** **Resolved (D2.4):** 0..1 internally, HUD shows 0–100.
 4. **Roster size for v1.** Not in GDD. Drives Phase 5/7 scope. *Recommend 6 riders for v1.*
 5. **Audio middleware.** GDD mentions FMOD *or* AudioMixer. *Recommend Unity AudioMixer until ducking needs more than snapshots.*
 6. **Race size.** GDD: 6 riders total. Code assumes 6 implicitly. *Confirm.*

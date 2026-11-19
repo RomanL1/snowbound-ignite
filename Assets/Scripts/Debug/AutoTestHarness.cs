@@ -16,6 +16,8 @@ namespace Snowbound
     ///   -checks &lt;list&gt;        pass/fail checks, comma-separated or "all": lap, trick, combo, ignite, surfaces, landing.
     ///                           surfaces = rode packed snow, powder and ice and ground a rail; landing = the GDD
     ///                           tolerance (±35° tilt, ±40° yaw) accepts/rejects synthetic orientations at the edges.
+    ///                           points = GDD §3.1 point table and freshness tiers; press = a manual and a tweaked grab
+    ///                           landed; letters = each lit letter 1-5 raised top speed by the GDD +2%.
     ///                           Quits early once every check passes; exit code 0 = all passed, 1 = a check failed.
     ///                           "exit" is always implied: the harness must reach its own clean quit.
     /// </summary>
@@ -35,7 +37,10 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing" };
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters" };
+        bool? _pointsRule;
+        bool _manualSeen, _tweakSeen, _letterBonusOk = true;
+        int _bonusLetters;
         readonly HashSet<SurfaceType> _surfaces = new HashSet<SurfaceType>();
         bool? _landingRule;
         ArcadeCamera _cam;
@@ -89,10 +94,27 @@ namespace Snowbound
             _cam = FindAnyObjectByType<ArcadeCamera>();
             _board.OnBail += () => _bails++;
             _board.OnGrindStart += _ => _grinds++;
-            _tricks.OnIgniteLetter += i => { _letters = i + 1; Debug.Log($"[AUTOTEST] letter {TrickSystem.IgniteWord[i]} lit at t={Time.timeSinceLevelLoad:0.0}"); };
+            _tricks.OnIgniteLetter += i =>
+            {
+                _letters = i + 1;
+                if (_letters < TrickSystem.IgniteWord.Length)
+                {
+                    // TrickSystem applies the bonus right after the event; check it on the next frame.
+                    _bonusLetters = _letters;
+                }
+                Debug.Log($"[AUTOTEST] letter {TrickSystem.IgniteWord[i]} lit at t={Time.timeSinceLevelLoad:0.0}");
+            };
             _tricks.OnIgnite += () => { _ignite = true; Debug.Log($"[AUTOTEST] IGNITE MODE at t={Time.timeSinceLevelLoad:0.0}"); };
-            _tricks.OnTrickLanded += (n, p) => { _tricksLanded++; Debug.Log($"[AUTOTEST] trick '{n}' +{p}"); };
+            _tricks.OnTrickLanded += (n, p) =>
+            {
+                _tricksLanded++;
+                if (n.Contains("Manual")) _manualSeen = true;
+                if (n.Contains("Tweaked")) _tweakSeen = true;
+                Debug.Log($"[AUTOTEST] trick '{n}' +{p}");
+            };
             _tricks.OnComboBanked += p => { _combosBanked++; Debug.Log($"[AUTOTEST] combo banked +{p}"); };
+            var rival = Player.GetComponent<RivalSystem>();
+            if (rival != null) rival.OnShoveLanded += v => Debug.Log($"[AUTOTEST] knocked {v.RiderId} ignite={_boost.IgniteActive} boosting={_boost.IsBoosting} auraKnocks={rival.AuraKnocks}");
             _tricks.OnUberStarted += n => Debug.Log($"[AUTOTEST] uber start '{n}' h={_board.HeightAboveGround:0.0}");
             Debug.Log($"[AUTOTEST] harness active autopilot={autopilot} cheatboost={_cheatBoost} loop={_loopCourse} quit={_quitAt} checks={string.Join(",", _checks)}");
         }
@@ -109,6 +131,14 @@ namespace Snowbound
         {
             float t = Time.timeSinceLevelLoad;
             _maxSpeed = Mathf.Max(_maxSpeed, _board.SpeedKmh);
+            if (_bonusLetters > 0)
+            {
+                float want = 1f + RiderTuning.OrDefault(_board.Tuning).LetterTopSpeedBonus * _bonusLetters;
+                bool ok = Mathf.Abs(_board.TopSpeedBonus - want) < 1e-4f;
+                _letterBonusOk &= ok;
+                Debug.Log($"[AUTOTEST] letter {_bonusLetters} top speed bonus x{_board.TopSpeedBonus:0.000} expected x{want:0.000} ok={ok}");
+                _bonusLetters = 0;
+            }
             if (_board.State == RiderState.Grounded || _board.State == RiderState.Grinding)
             {
                 if (_surfaces.Add(_board.Surface)) Debug.Log($"[AUTOTEST] surface {_board.Surface} at t={t:0.0} speed={_board.SpeedKmh:0}kmh");
@@ -205,6 +235,43 @@ namespace Snowbound
             return ok;
         }
 
+        /// <summary>GDD §3.1 / §3.2 values through the same scoring function the game uses.</summary>
+        bool PointsRuleHolds()
+        {
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            var cases = new (string name, int got, int want)[]
+            {
+                ("180", TrickSystem.TrickPoints(t, 180, 0, 0, 0, 0), 500),
+                ("360", TrickSystem.TrickPoints(t, 360, 0, 0, 0, 0), 1200),
+                ("540", TrickSystem.TrickPoints(t, 540, 0, 0, 0, 0), 2200),
+                ("720", TrickSystem.TrickPoints(t, 720, 0, 0, 0, 0), 3500),
+                ("900", TrickSystem.TrickPoints(t, 900, 0, 0, 0, 0), 5000),
+                ("1080", TrickSystem.TrickPoints(t, 1080, 0, 0, 0, 0), 5000),
+                ("backflip", TrickSystem.TrickPoints(t, 0, 360, 0, 0, 0), 1200),
+                ("off-axis 360+flip", TrickSystem.TrickPoints(t, 360, 360, 0, 0, 0), 1800),
+                ("grab 1s", TrickSystem.TrickPoints(t, 0, 0, 1f, 0f, 0), 800),
+                ("tweaked grab 1s", TrickSystem.TrickPoints(t, 0, 0, 1f, 1f, 0), 1400),
+                ("tier-1 uber", TrickSystem.TrickPoints(t, 0, 0, 0, 0, 1), 10000),
+                ("ignite uber", TrickSystem.TrickPoints(t, 0, 0, 0, 0, 2), 25000),
+                ("fresh x100", Mathf.RoundToInt(t.FreshnessFor(0) * 100), 100),
+                ("2nd x60", Mathf.RoundToInt(t.FreshnessFor(1) * 100), 60),
+                ("3rd x30", Mathf.RoundToInt(t.FreshnessFor(2) * 100), 30),
+                ("4th+ x10", Mathf.RoundToInt(t.FreshnessFor(5) * 100), 10),
+                ("grind 1s", Mathf.RoundToInt(t.GrindPointsPerSecond), 1000),
+                ("drain/s", Mathf.RoundToInt(t.BoostDrainPerSecond * 100), 16),
+                ("clean landing", Mathf.RoundToInt(t.BoostPlainLanding * 100), 10),
+                ("trick boost cap", Mathf.RoundToInt(t.BoostTrickMax * 100), 45),
+                ("letter refill", Mathf.RoundToInt(t.LetterBoostRefill * 100), 35),
+            };
+            bool ok = true;
+            foreach (var c in cases)
+            {
+                if (c.got != c.want) ok = false;
+                Debug.Log($"[AUTOTEST] points '{c.name}' = {c.got} expected {c.want}{(c.got == c.want ? "" : "  MISMATCH")}");
+            }
+            return ok;
+        }
+
         bool Passed(string check)
         {
             switch (check)
@@ -217,6 +284,9 @@ namespace Snowbound
                     return _surfaces.Contains(SurfaceType.PackedSnow) && _surfaces.Contains(SurfaceType.Powder)
                            && _surfaces.Contains(SurfaceType.Ice) && _surfaces.Contains(SurfaceType.Rail);
                 case "landing": return _landingRule ??= LandingRuleHolds();
+                case "points": return _pointsRule ??= PointsRuleHolds();
+                case "press": return _manualSeen && _tweakSeen;
+                case "letters": return _letters >= TrickSystem.IgniteWord.Length && _letterBonusOk;
                 default: return false;
             }
         }
@@ -229,6 +299,8 @@ namespace Snowbound
         public BoostManager Boost;
         float _ollieTimer = 2f;
         float _spinDir = 1f;
+        float _pressDir = 1f;
+        bool _wasPressing;
         float _maxTtl, _maxH;
         bool _wasAir;
 
@@ -271,6 +343,11 @@ namespace Snowbound
                     bool timedOllie = _ollieTimer < 0.7f && !railAhead && !kickerAhead;
                     if (nearLip || nearRail || timedOllie) { s.JumpHeld = true; s.Move.y = 0f; }
                     if (_ollieTimer < 0f && !nearLip) _ollieTimer = 2.5f;
+                    // Flatland manual for ~1 s between timed ollies, alternating nose and tail.
+                    bool manual = _ollieTimer > 1.0f && _ollieTimer < 2.0f && !railAhead && !kickerAhead && !nearRail;
+                    if (manual) s.Press = _pressDir;
+                    else if (_wasPressing) _pressDir = -_pressDir;
+                    _wasPressing = manual;
                     s.BoostHeld = Boost != null && Boost.IgniteActive;
                     break;
                 }
@@ -282,6 +359,7 @@ namespace Snowbound
                     if (Boost != null && Boost.IsUberState && TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + 0.15f) s.UberPressed = true;
                     if (Mathf.Abs(Board.AirYaw) < 320f && Board.AirTime > 0.1f && TimeToLand() > 0.45f) s.Move.x = _spinDir;
                     s.GrabHeld = Board.AirTime > 0.3f;
+                    s.TweakHeld = s.GrabHeld && _spinDir > 0f; // every other air is tweaked
                     break;
             }
             if (_wasAir && Board.State != RiderState.Air)

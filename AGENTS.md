@@ -3,6 +3,9 @@
 Instructions for coding agents working in this repo. Architecture lives in `ARCHITECTURE.md`, design in
 `game_design_document_snowbound_ignite.md`, plans in `ROADMAP.md`.
 
+**`DECISIONS.md` overrides the GDD and the roadmap.** Read it before implementing anything the GDD specifies. When you
+settle a GDD/code conflict with the user, record the decision there (and any interpretation you had to make).
+
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/):
@@ -33,7 +36,7 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.Edit
 # Smoke test the built player with the bot, no window (prints an [AUTOTEST] summary)
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -autoquit 60 -logFile autotest.log
 
-# Phase checks: lap, trick, combo, ignite, surfaces, landing (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
+# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile autotest.log
 ```
 

@@ -92,11 +92,14 @@ namespace Snowbound
         public float RailMagnetRadius = 1.8f;
 
         // ---- speed targets (from RiderTuning, m/s) ----
-        public float CruiseDrag => RiderTuning.OrDefault(Tuning).DragFor(RiderTuning.OrDefault(Tuning).CruiseKmh, Gravity);
-        public float TuckDrag => RiderTuning.OrDefault(Tuning).DragFor(RiderTuning.OrDefault(Tuning).TuckKmh, Gravity);
-        public float MaxSpeed => RiderTuning.OrDefault(Tuning).TuckKmh / 3.6f;
-        public float MaxBoostSpeed => RiderTuning.OrDefault(Tuning).BoostKmh / 3.6f;
-        public float MaxIgniteSpeed => RiderTuning.OrDefault(Tuning).IgniteKmh / 3.6f;
+        // All targets scale with TopSpeedBonus (I-G-N-I-T-E letters: +2% each for the rest of the run).
+        public float CruiseDrag => T.DragFor(T.CruiseKmh * TopSpeedBonus, Gravity);
+        public float TuckDrag => T.DragFor(T.TuckKmh * TopSpeedBonus, Gravity);
+        public float MaxSpeed => T.TuckKmh * TopSpeedBonus / 3.6f;
+        public float MaxBoostSpeed => T.BoostKmh * TopSpeedBonus / 3.6f;
+        public float MaxIgniteSpeed => T.IgniteKmh * TopSpeedBonus / 3.6f;
+        /// <summary>Run-long top-speed multiplier (1 = none). Set by TrickSystem as letters light.</summary>
+        public float TopSpeedBonus { get; set; } = 1f;
 
         // ---- events ----
         public event Action OnTakeoff;
@@ -297,14 +300,15 @@ namespace Snowbound
 
             // Propulsion.
             bool boosting = Boost != null && Boost.IsBoosting;
+            float cap = SpeedCap(boosting) * sp.MaxSpeed;
             if (speed < PushSpeed && !IsBraking) v += fwd * PushAccel * dt;
-            if (boosting) v += fwd * BoostAccel * dt;
+            // Boost only accelerates up to the cap; otherwise it outpushes the soft cap below by ~40 km/h.
+            if (boosting && v.magnitude < cap) v += fwd * Mathf.Min(BoostAccel * dt, cap - v.magnitude);
 
             // Drag.
             speed = v.magnitude;
             float k = (IsBraking ? BrakeDrag : IsTucking ? TuckDrag : CruiseDrag) * sp.Friction;
             float decel = k * speed * speed + (IsBraking ? BrakeDecel : 0f);
-            float cap = SpeedCap(boosting) * sp.MaxSpeed;
             if (speed > cap) decel += (speed - cap) * 2f;
             if (speed > 1e-3f) v = v / speed * Mathf.Max(0f, speed - decel * dt);
 
@@ -394,7 +398,8 @@ namespace Snowbound
             AirTime += dt;
             Vector3 v = _rb.linearVelocity;
             v += Vector3.down * AirGravity * dt;
-            if (Boost != null && Boost.IsBoosting) v += _airHeading * (BoostAccel * 0.25f) * dt;
+            // Air boost: a gentle push, but never past the boost/IGNITE top speed (gravity can still add more).
+            if (Boost != null && Boost.IsBoosting && v.magnitude < SpeedCap(true)) v += _airHeading * (BoostAccel * 0.25f) * dt;
             // A touch of air steering keeps lines correctable.
             v += Vector3.Cross(Vector3.up, _airHeading) * input.Move.x * 1.5f * dt;
             _rb.linearVelocity = v;

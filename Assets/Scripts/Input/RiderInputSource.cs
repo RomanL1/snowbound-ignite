@@ -10,6 +10,8 @@ namespace Snowbound
         public bool JumpHeld;
         public bool BoostHeld;
         public bool GrabHeld;
+        public bool TweakHeld;      // held with a grab → tweaked grab
+        public float Press;         // flatland press / manual: +1 nose, -1 tail, 0 none
         public bool UberPressed;    // edge-triggered
         public bool ShovePressed;   // edge-triggered
     }

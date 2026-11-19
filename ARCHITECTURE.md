@@ -25,7 +25,7 @@ Assets/
     FX/         IgniteFX, SurfaceFX (placeholder per-surface particles)
     Audio/      SfxSynth (procedural placeholder clips), RiderAudio (per-rider loops + event one-shots),
                 GameAudio (self-spawning; attaches RiderAudio on scene load, countdown/finish cues)
-    Debug/      AutoTestHarness (command-line smoke test for player builds; -checks lap,trick,combo,ignite,surfaces,landing → exit code)
+    Debug/      AutoTestHarness (command-line smoke test for player builds; -checks lap,trick,combo,ignite,surfaces,landing,points,press,letters → exit code)
     Editor/     GreyboxBuilder (scene + materials + prefab), ProjectSetup (macOS/Metal), BuildScript
   Prefabs/Rider.prefab
   Materials/  Meshes/
@@ -40,7 +40,7 @@ Assets/
  BoardController ── events: OnTakeoff, OnLand(clean, landingInfo), OnGrindStart/End, OnBail, AirRotationDelta
         │                         │
         ▼                         ▼
- BoostManager ◄── TrickSystem ── events: OnTrickLanded, OnComboBanked, OnUberLanded, OnIgniteLetter, OnIgnite
+ BoostManager ◄── TrickSystem ── events: OnTrickLanded, OnComboBanked, OnComboLost, OnUberStarted, OnIgniteLetter, OnIgnite
         ▲                         │
  RivalSystem ─(shove)─► other BoardController.ApplyHit / GrudgeBook (PlayerPrefs)
         │
@@ -52,7 +52,8 @@ Assets/
 ## Systems
 
 ### Input — `RiderInputSource`
-`RiderInputState { Vector2 move; bool jumpHeld; bool boostHeld; bool grabHeld; bool uberPressed; bool shovePressed; }`.
+`RiderInputState { Vector2 move, trickMove; bool jumpHeld, boostHeld, grabHeld, tweakHeld; float press; bool uberPressed, shovePressed; }`
+(`press`: +1 nose / −1 tail manual; keys `I`/`M`, right stick; tweak `K` / `LT`).
 `PlayerInputSource` builds `InputAction`s in code (keyboard + any gamepad: DualSense / Xbox via the generic `<Gamepad>` layout).
 `AIInputSource` produces the same struct from course-following + rivalry logic. Swapping sources is how AI/replay/autopilot work.
 
@@ -79,22 +80,29 @@ Rigidbody (rotation frozen; rotation is authored), frictionless sphere collider.
   aligned, the rider **snaps** onto the segment and moves kinematically along it, gravity-accelerated. Jump or rail end exits.
 
 ### `BoostManager`
-Meter 0..1. Filled by clean landings (scaled by trick value), grinds and shoves. Boost held → forward acceleration + meter drain.
-`IsUberState` when meter is full. In **IGNITE mode** the meter is locked at 1 (unlimited). Events: `OnUberStateChanged`, `OnIgniteChanged`.
+Meter 0..1 (HUD shows 0–100). Filled per landed trick (points × 0.00004, max 0.45), clean plain landings (+0.10) and shoves;
+drained 0.16/s while boosting. Boost only accelerates up to the current top speed. A full meter latches **Uber State**, which ends
+only on a bail, a shove, or 15 s without an uber landing (DECISIONS D2.2). In **IGNITE mode** the meter is locked at 1 (unlimited).
+Events: `OnUberStateChanged`, `OnIgnite`, `OnBoostGained`.
 
 ### `TrickSystem`
-Subscribes to the controller. Tracks per-air spin/flip degrees, grab name & hold time, airtime, and grind time.
-- Trick naming: `"720 Indy + Backflip"`, `"50-50 Grind"`.
-- **Combo:** each landed trick/grind adds to combo score and multiplier (+0.5 per link, max ×5). Combo banks after a 1.2 s grounded
-  window, is lost on bail.
-- **Diminishing returns:** repeating a trick name in a run scales its value 1.0 → 0.6 → 0.3 → 0.1 (floor). Tiers in `RiderTuning.FreshnessTiers`.
-- **Uber Tricks:** available in Uber State (or IGNITE). 0.9 s animation; land after it completes → lights the next **I-G-N-I-T-E**
-  letter and drains 25% boost; bail mid-uber drains all. Six letters → `BoostManager.SetIgnite(true)` for the rest of the run.
+Subscribes to the controller. Scores per GDD §3.1 through `TrickPoints` (static, used by the harness too): rotation table by the
+larger of spin/flip (500 … 5,000), +50% off-axis; grabs 800 pts/s, tweaked 1,400; grinds 1,000 pts/s; manuals 500 pts/s.
+- Trick naming: `"FS 720 Tweaked Indy + Backflip"`, `"Nosepress"`, `"Tail Manual"`.
+- **Combo:** each link adds to combo score; multiplier +0.5 per trick link, +1.0 per grind, max ×5. Banks after 20 s of riding
+  without a new trick (D2.1); a held manual pauses that clock (max 3 s); lost on bail or shove.
+- **Freshness:** repeating a trick name scales it 1.0 → 0.6 → 0.3 → 0.1 (`RiderTuning.FreshnessTiers`). The 3rd distinct trick in a
+  combo lowers every other trick's repeat count by one, once per combo.
+- **Uber Tricks:** in Uber State. 0.75 s; land after it completes → 10,000 pts and the next **I-G-N-I-T-E** letter (no boost cost).
+  Letters 1–5: +2% top speed (`BoardController.TopSpeedBonus`) and +0.35 boost. Letter 6 → IGNITE. In IGNITE the button performs the
+  Tier-2 placeholder **Ignite Overdrive** (25,000 pts). Bail mid-uber drains 0.5 boost.
 
 ### `RivalSystem` + `GrudgeBook`
 Shove (cooldown 1 s) hits the nearest rider within 3 m: victim loses 35% speed and staggers; attacker gains speed + boost.
 `GrudgeBook` keeps victim→attacker counts in `PlayerPrefs` (persistent across runs). AI reads its grudge toward the player to scale
 aggression (steer to intercept + shove when close).
+**IGNITE aura:** while IGNITE and boosting, any rider within 1.5 m gets the shove hit automatically (1 s per-victim cooldown, no boost
+or grudge).
 
 ### `GameModeManager`
 States: `Countdown → Running → Finished`. Modes:
