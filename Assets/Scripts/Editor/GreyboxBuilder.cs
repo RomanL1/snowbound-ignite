@@ -21,8 +21,8 @@ namespace Snowbound.EditorTools
         const string TuningPath = "Assets/Settings/RiderTuning.asset";
 
         const float SlopeDeg = 14f;
-        const float CourseLength = 950f;   // finish line
-        const float SlabLength = 1060f;
+        const float CourseLength = 1520f;  // finish line
+        const float SlabLength = 1630f;
         const float HalfWidth = 45f;
 
         static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
@@ -121,8 +121,8 @@ namespace Snowbound.EditorTools
 
             // Surfaces (GDD §1.2). Overlays sit 5 mm proud of the slab so the ground probe hits them first; the step is
             // far below the board radius, so it never registers as a wall hit.
-            SurfacePatch("Powder_Open", ct, 450f, 600f, SurfaceType.Powder, "Powder");
-            SurfacePatch("Ice_KickerL", ct, 690f, 768f, SurfaceType.Ice, "Ice");
+            SurfacePatch("Powder_Open", ct, 545f, 665f, SurfaceType.Powder, "Powder");
+            SurfacePatch("Ice_KickerL", ct, 900f, 978f, SurfaceType.Ice, "Ice");
 
             // Carving section 1: slalom gates.
             for (int i = 0; i < 6; i++)
@@ -132,20 +132,26 @@ namespace Snowbound.EditorTools
                 Gate(ct, new Vector3(x, 0, z), i % 2 == 0 ? "Gate" : "GateAlt");
             }
 
-            // Kickers (progressive).
+            // Kickers (progressive), 150 m apart.
             var lips = new List<float>();
-            lips.Add(Kicker("Kicker_S", ct, wedge, new Vector3(0, 0, 225f), 14f, 6f, 20f));
-            lips.Add(Kicker("Kicker_M", ct, wedge, new Vector3(4f, 0, 420f), 16f, 9f, 25f));
-            lips.Add(Kicker("Kicker_L", ct, wedge, new Vector3(-2f, 0, 770f), 20f, 12f, 30f));
+            lips.Add(Kicker("Kicker_S1", ct, wedge, new Vector3(0f, 0, 220f), 14f, 6f, 20f));
+            lips.Add(Kicker("Kicker_S2", ct, wedge, new Vector3(6f, 0, 370f), 14f, 6f, 20f));
+            lips.Add(Kicker("Kicker_M1", ct, wedge, new Vector3(-4f, 0, 520f), 16f, 9f, 25f));
+            lips.Add(Kicker("Kicker_M2", ct, wedge, new Vector3(4f, 0, 680f), 16f, 9f, 25f));
+            lips.Add(Kicker("Kicker_M3", ct, wedge, new Vector3(-3f, 0, 830f), 16f, 9f, 25f));
+            lips.Add(Kicker("Kicker_L", ct, wedge, new Vector3(2f, 0, 980f), 20f, 12f, 30f));
+            lips.Add(Kicker("Kicker_M4", ct, wedge, new Vector3(-5f, 0, 1130f), 16f, 9f, 25f));
+            lips.Add(Kicker("Kicker_L2", ct, wedge, new Vector3(3f, 0, 1280f), 20f, 12f, 30f));
+            lips.Add(Kicker("Kicker_L3", ct, wedge, new Vector3(0f, 0, 1430f), 20f, 12f, 30f));
             info.KickerLipsZ = lips.ToArray();
 
             // Rails.
-            RailObj("Rail_A", ct, new Vector3(-18f, 1.0f, 300f), 50f);
-            RailObj("Rail_B", ct, new Vector3(16f, 1.2f, 640f), 70f);
+            RailObj("Rail_A", ct, new Vector3(-18f, 1.0f, 295f), 50f);
+            RailObj("Rail_B", ct, new Vector3(16f, 1.2f, 755f), 70f);
 
-            // Trees line the edges; the 450-600 m stretch is a wide-open carving section.
+            // Trees line the edges.
             var rnd = new System.Random(7);
-            for (int i = 0; i < 70; i++)
+            for (int i = 0; i < 110; i++)
             {
                 float side = i % 2 == 0 ? -1f : 1f;
                 float x = side * (30f + (float)rnd.NextDouble() * 12f);

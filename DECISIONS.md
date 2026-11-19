@@ -23,9 +23,10 @@ Values are tuning defaults; the live numbers sit in `RiderTuning` (`Assets/Setti
 - **D1.3 Landing tolerance.** GDD ±35° tilt / ±40° yaw, with the 2.5 m landing assist.
 - **D1.4 Gravity.** GDD 35 m/s² = grounded stick force, 24 m/s² = air gravity. Slope gravity stays 22 m/s².
 - **D1.5 Rotation rates.** 540 / 480 °/s are base rates, scaled by √charge multiplier.
-- **D1.6 Greybox surfaces.** Powder band 450–600 m; ice strip before `Kicker_L` (690–768 m).
+- **D1.6 Greybox surfaces.** Powder band 545–665 m; ice strip before `Kicker_L` (900–978 m).
 - **D1.7 Surface feedback.** Phase 1 ships physics plus placeholder particles. Surface audio is Phase 6.
 - **D1.8 Rails.** GDD rail values: 0.15× drag, 105% top speed.
+- **D1.9 Greybox course.** 1520 m long, 9 kickers (S, S, M, M, M, L, M, L, L) about 150 m apart, starting at 220 m.
 
 ## Phase 2 (2026-11-19)
 
