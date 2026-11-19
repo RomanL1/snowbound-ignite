@@ -14,10 +14,10 @@ namespace Snowbound
     {
         public const string IgniteWord = "IGNITE";
         static readonly string[] UberNames = { "Supernova Spin", "Phoenix Flip", "Comet Tail", "Wildfire Method", "Inferno 1080", "Solar Flare" };
-        static readonly float[] RepeatFactors = { 1f, 0.7f, 0.5f, 0.35f, 0.25f };
-
         public BoardController Board;
         public BoostManager Boost;
+        [Tooltip("Freshness tiers. Unassigned = GDD defaults.")]
+        public RiderTuning Tuning;
 
         [Header("Tuning")]
         public float ComboWindow = 1.2f;
@@ -155,7 +155,7 @@ namespace Snowbound
 
             _repeats.TryGetValue(name, out int count);
             _repeats[name] = count + 1;
-            float factor = RepeatFactors[Mathf.Min(count, RepeatFactors.Length - 1)];
+            float factor = Freshness(count);
             int points = Mathf.RoundToInt(basePoints * factor);
 
             AddComboLink(points);
@@ -186,7 +186,7 @@ namespace Snowbound
             string name = Board.IsBoardslide ? "Boardslide" : "50-50 Grind";
             _repeats.TryGetValue(name, out int count);
             _repeats[name] = count + 1;
-            int points = Mathf.RoundToInt((150 + 450 * t) * RepeatFactors[Mathf.Min(count, RepeatFactors.Length - 1)]);
+            int points = Mathf.RoundToInt((150 + 450 * t) * Freshness(count));
             AddComboLink(points);
             Boost?.Add(0.05f + 0.1f * t);
             OnTrickLanded?.Invoke(name, points);
@@ -260,6 +260,8 @@ namespace Snowbound
             if (points > 0) points += Mathf.RoundToInt(airTime * 100);
             return sb.ToString();
         }
+
+        float Freshness(int repeats) => RiderTuning.OrDefault(Tuning).FreshnessFor(repeats);
 
         static string GrabFor(Vector2 dir)
         {

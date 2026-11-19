@@ -18,6 +18,7 @@ namespace Snowbound.EditorTools
         const string MatDir = "Assets/Materials";
         const string MeshDir = "Assets/Meshes";
         const string PrefabPath = "Assets/Prefabs/Rider.prefab";
+        const string TuningPath = "Assets/Settings/RiderTuning.asset";
 
         const float SlopeDeg = 14f;
         const float CourseLength = 950f;   // finish line
@@ -68,7 +69,8 @@ namespace Snowbound.EditorTools
             physMat.bounceCombine = PhysicsMaterialCombine.Minimum;
             EditorUtility.SetDirty(physMat);
 
-            var riderPrefab = BuildRiderPrefab(physMat, trail);
+            var tuning = LoadOrCreate(TuningPath, () => ScriptableObject.CreateInstance<RiderTuning>());
+            var riderPrefab = BuildRiderPrefab(physMat, trail, tuning);
             AssetDatabase.SaveAssets();
 
             // ---------------------------------------------------------------- scene
@@ -199,7 +201,7 @@ namespace Snowbound.EditorTools
         }
 
         // -------------------------------------------------------------------- rider
-        static GameObject BuildRiderPrefab(PhysicsMaterial physMat, Material trailMat)
+        static GameObject BuildRiderPrefab(PhysicsMaterial physMat, Material trailMat, RiderTuning tuning)
         {
             var root = new GameObject("Rider");
             var rb = root.AddComponent<Rigidbody>();
@@ -217,9 +219,11 @@ namespace Snowbound.EditorTools
             var tricks = root.AddComponent<TrickSystem>();
             var rival = root.AddComponent<RivalSystem>();
             board.Boost = boost;
+            board.Tuning = tuning;
             boost.Board = board;
             tricks.Board = board;
             tricks.Boost = boost;
+            tricks.Tuning = tuning;
             rival.Board = board;
             rival.Boost = boost;
 

@@ -30,6 +30,8 @@ namespace Snowbound
         [Header("Refs")]
         public RiderInputSource InputSource;
         public BoostManager Boost;
+        [Tooltip("Speed targets and drag source. Unassigned = GDD defaults.")]
+        public RiderTuning Tuning;
 
         [Header("Shape")]
         public float Radius = 0.4f;
@@ -40,14 +42,10 @@ namespace Snowbound
         public float AlignSharpness = 12f;
         public float EdgeGrip = 7f;
         [Range(0, 1)] public float CarveConversion = 0.8f;
-        public float CruiseDrag = 0.0075f;     // quadratic drag coefficients (terminal ~85 km/h on the 14deg course)
-        public float TuckDrag = 0.0045f;      // terminal ~110 km/h
         public float BrakeDrag = 0.02f;
         public float BrakeDecel = 6f;
         public float PushSpeed = 12f;
         public float PushAccel = 4f;
-        public float MaxSpeed = 31f;           // ~112 km/h
-        public float MaxBoostSpeed = 38f;      // ~137 km/h
         public float BoostAccel = 14f;
         public float TurnRateLow = 150f;
         public float TurnRateHigh = 80f;
@@ -71,6 +69,13 @@ namespace Snowbound
         [Header("Rails")]
         public float RailMagnetRadius = 1.8f;
         public float GrindFriction = 0.6f;
+
+        // ---- speed targets (from RiderTuning, m/s) ----
+        public float CruiseDrag => RiderTuning.OrDefault(Tuning).DragFor(RiderTuning.OrDefault(Tuning).CruiseKmh, Gravity);
+        public float TuckDrag => RiderTuning.OrDefault(Tuning).DragFor(RiderTuning.OrDefault(Tuning).TuckKmh, Gravity);
+        public float MaxSpeed => RiderTuning.OrDefault(Tuning).TuckKmh / 3.6f;
+        public float MaxBoostSpeed => RiderTuning.OrDefault(Tuning).BoostKmh / 3.6f;
+        public float MaxIgniteSpeed => RiderTuning.OrDefault(Tuning).IgniteKmh / 3.6f;
 
         // ---- events ----
         public event Action OnTakeoff;
@@ -230,7 +235,8 @@ namespace Snowbound
             speed = v.magnitude;
             float k = IsBraking ? BrakeDrag : IsTucking ? TuckDrag : CruiseDrag;
             float decel = k * speed * speed + (IsBraking ? BrakeDecel : 0f);
-            float cap = boosting ? MaxBoostSpeed : MaxSpeed;
+            bool ignite = Boost != null && Boost.IgniteActive;
+            float cap = ignite ? MaxIgniteSpeed : boosting ? MaxBoostSpeed : MaxSpeed;
             if (speed > cap) decel += (speed - cap) * 2f;
             if (speed > 1e-3f) v = v / speed * Mathf.Max(0f, speed - decel * dt);
 

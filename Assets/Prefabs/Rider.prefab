@@ -500,20 +500,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.BoardController
   InputSource: {fileID: 0}
   Boost: {fileID: 5336546402381660360}
+  Tuning: {fileID: 11400000, guid: 3cca63abdb05e4eceb91ff2ff688fa06, type: 2}
   Radius: 0.4
   Gravity: 22
   StickAccel: 30
   AlignSharpness: 12
   EdgeGrip: 7
   CarveConversion: 0.8
-  CruiseDrag: 0.0075
-  TuckDrag: 0.0045
   BrakeDrag: 0.02
   BrakeDecel: 6
   PushSpeed: 12
   PushAccel: 4
-  MaxSpeed: 31
-  MaxBoostSpeed: 38
   BoostAccel: 14
   TurnRateLow: 150
   TurnRateHigh: 80
@@ -561,6 +558,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.TrickSystem
   Board: {fileID: 4449925672640777940}
   Boost: {fileID: 5336546402381660360}
+  Tuning: {fileID: 11400000, guid: 3cca63abdb05e4eceb91ff2ff688fa06, type: 2}
   ComboWindow: 1.2
   MaxMultiplier: 5
   MultiplierPerLink: 0.5

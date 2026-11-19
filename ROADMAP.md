@@ -11,7 +11,7 @@ Status legend: ✅ done in greybox · 🟡 partial · ⬜ not started
 
 Working: BoardController (grounded/air/grind/wipeout states, sticky gravity, carving, tuck/brake, ollie charge, auto-level landings, rails), BoostManager (meter, uber state, IGNITE lock), TrickSystem (spins/flips, grabs, combo banking, freshness decay, 6-letter I-G-N-I-T-E, uber tricks), RivalSystem + GrudgeBook (shove, AI steering), GameModeManager (Race / Showoff / Freeride / World Circuit ordering), HUD, ArcadeCamera, IgniteFX, AutoTestHarness, greybox builder.
 
-Uncommitted work in tree: materials, `Greybox_Mountain.unity`, `Rider.prefab`, and the six core system scripts. **Commit or stash this before starting Phase 1.**
+Baseline committed in `bc65593`. Speeds and freshness now follow the GDD via `RiderTuning` (Open Decisions 1–2 resolved). Tuning changes are uncommitted until reviewed.
 
 ---
 
@@ -19,9 +19,9 @@ Uncommitted work in tree: materials, `Greybox_Mountain.unity`, `Rider.prefab`, a
 
 Goal: one clean baseline and one place for numbers.
 
-- ⬜ Commit or branch the uncommitted greybox changes; keep `game_design_document_snowbound_ignite.md` tracked.
-- ⬜ Create a single tuning config (ScriptableObject `RiderTuning` / `GameTuning`) holding every number in the GDD: speeds, drag, boost rates, trick points, freshness tiers, grudge thresholds. No magic numbers in systems.
-- ⬜ Resolve the doc/code drift listed in **Open Decisions** (speed values, freshness table).
+- ✅ Commit or branch the uncommitted greybox changes; keep `game_design_document_snowbound_ignite.md` tracked.
+- 🟡 Create a single tuning config (ScriptableObject `RiderTuning` / `GameTuning`) holding every number in the GDD: speeds, drag, boost rates, trick points, freshness tiers, grudge thresholds. No magic numbers in systems. *(`RiderTuning` exists with speeds, drag derivation and freshness tiers; boost rates, trick points and grudge thresholds still in code.)*
+- ✅ Resolve the doc/code drift listed in **Open Decisions** (speed values, freshness table). *(GDD adopted; see Open Decisions 1–2.)*
 - ⬜ Extend `AutoTestHarness` so every later phase has a headless check (run a lap, land a trick, bank a combo, trigger IGNITE, exit cleanly).
 
 **Exit criteria:** tuning values live in one asset; harness passes on a clean checkout.
@@ -33,7 +33,7 @@ Goal: one clean baseline and one place for numbers.
 Goal: the board feels right before anything else is built on top of it.
 
 - ⬜ **Surface material system.** Packed Snow (1.0×), Deep Powder (1.35× friction, 82% max speed, 115% turn grip, particle plume), Blue Ice (0.45× friction, 112% max speed, 55% grip, spark SFX), Rail (0.15×, spline-locked). Surfaces tagged per collider; BoardController reads a `SurfaceProfile`.
-- 🟡 **Speed model.** Verify cruise / tuck / boost / IGNITE tops against the tuning config; apply tuck drag −35% and turn responsiveness −40%; boost impulse +18 m/s².
+- 🟡 **Speed model.** Verify cruise / tuck / boost / IGNITE tops against the tuning config; apply tuck drag −35% and turn responsiveness −40%; boost impulse +18 m/s². *(Tops now set from GDD via `RiderTuning`. Harness: ground speed peaked ~151 km/h in IGNITE, under 155. Air speed is uncapped and reached 165 km/h on a kicker. Conflict: 105 vs 75 km/h tops imply ~−49% tuck drag, not −35%. Pick one in playtest.)*
 - 🟡 **Sticky gravity.** Grounded 35 m/s² vs airborne 24 m/s² normal-force scaling with slope.
 - 🟡 **Ollie charge.** 0.45 s charge scaling launch 8 → 14.5 m/s (verify current curve).
 - ⬜ **Air rotation.** Spin base 540°/s and flip base 480°/s, scaled by the *Trick* stat (depends on Phase 5 roster data; stub with a constant first).
@@ -51,7 +51,7 @@ Goal: scoring and boost loop matches the GDD exactly, so later content can be tu
 - 🟡 **Boost gain.** Clean landing +10; banked combo +(score × 0.004), capped at +45 per landing; shove steal +25 (light +10). Consumption −16/s while held.
 - ⬜ **Trick values.** Spins 180°→900°+ (500 / 1200 / 2200 / 3500 / 5000 pts); off-axis/rodeo/misty +50%; grabs 800 pts/s (tweaked 1400 pts/s); rail grinds 1000 pts/s + 1× multiplier per transition.
 - ⬜ **Flatland manual/press.** Nose/tail buttering keeps the combo alive up to 3.0 s on flat snow. Needs Right Stick / `I` / `M` input.
-- 🟡 **Freshness decay.** Implement GDD tiers (100 / 60 / 30 / 10%) — or the code's current 1.0 / 0.7 / 0.5 / 0.35 / 0.25 if that is chosen (see Open Decisions). Add "3 distinct tricks refreshes older tier by +1".
+- 🟡 **Freshness decay.** GDD tiers (100 / 60 / 30 / 10%) in `RiderTuning.FreshnessTiers`. Still missing: "3 distinct tricks refreshes older tier by +1".
 - 🟡 **Combo banking.** Banked = (Σ base × freshness) × chain multiplier; combo banks after 1.2 s grounded window; lost on bail.
 - 🟡 **I-G-N-I-T-E letters.** Letters 1–5: +2% permanent top speed each, +35 boost refill on landing. Letter 6 → IGNITE mode. *(Speed bonus and refill not yet confirmed in code.)*
 - ⬜ **Tier-2 Ignite Uber.** Signature move per character, 25,000 base pts, IGNITE only. Needs a placeholder animation for greybox.
@@ -138,8 +138,8 @@ Greybox geometry stays the default until a track passes playtest; the builder re
 
 These conflict between the GDD and current code. Pick one before Phase 1 ends.
 
-1. **Base cruise / tuck speeds.** GDD: 75 km/h cruise, 105 km/h tuck, 135 km/h boost, 155 km/h IGNITE. `ARCHITECTURE.md`: ~100 km/h cruise, ~120 tuck, 150+ boost. *Recommend GDD values; tune ARCHITECTURE.*
-2. **Freshness decay.** GDD: 100 / 60 / 30 / 10% (4th+ floor). Code: 1.0 / 0.7 / 0.5 / 0.35 / 0.25. *Recommend GDD: clearer for players, matches the "STALE" badge.*
+1. ✅ **Base cruise / tuck speeds.** **Resolved: GDD values** (75 / 105 / 135 / 155 km/h) in `RiderTuning`; `ARCHITECTURE.md` updated.
+2. ✅ **Freshness decay.** **Resolved: GDD tiers** (100 / 60 / 30 / 10%, 4th+ floor) in `RiderTuning.FreshnessTiers`.
 3. **Boost scale.** GDD uses 0–100; code uses 0..1. *Recommend keeping 0..1 internally, display 0–100.*
 4. **Roster size for v1.** Not in GDD. Drives Phase 5/7 scope. *Recommend 6 riders for v1.*
 5. **Audio middleware.** GDD mentions FMOD *or* AudioMixer. *Recommend Unity AudioMixer until ducking needs more than snapshots.*
