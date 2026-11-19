@@ -1,0 +1,45 @@
+# Agent guide
+
+Instructions for coding agents working in this repo. Architecture lives in `ARCHITECTURE.md`, design in
+`game_design_document_snowbound_ignite.md`, plans in `ROADMAP.md`.
+
+## Commits
+
+Use [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<optional scope>): <imperative summary, ≤ 72 chars>
+
+<optional body: why, not what>
+```
+
+Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `chore`. Scopes follow script folders where
+useful: `input`, `rider`, `tricks`, `hud`, `camera`, `fx`, `systems`, `editor`.
+
+## Testing: headless only
+
+Agents run Unity **headless only**: always `-batchmode -nographics`. Never open the Unity Editor GUI or launch the
+player with a window to test. Leave interactive playtesting to the user.
+
+```bash
+UNITY=/Applications/Unity/Hub/Editor/6000.6.9f1/Unity.app/Contents/MacOS/Unity
+
+# Compile check (look for "error CS" in the log)
+$UNITY -batchmode -nographics -quit -projectPath . -logFile build.log
+
+# Build the macOS player (log ends with "Build Finished, Result: Success.")
+$UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.EditorTools.BuildScript.BuildMac -logFile build.log
+
+# Smoke test the built player with the bot, no window (prints an [AUTOTEST] summary)
+"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -autoquit 60 -logFile autotest.log
+```
+
+The headless run can't take screenshots (`-shot`), because it renders nothing.
+
+Unity refuses to open the project while the Editor already has it open. If that happens, ask the user to close the
+Editor rather than working around it.
+
+## Tuning values
+
+Values serialized in `Assets/Prefabs/Rider.prefab` override the C# field defaults. When changing a default in
+`BoardController` / `TrickSystem`, update the prefab too.
