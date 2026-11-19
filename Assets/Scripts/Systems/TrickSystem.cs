@@ -164,6 +164,7 @@ namespace Snowbound
             {
                 _uberCompleted = false;
                 Boost?.Drain(T.UberLandCost);
+                Boost?.RefreshUber();
                 if (LettersLit < IgniteWord.Length)
                 {
                     LettersLit++;
@@ -193,6 +194,7 @@ namespace Snowbound
         void HandleBail()
         {
             if (IsUbering) Boost?.Drain(T.UberBailCost);
+            Boost?.ExitUber();
             IsUbering = false;
             _uberCompleted = false;
             CurrentGrab = null;
@@ -200,7 +202,11 @@ namespace Snowbound
             LoseCombo();
         }
 
-        void HandleHit(Vector3 _) => LoseCombo();
+        void HandleHit(Vector3 _)
+        {
+            Boost?.ExitUber();
+            LoseCombo();
+        }
 
         void LoseCombo()
         {

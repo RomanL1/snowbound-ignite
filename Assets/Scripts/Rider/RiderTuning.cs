@@ -45,10 +45,12 @@ namespace Snowbound
         [Tooltip("Grind refill = GrindBase + GrindPerSecond × grind time.")]
         public float BoostGrindBase = 0.05f;
         public float BoostGrindPerSecond = 0.1f;
-        [Tooltip("Boost spent when an uber trick lands. Below BoostTrickMax so clean uber chains stay possible.")]
+        [Tooltip("Boost spent when an uber trick lands. Uber State holds anyway; this just competes with boosting.")]
         public float UberLandCost = 0.25f;
         [Tooltip("Boost lost when bailing mid-uber.")]
-        public float UberBailCost = 1f;
+        public float UberBailCost = 0.5f;
+        [Tooltip("Seconds Uber State holds without an uber landing or a full meter. Bails and shoves end it at once.")]
+        public float UberIdleTimeout = 5f;
 
         [Header("Combo")]
         [Tooltip("Seconds without a new trick before the combo banks. Bails and shoves lose it immediately.")]

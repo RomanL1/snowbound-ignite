@@ -4,8 +4,9 @@ using UnityEngine.UI;
 namespace Snowbound
 {
     /// <summary>
-    /// Builds and drives the uGUI HUD at runtime: I-G-N-I-T-E letters, speed, boost meter, trick/combo readout,
-    /// mode panel, centre callouts, results and the IGNITE screen-edge glow. Read-only consumer of game systems.
+    /// Builds and drives the uGUI HUD at runtime: speed, the right-hand meter column (I-G-N-I-T-E arc, boost label,
+    /// vertical boost bar, combo and uber timers), trick/combo readout, mode panel, centre callouts, results and the
+    /// IGNITE screen-edge glow. Read-only consumer of game systems.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -19,14 +20,17 @@ namespace Snowbound
         static readonly Color Ice = new Color(0.35f, 0.85f, 1f);
         static readonly Color Panel = new Color(0.04f, 0.06f, 0.12f, 0.65f);
 
+        // Meter column, anchored right-middle (reference 1920x1080).
+        const float ColX = -150f, BarW = 48f, BarH = 420f, ArcRadius = 100f, LetterSize = 56f;
+
         Font _font;
         RectTransform _root;
         Image[] _letterBg = new Image[6];
         Text[] _letters = new Text[6];
         float[] _letterPop = new float[6];
         Text _speed, _boostLabel, _trick, _combo, _mult, _score, _modePanel, _callout, _results, _hint;
-        Image _boostFill, _boostBg, _comboTimer, _glow;
-        RectTransform _boostFillRect, _comboTimerRect;
+        Image _boostFill, _boostBg, _comboTimer, _uberTimer, _glow;
+        RectTransform _boostFillRect, _comboTimerRect, _uberTimerRect;
         float _calloutTimer, _hintTimer = 10f, _shownScore;
 
         void Awake()
@@ -74,16 +78,6 @@ namespace Snowbound
             _glow.raycastTarget = false;
             _glow.color = new Color(1, 1, 1, 0);
 
-            // I-G-N-I-T-E letters, top centre.
-            var bar = MakeRect("IgniteBar", _root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -28), new Vector2(6 * 84, 92));
-            bar.pivot = new Vector2(0.5f, 1f);
-            for (int i = 0; i < 6; i++)
-            {
-                var cell = MakeImage($"Letter{i}", bar, Panel, new Vector2(i / 6f, 0f), new Vector2((i + 1) / 6f, 1f), new Vector2(4, 0), new Vector2(-4, 0));
-                _letterBg[i] = cell;
-                _letters[i] = MakeText($"Char{i}", cell.rectTransform, TrickSystem.IgniteWord[i].ToString(), 64, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.2f));
-                Stretch(_letters[i].rectTransform);
-            }
 
             // Mode panel, top-left.
             var mode = MakeImage("ModePanel", _root, Panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -28), Vector2.zero);
@@ -96,31 +90,21 @@ namespace Snowbound
             _score = MakeText("Score", _root, "0", 54, TextAnchor.UpperRight, Color.white);
             Anchor(_score.rectTransform, new Vector2(1, 1), new Vector2(-32, -24), new Vector2(520, 70), new Vector2(1, 1));
 
-            // Trick / combo, right-middle.
+            // Trick / combo, right-middle, left of the meter column.
             _trick = MakeText("Trick", _root, "", 38, TextAnchor.LowerRight, Color.white);
-            Anchor(_trick.rectTransform, new Vector2(1, 0.5f), new Vector2(-32, 60), new Vector2(760, 100), new Vector2(1, 0));
+            Anchor(_trick.rectTransform, new Vector2(1, 0.5f), new Vector2(-300, 60), new Vector2(760, 100), new Vector2(1, 0));
             _combo = MakeText("Combo", _root, "", 44, TextAnchor.UpperRight, Ice);
-            Anchor(_combo.rectTransform, new Vector2(1, 0.5f), new Vector2(-150, 50), new Vector2(520, 60), new Vector2(1, 1));
+            Anchor(_combo.rectTransform, new Vector2(1, 0.5f), new Vector2(-418, 50), new Vector2(520, 60), new Vector2(1, 1));
             _mult = MakeText("Multiplier", _root, "", 64, TextAnchor.UpperRight, Ember);
-            Anchor(_mult.rectTransform, new Vector2(1, 0.5f), new Vector2(-32, 58), new Vector2(130, 80), new Vector2(1, 1));
-            var timerBg = MakeImage("ComboTimerBg", _root, Panel, new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, Vector2.zero);
-            Anchor(timerBg.rectTransform, new Vector2(1, 0.5f), new Vector2(-32, -20), new Vector2(400, 8), new Vector2(1, 1));
-            _comboTimer = MakeImage("ComboTimer", timerBg.rectTransform, Ice, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            _comboTimerRect = _comboTimer.rectTransform;
+            Anchor(_mult.rectTransform, new Vector2(1, 0.5f), new Vector2(-300, 58), new Vector2(130, 80), new Vector2(1, 1));
+
+            BuildMeterColumn();
 
             // Speed, bottom-left.
             _speed = MakeText("Speed", _root, "0", 96, TextAnchor.LowerLeft, Color.white);
             Anchor(_speed.rectTransform, new Vector2(0, 0), new Vector2(36, 54), new Vector2(300, 110), new Vector2(0, 0));
             var kmh = MakeText("Kmh", _root, "KM/H", 26, TextAnchor.LowerLeft, new Color(1, 1, 1, 0.6f));
             Anchor(kmh.rectTransform, new Vector2(0, 0), new Vector2(40, 30), new Vector2(200, 30), new Vector2(0, 0));
-
-            // Boost meter, bottom-centre.
-            _boostBg = MakeImage("BoostBg", _root, Panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, Vector2.zero);
-            Anchor(_boostBg.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(760, 34), new Vector2(0.5f, 0));
-            _boostFill = MakeImage("BoostFill", _boostBg.rectTransform, Ice, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
-            _boostFillRect = _boostFill.rectTransform;
-            _boostLabel = MakeText("BoostLabel", _root, "BOOST", 30, TextAnchor.LowerCenter, Color.white);
-            Anchor(_boostLabel.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 80), new Vector2(600, 40), new Vector2(0.5f, 0));
 
             // Callout + results, centre.
             _callout = MakeText("Callout", _root, "", 72, TextAnchor.MiddleCenter, Color.white);
@@ -133,8 +117,54 @@ namespace Snowbound
             _hint = MakeText("Hint", _root,
                 "STEER A/D or ARROWS · TUCK W · BRAKE S · JUMP SPACE (hold, release on full crouch; WASD = tricks, ARROWS steer) · BOOST SHIFT · GRAB J · UBER E · SHOVE F · RESTART R · MODE TAB · MENU ESC\n" +
                 "PAD: L-STICK steer/spin/flip · A/Cross jump · X/Square or RT boost · RB/R1 grab · Y/Triangle uber · LB/L1 or B/Circle shove",
-                22, TextAnchor.LowerRight, new Color(1, 1, 1, 0.75f));
-            Anchor(_hint.rectTransform, new Vector2(1, 0), new Vector2(-28, 96), new Vector2(1300, 70), new Vector2(1, 0));
+                22, TextAnchor.LowerCenter, new Color(1, 1, 1, 0.75f));
+            Anchor(_hint.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(1200, 70), new Vector2(0.5f, 0));
+        }
+
+        /// <summary>
+        /// Right-hand column, top to bottom: I-G-N-I-T-E on a half circle, state label, vertical boost bar filling
+        /// upwards, then the combo and uber timers at bar width.
+        /// </summary>
+        void BuildMeterColumn()
+        {
+            var anchor = new Vector2(1, 0.5f);
+            var mid = new Vector2(0.5f, 0.5f);
+            float barTop = BarH * 0.5f, barBottom = -BarH * 0.5f;
+
+            // Letters on an upper half circle, I on the left through E on the right, rotated along the arc.
+            var arcCentre = new Vector2(ColX, barTop + 80f);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = Mathf.Lerp(180f, 0f, i / 5f) * Mathf.Deg2Rad;
+                var pos = arcCentre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * ArcRadius;
+                var cell = MakeImage($"Letter{i}", _root, Panel, anchor, anchor, Vector2.zero, Vector2.zero);
+                Anchor(cell.rectTransform, anchor, pos, new Vector2(LetterSize, LetterSize), mid);
+                cell.rectTransform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg - 90f);
+                _letterBg[i] = cell;
+                _letters[i] = MakeText($"Char{i}", cell.rectTransform, TrickSystem.IgniteWord[i].ToString(), 40, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.2f));
+                Stretch(_letters[i].rectTransform);
+            }
+
+            _boostLabel = MakeText("BoostLabel", _root, "BOOST", 24, TextAnchor.LowerCenter, Color.white);
+            Anchor(_boostLabel.rectTransform, anchor, new Vector2(ColX, barTop + 12f), new Vector2(260, 60), new Vector2(0.5f, 0));
+
+            _boostBg = MakeImage("BoostBg", _root, Panel, anchor, anchor, Vector2.zero, Vector2.zero);
+            Anchor(_boostBg.rectTransform, anchor, new Vector2(ColX, 0f), new Vector2(BarW, BarH), mid);
+            _boostFill = MakeImage("BoostFill", _boostBg.rectTransform, Ice, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
+            _boostFillRect = _boostFill.rectTransform;
+
+            _comboTimer = MakeTimer("ComboTimer", barBottom - 10f, Ice, out _comboTimerRect);
+            _uberTimer = MakeTimer("UberTimer", barBottom - 26f, Color.white, out _uberTimerRect);
+        }
+
+        Image MakeTimer(string name, float y, Color color, out RectTransform fillRect)
+        {
+            var anchor = new Vector2(1, 0.5f);
+            var bg = MakeImage(name + "Bg", _root, Panel, anchor, anchor, Vector2.zero, Vector2.zero);
+            Anchor(bg.rectTransform, anchor, new Vector2(ColX, y), new Vector2(BarW, 10f), new Vector2(0.5f, 1f));
+            var fill = MakeImage(name, bg.rectTransform, color, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            fillRect = fill.rectTransform;
+            return fill;
         }
 
         // ------------------------------------------------------------------ update
@@ -148,18 +178,18 @@ namespace Snowbound
             _speed.color = Boost.IsBoosting ? Ice : ignite ? Ember : Color.white;
 
             // Boost meter.
-            _boostFillRect.anchorMax = new Vector2(Mathf.Max(0.001f, Boost.Meter), 1f);
+            _boostFillRect.anchorMax = new Vector2(1f, Mathf.Max(0.001f, Boost.Meter));
             float pulse = 0.5f + 0.5f * Mathf.Sin(t * 12f);
             if (ignite)
             {
                 _boostFill.color = Color.Lerp(Ember, new Color(1f, 0.9f, 0.3f), pulse);
-                _boostLabel.text = "IGNITE  -  UNLIMITED BOOST";
+                _boostLabel.text = "IGNITE\nUNLIMITED";
                 _boostLabel.color = Ember;
             }
             else if (Boost.IsUberState)
             {
                 _boostFill.color = Color.Lerp(Ice, Color.white, pulse);
-                _boostLabel.text = "UBER READY  [E / Y]";
+                _boostLabel.text = "UBER\n[E / Y]";
                 _boostLabel.color = Color.Lerp(Ice, Color.white, pulse);
             }
             else
@@ -188,6 +218,9 @@ namespace Snowbound
             _mult.text = combo ? $"x{Tricks.Multiplier:0.#}" : "";
             _comboTimerRect.anchorMax = new Vector2(Tricks.ComboTimer01, 1f);
             _comboTimer.enabled = combo;
+            _uberTimerRect.anchorMax = new Vector2(Boost.UberTimer01, 1f);
+            _uberTimer.enabled = Boost.IsUberState;
+            _uberTimer.color = ignite ? Ember : Color.Lerp(Ice, Color.white, pulse);
 
             _shownScore = Mathf.MoveTowards(_shownScore, Tricks.TotalScore, Mathf.Max(200f, Mathf.Abs(Tricks.TotalScore - _shownScore) * 4f) * dt);
             _score.text = Mathf.RoundToInt(_shownScore).ToString("N0");
