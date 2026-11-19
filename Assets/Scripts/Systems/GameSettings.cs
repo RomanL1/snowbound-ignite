@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 namespace Snowbound
 {
     /// <summary>
-    /// Player-facing video settings (vsync, frame cap, graphics quality), persisted in PlayerPrefs.
+    /// Player-facing settings (vsync, frame cap, graphics quality, volume), persisted in PlayerPrefs.
     /// FramePacing applies them at startup; SettingsMenu edits them at runtime.
     /// </summary>
     public static class GameSettings
@@ -30,7 +30,9 @@ namespace Snowbound
         };
 
         public const int DefaultQuality = 2;
-        const string KeyVsync = "settings.vsync", KeyFps = "settings.fpsCap", KeyQuality = "settings.quality";
+        const string KeyVsync = "settings.vsync", KeyFps = "settings.fpsCap", KeyQuality = "settings.quality",
+            KeyVolume = "settings.volume";
+        public const int VolumeSteps = 10;
 
         public static int QualityCount => Presets.Length;
         public static string QualityName(int i) => Presets[Mathf.Clamp(i, 0, Presets.Length - 1)].Name;
@@ -39,6 +41,18 @@ namespace Snowbound
         public static int FpsCap => PlayerPrefs.GetInt(KeyFps, FramePacing.DefaultCap);
         public static int Quality => Mathf.Clamp(PlayerPrefs.GetInt(KeyQuality, DefaultQuality), 0, Presets.Length - 1);
         public static bool HasSavedQuality => PlayerPrefs.HasKey(KeyQuality);
+        /// <summary>Master volume in steps of 0..<see cref="VolumeSteps"/>.</summary>
+        public static int Volume => Mathf.Clamp(PlayerPrefs.GetInt(KeyVolume, 8), 0, VolumeSteps);
+
+        public static void SetVolume(int step)
+        {
+            step = Mathf.Clamp(step, 0, VolumeSteps);
+            PlayerPrefs.SetInt(KeyVolume, step);
+            PlayerPrefs.Save();
+            ApplyVolume(step);
+        }
+
+        public static void ApplyVolume(int step) => AudioListener.volume = step / (float)VolumeSteps;
 
         public static void SetVSync(bool on)
         {

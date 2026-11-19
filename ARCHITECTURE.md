@@ -23,6 +23,8 @@ Assets/
     Camera/     ArcadeCamera
     UI/         HUDController
     FX/         IgniteFX
+    Audio/      SfxSynth (procedural placeholder clips), RiderAudio (per-rider loops + event one-shots),
+                GameAudio (self-spawning; attaches RiderAudio on scene load, countdown/finish cues)
     Debug/      AutoTestHarness (command-line smoke test for player builds; -checks lap,trick,combo,ignite → exit code)
     Editor/     GreyboxBuilder (scene + materials + prefab), ProjectSetup (macOS/Metal), BuildScript
   Prefabs/Rider.prefab
@@ -44,7 +46,7 @@ Assets/
         │
  GameModeManager (scene singleton) ── owns countdown / timers / race positions / mode rules
         │
- HUDController, ArcadeCamera, IgniteFX  (read-only consumers)
+ HUDController, ArcadeCamera, IgniteFX, RiderAudio, GameAudio  (read-only consumers)
 ```
 
 ## Systems

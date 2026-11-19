@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Snowbound
 {
     /// <summary>
-    /// Esc pause menu: vsync, frame cap, graphics quality, resume, quit. Spawns itself after the first scene load and
+    /// Esc pause menu: vsync, frame cap, graphics quality, volume, resume, quit. Spawns itself after the first scene load and
     /// survives scene reloads. Pauses time and disables player input while open.
     /// Keyboard: Up/Down (or W/S) select, Left/Right (or A/D) change, Enter activates, Esc closes. Mouse works too.
     /// </summary>
@@ -19,7 +19,7 @@ namespace Snowbound
         static readonly Color Row = new Color(1f, 1f, 1f, 0.06f);
         static readonly Color RowSelected = new Color(1f, 0.45f, 0.1f, 0.35f);
 
-        enum Item { VSync, FpsCap, Quality, Resume, Quit }
+        enum Item { VSync, FpsCap, Quality, Volume, Resume, Quit }
         static readonly Item[] Items = (Item[])Enum.GetValues(typeof(Item));
 
         public static bool IsOpen { get; private set; }
@@ -139,6 +139,9 @@ namespace Snowbound
                 case Item.Quality:
                     GameSettings.SetQuality(Mathf.Clamp(GameSettings.Quality + dir, 0, GameSettings.QualityCount - 1));
                     break;
+                case Item.Volume:
+                    GameSettings.SetVolume(GameSettings.Volume + dir);
+                    break;
             }
             Refresh();
         }
@@ -170,6 +173,7 @@ namespace Snowbound
                     Item.VSync => GameSettings.VSync ? "ON" : "OFF",
                     Item.FpsCap => GameSettings.VSync ? $"{GameSettings.FpsCap}  (VSYNC ON)" : GameSettings.FpsCap.ToString(),
                     Item.Quality => GameSettings.QualityName(GameSettings.Quality),
+                    Item.Volume => GameSettings.Volume == 0 ? "MUTE" : $"{GameSettings.Volume * 100 / GameSettings.VolumeSteps}%",
                     _ => "",
                 };
                 _rowValue[i].color = Items[i] == Item.FpsCap && GameSettings.VSync ? new Color(1, 1, 1, 0.45f) : Color.white;
@@ -222,12 +226,13 @@ namespace Snowbound
                 Place(bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(width - 80f, rowH));
                 _rowBg[i] = bg;
 
-                bool isValue = item is Item.VSync or Item.FpsCap or Item.Quality;
+                bool isValue = item is Item.VSync or Item.FpsCap or Item.Quality or Item.Volume;
                 string label = item switch
                 {
                     Item.VSync => "VSYNC",
                     Item.FpsCap => "FRAME CAP",
                     Item.Quality => "GRAPHICS",
+                    Item.Volume => "VOLUME",
                     Item.Resume => "RESUME",
                     _ => "QUIT GAME",
                 };

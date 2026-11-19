@@ -37,7 +37,8 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.Edit
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile autotest.log
 ```
 
-The headless run can't take screenshots (`-shot`), because it renders nothing.
+The headless run can't take screenshots (`-shot`), because it renders nothing. It is also silent: in batchmode
+`GameAudio` spawns no audio and mutes the listener, so sound can only be checked by the user in a windowed run.
 
 Unity refuses to open the project while the Editor already has it open. If that happens, ask the user to close the
 Editor rather than working around it.

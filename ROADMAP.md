@@ -101,7 +101,7 @@ Goal: shove and grudge create the race's personality.
 
 ## Phase 6 — Presentation & audio (3–4 weeks)
 
-- ⬜ **Audio foundation.** Mixer with music, SFX, wind, and foley buses. Currently no audio code exists.
+- 🟡 **Audio foundation.** Mixer with music, SFX, wind, and foley buses. *(Placeholder procedural SFX in `Scripts/Audio`: wind/carve/grind/boost loops, jump/land/bail/shove, trick/combo/IGNITE cues, countdown; master volume in the Esc menu. No mixer, music or real clips yet.)*
 - ⬜ **Dynamic ducking.** Launching >6 m above terrain applies low-pass to the breakbeat track; restores to 100% on landing.
 - ⬜ **Surface SFX/VFX.** Powder plume, ice scrape/sparks, rail clatter and grind sparks, per surface.
 - 🟡 **HUD.** Top-left position/score, top-right speed + vertical elevation radar with rival icons (red pulse on Nemesis), boost arc with cyan → gold → plasma-white color states, trick ticker with FRESH!/STALE badges and live multiplier. *(Radar and color states still to confirm.)*
