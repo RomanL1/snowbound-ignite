@@ -50,10 +50,11 @@ namespace Snowbound
 
         public BoardController Board;
         public BoostManager Boost;
+        [Tooltip("Shove and grudge numbers. Unassigned = defaults.")]
+        public RiderTuning Tuning;
 
-        public float ShoveRange = 3.2f;
-        public float ShoveCooldown = 1f;
-        [Range(0, 1)] public float SpeedSteal = 0.35f;
+        public RiderTuning T => RiderTuning.OrDefault(Tuning);
+        public float ShoveRange => T.ShoveRange;
 
         public float CooldownRemaining { get; private set; }
         public bool IsShoving => _shoveAnim > 0f;
@@ -89,7 +90,7 @@ namespace Snowbound
         public bool TryShove()
         {
             if (CooldownRemaining > 0f || Board.State == RiderState.Wipeout || Board.IsFrozen) return false;
-            CooldownRemaining = ShoveCooldown;
+            CooldownRemaining = T.ShoveCooldown;
             _shoveAnim = 0.3f;
 
             var victim = Nearest(ShoveRange);
@@ -97,9 +98,9 @@ namespace Snowbound
 
             Vector3 push = victim.transform.position - transform.position;
             push.y = 0f;
-            victim.Board.ApplyHit(push.normalized, SpeedSteal);
-            Board.AddSpeedFraction(SpeedSteal * 0.25f);
-            Boost?.Add(0.08f);
+            victim.Board.ApplyHit(push.normalized, T.ShoveSpeedSteal);
+            Board.AddSpeedFraction(T.ShoveSpeedSteal * T.ShoveAttackerSpeedShare);
+            Boost?.Add(T.BoostShove);
 
             GrudgeBook.Increment(victim.RiderId, RiderId);
             victim.OnShoved?.Invoke(this);

@@ -11,13 +11,19 @@ namespace Snowbound
     ///   -cheatboost             keep the boost meter full (exercise uber → I-G-N-I-T-E quickly)
     ///   -autoquit &lt;seconds&gt;     quit after N seconds, printing an [AUTOTEST] summary
     ///   -shot &lt;path&gt;@&lt;seconds&gt;  capture a screenshot (repeatable)
+    ///   -loopcourse             warp the player back to the start after the finish (letters and score carry over),
+    ///                           so long checks like "ignite" aren't cut short by the ~35 s greybox course
+    ///   -checks &lt;list&gt;        pass/fail checks, comma-separated or "all": lap, trick, combo, ignite.
+    ///                           Quits early once every check passes; exit code 0 = all passed, 1 = a check failed.
+    ///                           "exit" is always implied: the harness must reach its own clean quit.
     /// </summary>
     public class AutoTestHarness : MonoBehaviour
     {
         public GameObject Player;
 
         float _quitAt = -1f;
-        bool _cheatBoost;
+        bool _cheatBoost, _loopCourse;
+        int _laps;
         readonly List<(string path, float time)> _shots = new List<(string, float)>();
         TrickSystem _tricks;
         BoardController _board;
@@ -25,6 +31,9 @@ namespace Snowbound
         int _landings, _bails, _grinds, _letters;
         float _maxSpeed, _logTimer;
         bool _ignite;
+        int _tricksLanded, _combosBanked;
+        readonly List<string> _checks = new List<string>();
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite" };
 
         void Awake()
         {
@@ -37,7 +46,14 @@ namespace Snowbound
                 {
                     case "-autopilot": autopilot = true; break;
                     case "-cheatboost": _cheatBoost = true; break;
+                    case "-loopcourse": _loopCourse = true; break;
                     case "-autoquit": _quitAt = float.Parse(next, CultureInfo.InvariantCulture); break;
+                    case "-checks":
+                        foreach (var c in next.Split(','))
+                            if (c == "all") _checks.AddRange(AllChecks);
+                            else if (Array.IndexOf(AllChecks, c) >= 0) _checks.Add(c);
+                            else Debug.LogError($"[AUTOTEST] unknown check '{c}'");
+                        break;
                     case "-shot":
                         int at = next.LastIndexOf('@');
                         _shots.Add((next.Substring(0, at), float.Parse(next.Substring(at + 1), CultureInfo.InvariantCulture)));
@@ -45,7 +61,7 @@ namespace Snowbound
                 }
             }
 
-            if (!autopilot && _quitAt < 0f && _shots.Count == 0) { enabled = false; return; }
+            if (!autopilot && _quitAt < 0f && _shots.Count == 0 && _checks.Count == 0) { enabled = false; return; }
             GrudgeBook.Persist = false; // test runs never touch the player's saved grudges
 
             _board = Player.GetComponent<BoardController>();
@@ -67,9 +83,10 @@ namespace Snowbound
             _board.OnGrindStart += _ => _grinds++;
             _tricks.OnIgniteLetter += i => { _letters = i + 1; Debug.Log($"[AUTOTEST] letter {TrickSystem.IgniteWord[i]} lit at t={Time.timeSinceLevelLoad:0.0}"); };
             _tricks.OnIgnite += () => { _ignite = true; Debug.Log($"[AUTOTEST] IGNITE MODE at t={Time.timeSinceLevelLoad:0.0}"); };
-            _tricks.OnTrickLanded += (n, p) => Debug.Log($"[AUTOTEST] trick '{n}' +{p}");
+            _tricks.OnTrickLanded += (n, p) => { _tricksLanded++; Debug.Log($"[AUTOTEST] trick '{n}' +{p}"); };
+            _tricks.OnComboBanked += p => { _combosBanked++; Debug.Log($"[AUTOTEST] combo banked +{p}"); };
             _tricks.OnUberStarted += n => Debug.Log($"[AUTOTEST] uber start '{n}' h={_board.HeightAboveGround:0.0}");
-            Debug.Log($"[AUTOTEST] harness active autopilot={autopilot} cheatboost={_cheatBoost} quit={_quitAt}");
+            Debug.Log($"[AUTOTEST] harness active autopilot={autopilot} cheatboost={_cheatBoost} loop={_loopCourse} quit={_quitAt} checks={string.Join(",", _checks)}");
         }
 
         static string LocalPos(Vector3 world)
@@ -84,6 +101,7 @@ namespace Snowbound
         {
             float t = Time.timeSinceLevelLoad;
             _maxSpeed = Mathf.Max(_maxSpeed, _board.SpeedKmh);
+            if (_loopCourse) LoopCourse();
             if (_cheatBoost && !_boost.IgniteActive && !_tricks.IsUbering && _board.State != RiderState.Air) _boost.Add(1f);
 
             _logTimer -= Time.deltaTime;
@@ -104,12 +122,50 @@ namespace Snowbound
                 _shots.RemoveAt(i);
             }
 
-            if (_quitAt > 0f && t >= _quitAt)
+            bool allPassed = _checks.Count > 0 && _checks.TrueForAll(Passed);
+            if ((_quitAt > 0f && t >= _quitAt) || allPassed)
             {
-                Debug.Log($"[AUTOTEST] SUMMARY landings={_landings} bails={_bails} grinds={_grinds} letters={_letters} ignite={_ignite} " +
-                          $"maxSpeed={_maxSpeed:0}kmh score={_tricks.TotalScore} result='{GameModeManager.Instance?.ResultText?.Split('\n')[0]}'");
+                Debug.Log($"[AUTOTEST] SUMMARY landings={_landings} bails={_bails} grinds={_grinds} laps={_laps} letters={_letters} ignite={_ignite} " +
+                          $"tricks={_tricksLanded} combos={_combosBanked} maxSpeed={_maxSpeed:0}kmh score={_tricks.TotalScore} " +
+                          $"result='{GameModeManager.Instance?.ResultText?.Split('\n')[0]}'");
+                int failed = 0;
+                foreach (var c in _checks)
+                {
+                    bool ok = Passed(c);
+                    if (!ok) failed++;
+                    Debug.Log($"[AUTOTEST] CHECK {c} {(ok ? "PASS" : "FAIL")}");
+                }
+                if (_checks.Count > 0) Debug.Log($"[AUTOTEST] RESULT {(failed == 0 ? "PASS" : "FAIL")} ({_checks.Count - failed}/{_checks.Count}) at t={t:0.0}");
                 _quitAt = -1f;
-                Application.Quit();
+                _checks.Clear();
+                enabled = false;
+                Debug.Log("[AUTOTEST] exit");
+                Application.Quit(failed == 0 ? 0 : 1);
+            }
+        }
+
+        void LoopCourse()
+        {
+            var course = CourseInfo.Instance;
+            if (course == null || course.Progress(_board.transform.position) < course.Length + 15f) return;
+            var rb = _board.GetComponent<Rigidbody>();
+            Vector3 spawn = course.ToWorld(new Vector3(0f, 2f, 5f));
+            rb.position = spawn;
+            _board.transform.position = spawn;
+            rb.linearVelocity = course.Downhill * 10f;
+            _laps++;
+            Debug.Log($"[AUTOTEST] loop {_laps} back to start at t={Time.timeSinceLevelLoad:0.0}");
+        }
+
+        bool Passed(string check)
+        {
+            switch (check)
+            {
+                case "lap": return GameModeManager.Instance != null && GameModeManager.Instance.State == RunState.Finished;
+                case "trick": return _tricksLanded > 0;
+                case "combo": return _combosBanked > 0;
+                case "ignite": return _ignite;
+                default: return false;
             }
         }
     }

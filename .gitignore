@@ -54,3 +54,6 @@ sysinfo.txt
 
 # OS
 .DS_Store
+
+# Headless build / autotest logs
+*.log

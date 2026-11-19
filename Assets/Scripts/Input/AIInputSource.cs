@@ -31,7 +31,7 @@ namespace Snowbound
             // Aggression scales with how many times the player has shoved us (persistent).
             float aggression = BaseAggression;
             if (player != null && Self != null)
-                aggression = Mathf.Clamp01(BaseAggression + 0.2f * GrudgeBook.Get(Self.RiderId, player.RiderId));
+                aggression = Mathf.Clamp01(BaseAggression + Self.T.AggressionPerGrudge * GrudgeBook.Get(Self.RiderId, player.RiderId));
 
             _jitterTimer -= Time.deltaTime;
             if (_jitterTimer <= 0f)
@@ -47,7 +47,7 @@ namespace Snowbound
                 Vector3 pl = course.ToLocal(player.transform.position);
                 progressGap = pl.z - local.z; // + = player ahead
                 float dist = Vector3.Distance(player.transform.position, transform.position);
-                if (dist < 25f && aggression >= 0.5f) targetX = pl.x; // hunt: intercept the player's line
+                if (dist < Self.T.HuntDistance && aggression >= Self.T.HuntAggression) targetX = pl.x; // hunt: intercept the player's line
                 if (dist < Self.ShoveRange * 0.9f && Self.CooldownRemaining <= 0f && Random.value < aggression * Time.deltaTime * 4f)
                     s.ShovePressed = true;
             }

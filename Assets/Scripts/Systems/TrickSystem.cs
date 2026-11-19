@@ -16,25 +16,18 @@ namespace Snowbound
         static readonly string[] UberNames = { "Supernova Spin", "Phoenix Flip", "Comet Tail", "Wildfire Method", "Inferno 1080", "Solar Flare" };
         public BoardController Board;
         public BoostManager Boost;
-        [Tooltip("Freshness tiers. Unassigned = GDD defaults.")]
+        [Tooltip("Combo, trick points, boost refills and freshness. Unassigned = defaults.")]
         public RiderTuning Tuning;
 
-        [Header("Tuning")]
-        [Tooltip("Seconds without a new trick before the combo banks. Bails and shoves lose it immediately.")]
-        public float ComboWindow = 20f;
-        public float MaxMultiplier = 5f;
-        public float MultiplierPerLink = 0.5f;
-        public float UberDuration = 0.75f;
-        public float UberMinHeight = 2f;
-        public float MinGrabTime = 0.15f;
-        [Tooltip("Boost spent when an uber trick lands. Below the max trick refill (0.35) so clean uber chains stay possible.")]
-        public float UberLandCost = 0.25f;
+        RiderTuning T => RiderTuning.OrDefault(Tuning);
+        public float ComboWindow => T.ComboWindow;
+        public float UberDuration => T.UberDuration;
 
         // ---- read-only ----
         public int TotalScore { get; private set; }
         public int ComboScore { get; private set; }
         public int ComboLinks { get; private set; }
-        public float Multiplier => Mathf.Min(MaxMultiplier, 1f + MultiplierPerLink * Mathf.Max(0, ComboLinks - 1));
+        public float Multiplier => Mathf.Min(T.MaxMultiplier, 1f + T.MultiplierPerLink * Mathf.Max(0, ComboLinks - 1));
         public float BestMultiplier { get; private set; } = 1f;
         public float ComboTimer01 => ComboScore > 0 ? Mathf.Clamp01(_comboTimer / ComboWindow) : 0f;
         public int LettersLit { get; private set; }
@@ -106,7 +99,7 @@ namespace Snowbound
 
                 // Uber tricks.
                 if (input.UberPressed && !IsUbering && !_uberCompleted && Boost != null && Boost.IsUberState
-                    && Board.HeightAboveGround >= UberMinHeight)
+                    && Board.HeightAboveGround >= T.UberMinHeight)
                 {
                     IsUbering = true;
                     _uberTimer = 0f;
@@ -153,7 +146,7 @@ namespace Snowbound
             if (basePoints <= 0)
             {
                 // Plain landing still tops the meter up a bit and keeps the combo window alive.
-                Boost?.Add(info.AirTime > 0.6f ? 0.03f : 0f);
+                Boost?.Add(info.AirTime > T.PlainLandingMinAir ? T.BoostPlainLanding : 0f);
                 LiveTrickName = "";
                 return;
             }
@@ -164,13 +157,13 @@ namespace Snowbound
             int points = Mathf.RoundToInt(basePoints * factor);
 
             AddComboLink(points);
-            Boost?.Add(Mathf.Clamp(0.06f + points / 4000f, 0f, 0.35f));
+            Boost?.Add(Mathf.Clamp(T.BoostTrickBase + points / T.BoostTrickPointsPerUnit, 0f, T.BoostTrickMax));
             OnTrickLanded?.Invoke(count > 0 ? $"{name} (x{count + 1})" : name, points);
 
             if (_uberCompleted)
             {
                 _uberCompleted = false;
-                Boost?.Drain(UberLandCost);
+                Boost?.Drain(T.UberLandCost);
                 if (LettersLit < IgniteWord.Length)
                 {
                     LettersLit++;
@@ -191,15 +184,15 @@ namespace Snowbound
             string name = Board.IsBoardslide ? "Boardslide" : "50-50 Grind";
             _repeats.TryGetValue(name, out int count);
             _repeats[name] = count + 1;
-            int points = Mathf.RoundToInt((150 + 450 * t) * Freshness(count));
+            int points = Mathf.RoundToInt((T.GrindBasePoints + T.GrindPointsPerSecond * t) * Freshness(count));
             AddComboLink(points);
-            Boost?.Add(0.05f + 0.1f * t);
+            Boost?.Add(T.BoostGrindBase + T.BoostGrindPerSecond * t);
             OnTrickLanded?.Invoke(name, points);
         }
 
         void HandleBail()
         {
-            if (IsUbering) Boost?.Drain(1f);
+            if (IsUbering) Boost?.Drain(T.UberBailCost);
             IsUbering = false;
             _uberCompleted = false;
             CurrentGrab = null;
@@ -243,37 +236,37 @@ namespace Snowbound
 
             int spin = Mathf.RoundToInt(Mathf.Abs(yaw) / 180f) * 180;
             int flips = Mathf.RoundToInt(Mathf.Abs(pitch) / 360f);
-            bool grabbed = _grabTime >= MinGrabTime && _grabName != null;
+            bool grabbed = _grabTime >= T.MinGrabTime && _grabName != null;
 
             var sb = new StringBuilder();
             points = 0;
             if (_uberCompleted || IsUbering)
             {
                 sb.Append(_uberName);
-                points += 2500;
+                points += T.UberPoints;
             }
             if (spin >= 180)
             {
                 if (sb.Length > 0) sb.Append(" + ");
                 sb.Append(yaw > 0 ? "FS " : "BS ").Append(spin);
-                points += spin / 180 * 150;
+                points += spin / 180 * T.SpinPointsPer180;
             }
             if (grabbed)
             {
                 sb.Append(sb.Length > 0 ? " " : "").Append(_grabName);
-                points += 200 + Mathf.RoundToInt(_grabTime * 300);
+                points += T.GrabBasePoints + Mathf.RoundToInt(_grabTime * T.GrabPointsPerSecond);
             }
             if (flips > 0)
             {
                 if (sb.Length > 0) sb.Append(" + ");
                 sb.Append(flips > 1 ? $"Double {(pitch > 0 ? "Frontflip" : "Backflip")}" : pitch > 0 ? "Frontflip" : "Backflip");
-                points += flips * 500;
+                points += flips * T.FlipPoints;
             }
-            if (points > 0) points += Mathf.RoundToInt(airTime * 100);
+            if (points > 0) points += Mathf.RoundToInt(airTime * T.AirtimePointsPerSecond);
             return sb.ToString();
         }
 
-        float Freshness(int repeats) => RiderTuning.OrDefault(Tuning).FreshnessFor(repeats);
+        float Freshness(int repeats) => T.FreshnessFor(repeats);
 
         static string GrabFor(Vector2 dir)
         {

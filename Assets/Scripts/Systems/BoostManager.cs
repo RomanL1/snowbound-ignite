@@ -13,9 +13,10 @@ namespace Snowbound
     {
         public RiderInputSource InputSource;
         public BoardController Board;
+        [Tooltip("Boost rates. Unassigned = defaults.")]
+        public RiderTuning Tuning;
 
         [Range(0, 1)] public float Meter = 0.5f;
-        public float DrainPerSecond = 0.28f;
         public float MinSpeedToBoost = 2f;
 
         public bool IsBoosting { get; private set; }
@@ -28,6 +29,8 @@ namespace Snowbound
 
         bool _wasUber;
 
+        void Awake() => Meter = RiderTuning.OrDefault(Tuning).BoostStart;
+
         void FixedUpdate()
         {
             bool wants = InputSource != null && InputSource.State.BoostHeld && (Board == null || Board.ControlEnabled);
@@ -35,7 +38,7 @@ namespace Snowbound
             IsBoosting = wants && canBoost && Meter > 0.001f;
 
             if (IgniteActive) Meter = 1f;
-            else if (IsBoosting) Meter = Mathf.Max(0f, Meter - DrainPerSecond * Time.fixedDeltaTime);
+            else if (IsBoosting) Meter = Mathf.Max(0f, Meter - RiderTuning.OrDefault(Tuning).BoostDrainPerSecond * Time.fixedDeltaTime);
 
             if (IsUberState != _wasUber)
             {

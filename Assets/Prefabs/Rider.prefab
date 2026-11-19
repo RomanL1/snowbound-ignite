@@ -542,8 +542,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.BoostManager
   InputSource: {fileID: 0}
   Board: {fileID: 4449925672640777940}
+  Tuning: {fileID: 11400000, guid: 3cca63abdb05e4eceb91ff2ff688fa06, type: 2}
   Meter: 0.5
-  DrainPerSecond: 0.28
   MinSpeedToBoost: 2
 --- !u!114 &8561757331492707150
 MonoBehaviour:
@@ -560,13 +560,6 @@ MonoBehaviour:
   Board: {fileID: 4449925672640777940}
   Boost: {fileID: 5336546402381660360}
   Tuning: {fileID: 11400000, guid: 3cca63abdb05e4eceb91ff2ff688fa06, type: 2}
-  ComboWindow: 20
-  MaxMultiplier: 5
-  MultiplierPerLink: 0.5
-  UberDuration: 0.75
-  UberMinHeight: 2
-  MinGrabTime: 0.15
-  UberLandCost: 0.25
 --- !u!114 &9205788805659330644
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -585,9 +578,7 @@ MonoBehaviour:
   Color: {r: 1, g: 1, b: 1, a: 1}
   Board: {fileID: 4449925672640777940}
   Boost: {fileID: 5336546402381660360}
-  ShoveRange: 3.2
-  ShoveCooldown: 1
-  SpeedSteal: 0.35
+  Tuning: {fileID: 11400000, guid: 3cca63abdb05e4eceb91ff2ff688fa06, type: 2}
 --- !u!114 &863715174565187642
 MonoBehaviour:
   m_ObjectHideFlags: 0

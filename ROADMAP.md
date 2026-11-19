@@ -20,11 +20,11 @@ Baseline committed in `bc65593`. Speeds and freshness now follow the GDD via `Ri
 Goal: one clean baseline and one place for numbers.
 
 - ✅ Commit or branch the uncommitted greybox changes; keep `game_design_document_snowbound_ignite.md` tracked.
-- 🟡 Create a single tuning config (ScriptableObject `RiderTuning` / `GameTuning`) holding every number in the GDD: speeds, drag, boost rates, trick points, freshness tiers, grudge thresholds. No magic numbers in systems. *(`RiderTuning` exists with speeds, drag derivation and freshness tiers; boost rates, trick points and grudge thresholds still in code.)*
+- ✅ Create a single tuning config (ScriptableObject `RiderTuning` / `GameTuning`) holding every number in the GDD: speeds, drag, boost rates, trick points, freshness tiers, grudge thresholds. No magic numbers in systems. *(`RiderTuning` holds speeds, drag derivation, freshness, boost rates, combo, trick points, shove and grudge numbers. Values unchanged from code; GDD values land in Phase 2–3. BoardController physics constants stay as serialized prefab fields.)*
 - ✅ Resolve the doc/code drift listed in **Open Decisions** (speed values, freshness table). *(GDD adopted; see Open Decisions 1–2.)*
-- ⬜ Extend `AutoTestHarness` so every later phase has a headless check (run a lap, land a trick, bank a combo, trigger IGNITE, exit cleanly).
+- ✅ Extend `AutoTestHarness` so every later phase has a headless check (run a lap, land a trick, bank a combo, trigger IGNITE, exit cleanly). *(`-checks all -loopcourse` prints CHECK/RESULT lines and exits 0/1; passes 4/4 in ~100 s. Command in `AGENTS.md`.)*
 
-**Exit criteria:** tuning values live in one asset; harness passes on a clean checkout.
+**Exit criteria:** tuning values live in one asset; harness passes on a clean checkout. ✅ *Phase 0 complete.*
 
 ---
 

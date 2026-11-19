@@ -221,11 +221,13 @@ namespace Snowbound.EditorTools
             board.Boost = boost;
             board.Tuning = tuning;
             boost.Board = board;
+            boost.Tuning = tuning;
             tricks.Board = board;
             tricks.Boost = boost;
             tricks.Tuning = tuning;
             rival.Board = board;
             rival.Boost = boost;
+            rival.Tuning = tuning;
 
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
