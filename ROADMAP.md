@@ -100,12 +100,29 @@ harness bot rarely reaches a rival during IGNITE.*
 
 ## Phase 4 — Game modes (3 weeks)
 
-- 🟡 **Race.** Sequential wide checkpoint gates; a missed gate triggers a 2.0 s fade-reset to that gate; placement at finish decides result. *(Current: finish-only, no checkpoints.)*
-- 🟡 **Showoff.** Floating multiplier rings (2×, 3×, 5×) on kickers and high rails; golden snowflakes (+5,000 pts); bronze/silver/gold thresholds checked live; after timer expiry, −1,000 pts/s decay. Score HUD bar vs Gold target.
-- 🟡 **Freeride.** Session markers: `Set Marker` / `Warp to Marker` (keyboard `R`, gamepad D-pad Up). Zero timer, zero rivals.
-- ⬜ **Course content hooks.** Ring and snowflake spawners driven by course data, not hand-placed.
+Decisions: `DECISIONS.md` D4.1–D4.6 plus the Phase 4 interpretations.
 
-**Exit criteria:** each mode completes end-to-end (start → finish → result screen) without debug commands.
+- ✅ **Race.** 8 wide (40 m) checkpoint gates between the kickers; a missed gate fades out, resets the rider 4 m
+  before it and fades in over 2.0 s (AI too, without the fade). Placement decides the medal (1st Gold, 2nd Silver,
+  3rd Bronze). HUD shows GATE n/8.
+- ✅ **Showoff.** 2× / 3× / 5× rings off the M/L kickers and rails multiply the next trick from that jump; 8 golden
+  snowflakes (+5,000). Bronze 100k / Silver 200k / Gold 400k, judged live; past the 75 s target the score loses
+  1,000 pts/s. HUD: live medal, next target, time left / OVERTIME, and a score bar toward Gold with Bronze/Silver ticks.
+- ✅ **Freeride.** Tap `R` / Triangle = warp to the marker (with its speed), hold = set it. No timer, no rivals.
+- ✅ **Course content hooks.** `CourseLayout` asset (gates, rings, snowflakes, Showoff numbers) spawned per mode by
+  `CourseContent`; nothing hand-placed in the scene.
+- ✅ **Chained ubers (D4.7).** More than one uber per jump, each after the previous finishes; one letter per uber.
+- ✅ **Gamepad layout (D4.6).** Shoulder grabs, D-pad air rotation, Square boost/tweak, Circle shove, Triangle
+  restart, Select/Start pause menu (now with Restart and Next Mode).
+
+Harness: `-checks all` adds `gates` (all passed + a staged miss resets to the gate) and `chain` (a clean multi-uber landing), 12/12. Separate runs:
+`-mode Showoff -checks showoff,lap` (medal/overtime table, staged snowflake +5,000, ring-multiplied trick) and
+`-mode Freeride -checks freeride,lap` (no rivals, warp restores position and speed). `scripts/run.sh --modes` runs all
+three.
+
+**Exit criteria:** each mode completes end-to-end (start → finish → result screen) without debug commands. ✅
+*Headless. Open for playtest: ring heights and placement, gate offsets vs. the racing line, medal thresholds, and the
+new gamepad layout (a grab + Square in Uber State always tries the uber once 2 m up).*
 
 ---
 

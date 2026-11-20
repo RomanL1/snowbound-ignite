@@ -30,8 +30,9 @@ namespace Snowbound
 
         [Header("Rules")]
         public float CountdownSeconds = 3f;
-        public int ShowoffScoreTarget = 25000;
-        public float ShowoffMultiplierTarget = 3f;
+
+        /// <summary>Course gates, rings, snowflakes and Showoff thresholds (D4.2-D4.4); null on a bare course.</summary>
+        public CourseLayout Layout => CourseContent.Instance != null ? CourseContent.Instance.Layout : null;
 
         public GameMode Mode { get; private set; }
         /// <summary>The rule set in effect (World Circuit resolves to its current event).</summary>
@@ -52,6 +53,24 @@ namespace Snowbound
         bool _holdCountdown;
 
         public event Action<string, float> OnMessage;
+        /// <summary>Race: a rider passed (true) or missed (false) checkpoint <c>index</c>.</summary>
+        public event Action<RivalSystem, int, bool> OnGate;
+
+        /// <summary>Race: checkpoints the player has passed, out of <see cref="GateCount"/>.</summary>
+        public int PlayerGatesPassed => _gates.TryGetValue(Player, out var g) ? g.Next : 0;
+        public int GateCount => Layout != null && ActiveRules == GameMode.Race ? Layout.Gates.Length : 0;
+        /// <summary>0..1 black fade over the player's view during a missed-gate reset.</summary>
+        public float PlayerFade { get; private set; }
+        /// <summary>Showoff score after the overtime penalty (GDD §5.3, D4.2).</summary>
+        public int ShowoffScore => Mathf.Max(0, (_tricks != null ? _tricks.TotalScore : 0) - OvertimePenalty);
+        public int OvertimePenalty => Layout == null || ActiveRules != GameMode.Showoff ? 0
+            : Overtime(RunTime, Layout.ShowoffTargetTime, Player.T.ShowoffOvertimePenalty);
+
+        /// <summary>GDD §5.3: points lost per whole second past the target time.</summary>
+        public static int Overtime(float runTime, float target, int perSecond) =>
+            Mathf.FloorToInt(Mathf.Max(0f, runTime - target)) * perSecond;
+        public Medal ShowoffMedal => Layout != null ? Layout.MedalFor(ShowoffScore) : Medal.None;
+        public Medal ResultMedal { get; private set; }
 
         readonly List<RivalSystem> _finishers = new List<RivalSystem>();
         int ActiveRivalCount
@@ -59,9 +78,21 @@ namespace Snowbound
             get { int n = 0; foreach (var r in Rivals) if (r != null && r.gameObject.activeSelf) n++; return n; }
         }
 
+        TrickSystem _tricks;
+
+        class GateTrack
+        {
+            public int Next;
+            public float PrevZ = float.NegativeInfinity, Reset;
+            public bool Moved;
+            public int Missed;
+        }
+        readonly Dictionary<RivalSystem, GateTrack> _gates = new Dictionary<RivalSystem, GateTrack>();
+
         void Awake()
         {
             Instance = this;
+            if (Player != null) _tricks = Player.GetComponent<TrickSystem>();
             Mode = PendingMode;
             ActiveRules = RulesFor(Mode, _circuitEvent);
 
@@ -101,7 +132,12 @@ namespace Snowbound
             State = RunState.Countdown;
             Countdown = CountdownSeconds;
             SetFrozen(true);
-            string rules = ActiveRules == GameMode.Showoff ? "SHOWOFF: SOLO RUN" : ActiveRules.ToString().ToUpper();
+            string rules = ActiveRules switch
+            {
+                GameMode.Showoff => "SHOWOFF: SOLO RUN",
+                GameMode.Freeride => "FREERIDE\nTAP R / TRIANGLE: WARP   HOLD: SET MARKER",
+                _ => ActiveRules.ToString().ToUpper(),
+            };
             string title = Mode switch
             {
                 GameMode.WorldCircuit => $"WORLD CIRCUIT {_circuitEvent + 1}/{CircuitEvents.Length}\n{rules}",
@@ -136,9 +172,17 @@ namespace Snowbound
 
                 case RunState.Running:
                     RunTime += Time.deltaTime;
+                    if (ActiveRules == GameMode.Race) UpdateGates();
                     UpdatePositions();
                     RespawnIfLost(Player);
                     foreach (var r in Rivals) if (r != null && r.gameObject.activeSelf && !r.IsRemote) RespawnIfLost(r);
+                    break;
+
+                case RunState.Finished:
+                    // Riding on behind the results (or the harness's looped laps): never leave the player pinned on a
+                    // kicker. Past the finish line, stopping is fine.
+                    if (CourseInfo.Instance != null && Player != null && CourseInfo.Instance.Progress(Player.transform.position) < CourseInfo.Instance.Length)
+                        RespawnIfLost(Player);
                     break;
             }
         }
@@ -146,17 +190,50 @@ namespace Snowbound
         void HandleMetaInput()
         {
             if (PlayerInput == null || SettingsMenu.IsOpen) return;
-            if (PlayerInput.Restart.WasPressedThisFrame()) Restart();
-            if (PlayerInput.NextMode.WasPressedThisFrame())
-            {
-                PendingMode = (GameMode)(((int)Mode + 1) % Enum.GetValues(typeof(GameMode)).Length);
-                if (Mode == GameMode.Lan) LanSession.Shutdown();
-                _circuitEvent = 0;
-                _circuitPoints = 0;
-                Reload();
-            }
+            if (ActiveRules == GameMode.Freeride && State == RunState.Running) HandleMarkerInput();
+            else if (PlayerInput.Restart.WasPressedThisFrame()) Restart();
+            if (PlayerInput.NextMode.WasPressedThisFrame()) RequestNextMode();
             if (State == RunState.Finished && JumpPressedThisFrame())
                 Continue();
+        }
+
+        /// <summary>Pause menu: restart the current run.</summary>
+        public void RequestRestart() => Restart();
+
+        /// <summary>Tab / pause menu: next mode in the cycle, from its first event.</summary>
+        public void RequestNextMode()
+        {
+            PendingMode = (GameMode)(((int)Mode + 1) % Enum.GetValues(typeof(GameMode)).Length);
+            if (Mode == GameMode.Lan) LanSession.Shutdown();
+            Freeride.Clear();
+            _circuitEvent = 0;
+            _circuitPoints = 0;
+            Reload();
+        }
+
+        // ------------------------------------------------------------------ Freeride markers (D4.5)
+        float _markerHold;
+        bool _markerSetThisPress;
+
+        /// <summary>Freeride: tap Restart = warp to the marker, hold it = set the marker here.</summary>
+        void HandleMarkerInput()
+        {
+            var restart = PlayerInput.Restart;
+            if (restart.WasPressedThisFrame()) { _markerHold = 0f; _markerSetThisPress = false; }
+            if (restart.IsPressed())
+            {
+                _markerHold += Time.deltaTime;
+                if (!_markerSetThisPress && _markerHold >= Player.T.MarkerHoldTime)
+                {
+                    _markerSetThisPress = true;
+                    OnMessage?.Invoke(Freeride.SetMarker(Player.Board) ? "MARKER SET" : "MARKER: LAND FIRST", 1f);
+                }
+            }
+            if (restart.WasReleasedThisFrame() && !_markerSetThisPress)
+            {
+                Freeride.Warp(Player.Board);
+                OnMessage?.Invoke(Freeride.HasMarker ? "WARP" : "WARP TO START", 0.6f);
+            }
         }
 
         bool JumpPressedThisFrame() =>
@@ -234,17 +311,110 @@ namespace Snowbound
             PlayerPosition = pos;
         }
 
+        // ------------------------------------------------------------------ Race checkpoints (GDD §5.2, D4.4)
+        /// <summary>Next checkpoint a rider must pass, or null when it has passed them all (AI steering uses it).</summary>
+        public CourseLayout.Gate? NextGate(RivalSystem r)
+        {
+            if (Layout == null || ActiveRules != GameMode.Race || r == null) return null;
+            int next = _gates.TryGetValue(r, out var g) ? g.Next : 0;
+            return next < Layout.Gates.Length ? Layout.Gates[next] : (CourseLayout.Gate?)null;
+        }
+
+        /// <summary>Clamps a steering target into the rider's next checkpoint once it is within 120 m (AI and the bot).</summary>
+        public float SteerIntoGate(RivalSystem r, float localZ, float targetX)
+        {
+            var gate = NextGate(r);
+            if (gate == null || gate.Value.Z - localZ > 120f) return targetX;
+            float half = Mathf.Max(0f, gate.Value.Width * 0.5f - 4f);
+            return Mathf.Clamp(targetX, gate.Value.X - half, gate.Value.X + half);
+        }
+
+        /// <summary>True while a rider sits in a missed-gate reset.</summary>
+        public bool IsResetting(RivalSystem r) => _gates.TryGetValue(r, out var g) && g.Reset > 0f;
+
+        void UpdateGates()
+        {
+            var course = CourseInfo.Instance;
+            var layout = Layout;
+            if (course == null || layout == null || layout.Gates.Length == 0) return;
+            PlayerFade = 0f;
+            TickGates(Player, course, layout);
+            foreach (var r in Rivals) if (r != null && r.gameObject.activeSelf && !r.IsRemote) TickGates(r, course, layout);
+        }
+
+        void TickGates(RivalSystem r, CourseInfo course, CourseLayout layout)
+        {
+            if (r == null || _finishers.Contains(r)) return;
+            if (!_gates.TryGetValue(r, out var g)) _gates[r] = g = new GateTrack();
+            var T = r.T;
+
+            if (g.Reset > 0f)
+            {
+                var gate = layout.Gates[g.Next];
+                Vector3 spot = course.ToWorld(new Vector3(gate.X, 1f, gate.Z - 4f));
+                g.Reset -= Time.deltaTime;
+                float half = T.GateResetTime * 0.5f;
+                if (!g.Moved && g.Reset <= half)
+                {
+                    g.Moved = true;
+                    r.Board.Teleport(spot, course.Downhill, 0f); // frozen: position only, under the black fade
+                }
+                if (g.Reset <= 0f)
+                {
+                    g.Reset = 0f;
+                    r.Board.SetFrozen(false);
+                    r.Board.Teleport(spot, course.Downhill, T.GateResetSpeed);
+                    g.PrevZ = gate.Z - 4f;
+                    if (r == Player) CourseContent.Instance?.ResetSweep();
+                }
+                if (r == Player) PlayerFade = 1f - Mathf.Clamp01(Mathf.Abs(g.Reset - half) / half);
+                return;
+            }
+
+            Vector3 local = course.ToLocal(r.transform.position);
+            if (g.Next < layout.Gates.Length)
+            {
+                var gate = layout.Gates[g.Next];
+                if (g.PrevZ < gate.Z && local.z >= gate.Z)
+                {
+                    if (Mathf.Abs(local.x - gate.X) <= gate.Width * 0.5f)
+                    {
+                        g.Next++;
+                        OnGate?.Invoke(r, g.Next - 1, true);
+                    }
+                    else
+                    {
+                        g.Missed++;
+                        g.Reset = T.GateResetTime;
+                        g.Moved = false;
+                        r.Board.SetFrozen(true);
+                        OnGate?.Invoke(r, g.Next, false);
+                        Debug.Log($"[Snowbound] {r.RiderId} missed checkpoint {g.Next + 1} at x={local.x:0.0} (gate x={gate.X:0.0} ±{gate.Width * 0.5f:0.0})");
+                    }
+                }
+            }
+            g.PrevZ = local.z;
+        }
+
+        /// <summary>Finishing ends every pending reset, so nobody stays frozen on the results screen.</summary>
+        void ReleaseResets()
+        {
+            foreach (var kv in _gates)
+                if (kv.Value.Reset > 0f && kv.Key != null) { kv.Value.Reset = 0f; kv.Key.Board.SetFrozen(false); }
+            PlayerFade = 0f;
+        }
+
         readonly Dictionary<RivalSystem, float> _stuckTime = new Dictionary<RivalSystem, float>();
 
         /// <summary>Puts riders back on the course if they fall out of bounds or sit stuck (pinned on a tree/wall).</summary>
         void RespawnIfLost(RivalSystem r)
         {
             var course = CourseInfo.Instance;
-            if (r == null || course == null) return;
+            if (r == null || course == null || r.Board.IsFrozen) return;
             Vector3 local = course.ToLocal(r.transform.position);
 
             bool outOfBounds = local.y < -15f || Mathf.Abs(local.x) > course.HalfWidth + 10f;
-            bool finished = _finishers.Contains(r);
+            bool finished = _finishers.Contains(r) && r != Player;
             bool slow = !finished && r.Board.Speed < 1.5f && r.Board.State != RiderState.Wipeout;
             _stuckTime.TryGetValue(r, out float stuck);
             stuck = slow ? stuck + Time.deltaTime : 0f;
@@ -271,22 +441,26 @@ namespace Snowbound
             var tricks = Player.GetComponent<TrickSystem>();
             tricks.BankCombo();
             State = RunState.Finished;
+            ReleaseResets();
             PlayerPosition = _finishers.IndexOf(Player) + 1;
             int points;
 
             switch (ActiveRules)
             {
                 case GameMode.Race:
-                    points = Mathf.Max(0, 4 - PlayerPosition) * 10;
+                    // GDD §5.1: 3rd = Bronze, 2nd = Silver, 1st = Gold.
+                    ResultMedal = PlayerPosition <= 3 ? (Medal)(4 - PlayerPosition) : Medal.None;
+                    points = (int)ResultMedal * 10;
                     ResultText = $"FINISHED {Ordinal(PlayerPosition)}  -  {RunTime:0.00}s";
+                    if (Mode != GameMode.Lan) ResultText += $"   {MedalText(ResultMedal)}";
                     if (Mode == GameMode.Lan) ResultText += PlayerPosition == 1 ? "   YOU WIN" : $"   P2 WINS ({Lan.RemoteTime:0.00}s)";
                     break;
                 case GameMode.Showoff:
-                    bool score = tricks.TotalScore >= ShowoffScoreTarget;
-                    bool mult = tricks.BestMultiplier >= ShowoffMultiplierTarget;
-                    points = (score ? 20 : 0) + (mult ? 10 : 0);
-                    ResultText = $"SCORE {tricks.TotalScore:N0} / {ShowoffScoreTarget:N0} {(score ? "PASS" : "MISS")}   " +
-                                 $"BEST x{tricks.BestMultiplier:0.0} / x{ShowoffMultiplierTarget:0.0} {(mult ? "PASS" : "MISS")}";
+                    ResultMedal = ShowoffMedal;
+                    points = (int)ResultMedal * 10;
+                    ResultText = $"SCORE {ShowoffScore:N0}   {MedalText(ResultMedal)}";
+                    if (OvertimePenalty > 0) ResultText += $"\n{tricks.TotalScore:N0} - {OvertimePenalty:N0} OVERTIME ({RunTime:0.0}s / {Layout.ShowoffTargetTime:0}s)";
+                    if (Layout != null) ResultText += $"\nBRONZE {Layout.ShowoffBronze:N0}   SILVER {Layout.ShowoffSilver:N0}   GOLD {Layout.ShowoffGold:N0}";
                     break;
                 default:
                     points = 0;
@@ -300,10 +474,12 @@ namespace Snowbound
                 ResultText += $"\nCIRCUIT POINTS {_circuitPoints}";
             }
             if (Lan != null) Lan.LocalFinished();
-            ResultText += Mode == GameMode.Lan ? "\n[Enter / A] or [R / Start] rematch    [Tab / Select] change mode" : "\n[Enter / A] continue    [R / Start] retry    [Tab / Select] change mode";
+            ResultText += Mode == GameMode.Lan ? "\n[Enter / A] or [R / Triangle] rematch    [Tab / pause menu] change mode" : "\n[Enter / A] continue    [R / Triangle] retry    [Tab / pause menu] change mode";
             OnMessage?.Invoke("FINISH!", 2f);
             GrudgeStore.Save();
         }
+
+        public static string MedalText(Medal m) => m == Medal.None ? "NO MEDAL" : m.ToString().ToUpper();
 
         static string Ordinal(int n) => n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => n + "th" };
     }

@@ -180,6 +180,7 @@ namespace Snowbound
             w.Write(input.TrickMove.x); w.Write(input.TrickMove.y);
             w.Write((byte)((input.JumpHeld ? 1 : 0) | (input.BoostHeld ? 2 : 0) | (input.GrabHeld ? 4 : 0) | (input.TweakHeld ? 8 : 0)));
             w.Write(input.Press);
+            w.Write((byte)input.Grab);
             w.Write(_uberCount);
             w.Write(Local.Boost != null ? Local.Boost.Meter : 0f);
             _net.Flush();
@@ -201,6 +202,7 @@ namespace Snowbound
             input.GrabHeld = (flags & 4) != 0;
             input.TweakHeld = (flags & 8) != 0;
             input.Press = r.ReadSingle();
+            input.Grab = (GrabKind)r.ReadByte();
             int uberCount = r.ReadInt32();
             float meter = r.ReadSingle();
             StatesIn++;

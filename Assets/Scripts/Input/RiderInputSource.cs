@@ -2,6 +2,9 @@ using UnityEngine;
 
 namespace Snowbound
 {
+    /// <summary>Which grab a held grab input asks for (gamepad shoulders, D4.6).</summary>
+    public enum GrabKind : byte { ByDirection, Melon, Indy, Tailgrab, Nosegrab, Method, DoubleHeel }
+
     /// <summary>Per-frame snapshot of rider intent. Shared by player, AI and autopilot sources.</summary>
     public struct RiderInputState
     {
@@ -10,6 +13,7 @@ namespace Snowbound
         public bool JumpHeld;
         public bool BoostHeld;
         public bool GrabHeld;
+        public GrabKind Grab;       // explicit grab (gamepad shoulders); ByDirection = pick from the stick (keyboard, AI)
         public bool TweakHeld;      // held with a grab → tweaked grab
         public float Press;         // flatland press / manual: +1 nose, -1 tail, 0 none
         public bool UberPressed;    // edge-triggered

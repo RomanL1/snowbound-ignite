@@ -665,6 +665,27 @@ namespace Snowbound
             }
         }
 
+        /// <summary>
+        /// Puts the rider at <paramref name="pos"/> facing <paramref name="heading"/>, airborne so it settles onto the
+        /// ground. Ends grinds and wipeouts. Frozen riders only move; their speed is set on the next unfrozen call.
+        /// Used by Freeride warps and Race gate resets (D4.4, D4.5).
+        /// </summary>
+        public void Teleport(Vector3 pos, Vector3 heading, float speed)
+        {
+            if (State == RiderState.Grinding) LeaveRail();
+            _heading = Flat(heading, _heading);
+            Quaternion rot = Quaternion.LookRotation(_heading, Vector3.up);
+            _rb.position = pos;
+            transform.position = pos;
+            _rb.rotation = rot;
+            transform.rotation = rot;
+            _wipeoutTimer = 0f;
+            _stagger = 0f;
+            _lastGroundSpeed = speed;
+            if (!_rb.isKinematic) _rb.linearVelocity = _heading * speed;
+            EnterAir(false);
+        }
+
         public void AddSpeedFraction(float frac)
         {
             if (_rb.isKinematic) { _grindSpeed *= 1f + frac; return; }

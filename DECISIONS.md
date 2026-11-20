@@ -116,26 +116,6 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **D3.14 Race size.** (2026-11-19.) Races run 6 riders: the player plus 5 AI (GDD §5.2). The greybox adds Sora
   (cyan, skilled, calm, wide right lane) and Rook (orange, aggressive, center lane, starts behind the player).
 
-## Phase 4 (2026-11-19)
-
-- **D4.1 LAN 1v1 mode.** A fifth mode, **LAN**, joins the `Tab` cycle (World Circuit → Race → Showoff → Freeride →
-  LAN). It runs Race rules for two human riders, no AI. Peers find each other by UDP broadcast on port 47777 (no
-  lobby, no IP entry; `-lanpeer <ip>` adds a unicast target for networks that drop broadcast). The first other copy
-  heard becomes the partner; the lower session id hosts and starts the countdown once both scenes are loaded.
-  `R` / `Enter` after the finish restarts both machines; `Tab` leaves LAN and tells the partner.
-
-### Phase 4 interpretations
-
-- **Netcode.** Each machine is authoritative over its own rider and streams its inputs + position/velocity/state at
-  30 Hz. The partner's rider is simulated locally from those inputs and blended toward the received state (snap past
-  5 m). Bails replicate through the state. Good enough on a LAN; not built for internet latency.
-- **Shoves over the network.** Shoves and IGNITE aura knocks on the partner go out as `ShoveHit` and resolve on the
-  partner's machine, which replies with `ShoveResult` (D3.12). No grudge or Nemesis between human players.
-- **Result.** Each side reports its own finish time; the faster time wins on both screens, even if its message
-  arrives late.
-- **Partner body.** The greybox reuses the first AI rider (Kaito, yellow) as the partner's body, labelled P2. Host
-  starts on the left lane, guest on the right.
-
 ### Phase 3 playtest (2026-11-19)
 
 - **D3.15 Neutral AI never starts a shove.** (Playtest: 7 unprovoked shoves in one race felt too aggressive.) A Neutral
@@ -148,3 +128,68 @@ Implementation choices made without an explicit owner call. Change them here if 
   "IGNITE KNOCKDOWN" callout, and the victim flashes ember for 0.5 s.
 - **D3.7 kept.** A Nemesis that knocks the player down loses 10 grudge and can drop back to Annoyed, which hides the
   NEMESIS tag. Intended: the knockdown settled its grudge.
+
+## Phase 4 (2026-11-19)
+
+- **D4.1 LAN 1v1 mode.** A fifth mode, **LAN**, joins the `Tab` cycle (World Circuit → Race → Showoff → Freeride →
+  LAN). It runs Race rules for two human riders, no AI. Peers find each other by UDP broadcast on port 47777 (no
+  lobby, no IP entry; `-lanpeer <ip>` adds a unicast target for networks that drop broadcast). The first other copy
+  heard becomes the partner; the lower session id hosts and starts the countdown once both scenes are loaded.
+  `R` / `Enter` after the finish restarts both machines; `Tab` leaves LAN and tells the partner.
+
+- **D4.2 Showoff medals.** (2026-11-20.) Per-course thresholds in the course layout: Bronze 100,000 / Silver 200,000 /
+  Gold 400,000 for the greybox (a strong playtest run scored ~403k). Target time 75 s; finishing later costs 1,000
+  points per whole second (GDD §5.3), shown live as OVERTIME. The medal is judged live on the penalised score and fixed
+  at the finish. Replaces the old 25,000-point and ×3 best-multiplier targets. Circuit points: 10 / 20 / 30 per medal
+  in both Race and Showoff.
+- **D4.3 Multiplier rings.** Flying through a 2× / 3× / 5× ring multiplies the points of the next trick or grind scored
+  from that jump. It's lost on any landing (plain landings too) and on a bail. Each ring works once per run.
+  Playtest (2026-11-20): only a good jump should reach a ring, and higher multipliers are smaller. Rings sit at the
+  apex of a good pop: M kickers ~12-13.5 m up at lip+33 m, L kickers ~17-17.5 m at lip+38 m, and past each rail
+  ~6-6.5 m up 16 m after the end (needs a charged ollie off the rail). Radius 2× 3.5 m, 3× 2.5 m, 5× 1.75 m.
+- **D4.4 Race checkpoints.** 40 m wide gates, one between each pair of kickers from 345 m on (8 on the greybox), offset
+  up to ±10 m. Crossing a gate's line outside it freezes the rider for 2.0 s: fade to black, reset 4 m before the
+  gate's centre, fade in, leave at 15 m/s. AI riders follow the same rule (no fade) and steer into the next gate from
+  120 m out.
+- **D4.5 Freeride markers.** In Freeride, Restart becomes the marker key: tap = warp to the marker (with the speed and
+  heading it was set with; no marker = the start), hold 0.5 s = set the marker (on the ground only). The marker lasts
+  until you leave Freeride. Restart is in the pause menu.
+- **D4.6 Gamepad layout.** (Supersedes the gamepad parts of D2.5, D3.1 and D3.2.)
+  - L-stick: steer; while holding Jump it only sets up the trick (like WASD). D-pad: spin and flip in the air. Both
+    rotate in the air.
+  - Cross: jump. Square: boost on the ground, tweak in the air. Circle: shove (tap light, hold heavy, L-stick picks the
+    side). Triangle: restart (Freeride: warp / set marker).
+  - Grabs on the shoulders: L1 Melon, R1 Indy, L2 Tailgrab, R2 Nosegrab, L1+R1 Method, L2+R2 Double Heelgrab.
+  - Uber: grab + tweak while in Uber State (keyboard: `U`, or `J` + `K`). In Uber State a grab + tweak always tries the
+    uber once you're 2 m up, so a tweaked grab is only possible after the uber or below 2 m. An uber started too low
+    can bail.
+  - R-stick up/down: nose/tail press. Select or Start: pause menu (it gains Restart and Next Mode). Keyboard unchanged
+    apart from `J` + `K` for the uber.
+
+- **D4.7 Chained ubers.** (2026-11-20.) Several ubers per jump, one after another: each runs its full 0.75 s, and an
+  uber press during one queues the next, which starts as soon as it finishes (if you're still in Uber State and 2 m
+  up; otherwise the queue is dropped). Holding grab + tweak starts only the first; each further uber needs a fresh
+  press. Every uber scores in full (10,000 / 25,000 in IGNITE), names chain ("Supernova Spin + Phoenix Flip + ..."),
+  and each Tier-1 uber landed lights one I-G-N-I-T-E letter (owner call: per uber, not per landing). Landing during an uber still bails. AI riders stay at
+  one uber per jump.
+
+### Phase 4 interpretations
+
+- **Netcode.** Each machine is authoritative over its own rider and streams its inputs + position/velocity/state at
+  30 Hz. The partner's rider is simulated locally from those inputs and blended toward the received state (snap past
+  5 m). Bails replicate through the state. Good enough on a LAN; not built for internet latency.
+- **Shoves over the network.** Shoves and IGNITE aura knocks on the partner go out as `ShoveHit` and resolve on the
+  partner's machine, which replies with `ShoveResult` (D3.12). No grudge or Nemesis between human players.
+- **Result.** Each side reports its own finish time; the faster time wins on both screens, even if its message
+  arrives late.
+- **Partner body.** The greybox reuses the first AI rider (Kaito, yellow) as the partner's body, labelled P2. Host
+  starts on the left lane, guest on the right.
+- **Course data.** Gates, rings, snowflakes and the Showoff numbers live in a `CourseLayout` asset
+  (`Assets/Settings/GreyboxCourse.asset`). The greybox builder creates it once; after that the asset is the source of
+  truth. Gates are judged by course-frame position, not colliders, and rings and snowflakes are sweep tests, so none of
+  them can be hit like a wall.
+- **Golden snowflakes.** +5,000 straight into the banked score (like the Nemesis bonus), once each per run. 8 on the
+  greybox, above rails and kickers and along the course edges.
+- **Missed-gate reset.** The pending combo is kept. Rider respawns (stuck or out of bounds) put the rider at x = 0,
+  which lies inside every greybox gate.
+- **Freeride HUD.** No run timer; the mode panel shows the marker keys.

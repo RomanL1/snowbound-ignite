@@ -30,6 +30,7 @@ namespace Snowbound
         float _laneJitter, _jitterTimer, _spinDir, _targetSpin, _shoveHold, _shoveDir, _retaliateUntil;
         bool _wasAir;
         RivalSystem _lastAttacker;
+        TrickSystem _tricks;
 
         void Start()
         {
@@ -83,6 +84,7 @@ namespace Snowbound
             {
                 // Steer toward the target lane using heading vs course downhill.
                 Vector3 headingLocal = course.transform.InverseTransformDirection(Board.Heading);
+                if (GameModeManager.Instance != null) targetX = GameModeManager.Instance.SteerIntoGate(Self, local.z, targetX);
                 float desiredYaw = Mathf.Clamp((targetX - local.x) * 3f, -35f, 35f);
                 float yaw = Mathf.Atan2(headingLocal.x, headingLocal.z) * Mathf.Rad2Deg;
                 s.Move.x = Mathf.Clamp((desiredYaw - yaw) / 25f, -1f, 1f);
@@ -103,7 +105,10 @@ namespace Snowbound
                 }
                 if (Mathf.Abs(Board.AirYaw) < _targetSpin - 40f) s.Move.x = _spinDir;
                 s.GrabHeld = Board.AirTime > 0.2f && Random.value < Skill;
-                if (Board.Boost != null && Board.Boost.IsUberState && Board.HeightAboveGround > 6f && Skill > 0.5f) s.UberPressed = true;
+                // One uber per jump for AI (players may chain them, D4.7).
+                if (_tricks == null) _tricks = GetComponent<TrickSystem>();
+                bool fresh = _tricks == null || (!_tricks.IsUbering && _tricks.UbersThisAir == 0);
+                if (fresh && Board.Boost != null && Board.Boost.IsUberState && Board.HeightAboveGround > 6f && Skill > 0.5f) s.UberPressed = true;
             }
             _wasAir = Board.State == RiderState.Air;
 

@@ -138,6 +138,18 @@ namespace Snowbound
         [Tooltip("Seconds before the aura can knock the same rider again.")]
         public float IgniteAuraCooldown = 1f;
 
+        [Header("Game modes (GDD §5, DECISIONS D4.2-D4.5)")]
+        [Tooltip("Race: seconds a missed checkpoint costs (fade out, reset to the gate, fade in).")]
+        public float GateResetTime = 2f;
+        [Tooltip("Race: speed (m/s) a rider leaves the missed gate with after the reset.")]
+        public float GateResetSpeed = 15f;
+        [Tooltip("Showoff: points per golden snowflake (GDD +5,000).")]
+        public int SnowflakePoints = 5000;
+        [Tooltip("Showoff: points lost per second past the target time (GDD 1,000).")]
+        public int ShowoffOvertimePenalty = 1000;
+        [Tooltip("Freeride: seconds to hold Restart to set the marker (a tap warps).")]
+        public float MarkerHoldTime = 0.5f;
+
         [Header("Grudge (GDD §4.3, DECISIONS D3.6-D3.8)")]
         [Tooltip("Grudge (0-100) a victim gains against its attacker per light shove.")]
         public float GrudgeLight = 5f;

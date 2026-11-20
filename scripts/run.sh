@@ -3,6 +3,7 @@
 #   scripts/run.sh                 windowed, for playtesting
 #   scripts/run.sh --checks [list] headless phase checks (default "all"); exit 0 = pass
 #   scripts/run.sh --smoke         headless 60 s autopilot smoke test
+#   scripts/run.sh --modes         headless Race ("all"), Showoff and Freeride checks; exit 0 = all pass
 #   scripts/run.sh --lan           two headless copies race each other over LAN loopback; exit 0 = both pass
 #   extra args after these are passed to the player
 set -euo pipefail
@@ -19,6 +20,15 @@ case "${1:-}" in
     status=0
     "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks "$list" -autoquit 180 -logFile "$LOG" "$@" >/dev/null || status=$?
     grep -E '^\[AUTOTEST\] (CHECK|RESULT|SUMMARY)' "$LOG" || true
+    exit $status
+    ;;
+  --modes)
+    shift
+    status=0
+    "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$LOG" "$@" >/dev/null || status=1
+    "$PLAYER" -batchmode -nographics -autopilot -cheatboost -mode Showoff -checks showoff,lap -autoquit 150 -logFile "$PWD/autotest_showoff.log" "$@" >/dev/null || status=1
+    "$PLAYER" -batchmode -nographics -autopilot -mode Freeride -checks freeride,lap -autoquit 150 -logFile "$PWD/autotest_freeride.log" "$@" >/dev/null || status=1
+    grep -hE '^\[AUTOTEST\] RESULT' "$LOG" "$PWD/autotest_showoff.log" "$PWD/autotest_freeride.log" || true
     exit $status
     ;;
   --lan)

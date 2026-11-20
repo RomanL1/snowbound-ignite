@@ -36,8 +36,12 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.Edit
 # Smoke test the built player with the bot, no window (prints an [AUTOTEST] summary)
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -autoquit 60 -logFile "$PWD/autotest.log"
 
-# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
+# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry, gates (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$PWD/autotest.log"
+
+# Mode checks need their own run (or use scripts/run.sh --modes for Race + Showoff + Freeride)
+"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -mode Showoff -checks showoff,lap -autoquit 150 -logFile "$PWD/autotest_showoff.log"
+"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -mode Freeride -checks freeride,lap -autoquit 150 -logFile "$PWD/autotest_freeride.log"
 ```
 
 LAN mode (`-mode Lan`) has its own check, not part of `all`: `scripts/run.sh --lan` starts two headless copies that

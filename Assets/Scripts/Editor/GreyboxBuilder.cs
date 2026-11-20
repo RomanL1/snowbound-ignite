@@ -19,6 +19,7 @@ namespace Snowbound.EditorTools
         const string MeshDir = "Assets/Meshes";
         const string PrefabPath = "Assets/Prefabs/Rider.prefab";
         const string TuningPath = "Assets/Settings/RiderTuning.asset";
+        const string LayoutPath = "Assets/Settings/GreyboxCourse.asset";
 
         const float SlopeDeg = 14f;
         const float CourseLength = 1520f;  // finish line
@@ -45,6 +46,10 @@ namespace Snowbound.EditorTools
             Mat("Trunk", new Color(0.35f, 0.24f, 0.16f), 0.1f);
             Mat("Pine", new Color(0.12f, 0.36f, 0.3f), 0.1f);
             Mat("Finish", new Color(1f, 0.3f, 0.1f), 0.3f);
+            Mat("Ring2", new Color(0.3f, 0.8f, 1f), 0.6f);
+            Mat("Ring3", new Color(1f, 0.85f, 0.15f), 0.6f);
+            Mat("Ring5", new Color(1f, 0.35f, 0.05f), 0.6f);
+            Mat("Snowflake", new Color(1f, 0.82f, 0.25f), 0.9f, 0.8f);
             Mat("Wall", new Color(0.62f, 0.72f, 0.86f), 0.1f);
             Mat("Powder", new Color(1f, 1f, 1f), 0.05f);
             Mat("Ice", new Color(0.55f, 0.82f, 1f), 0.95f, 0.1f);
@@ -146,6 +151,16 @@ namespace Snowbound.EditorTools
             lips.Add(Kicker("Kicker_L2", ct, wedge, new Vector3(3f, 0, 1280f), 20f, 12f, 30f));
             lips.Add(Kicker("Kicker_L3", ct, wedge, new Vector3(0f, 0, 1430f), 20f, 12f, 30f));
             info.KickerLipsZ = lips.ToArray();
+
+            // Mode content (D4.2-D4.4): data lives in the layout asset; CourseContent spawns it per mode at runtime.
+            var content = course.AddComponent<CourseContent>();
+            content.Layout = LoadOrCreate(LayoutPath, CreateGreyboxLayout);
+            content.GateMaterial = Mats["Gate"];
+            content.GateAltMaterial = Mats["GateAlt"];
+            content.Ring2Material = Mats["Ring2"];
+            content.Ring3Material = Mats["Ring3"];
+            content.Ring5Material = Mats["Ring5"];
+            content.SnowflakeMaterial = Mats["Snowflake"];
 
             // Rails.
             RailObj("Rail_A", ct, new Vector3(-18f, 1.0f, 295f), 50f);
@@ -336,6 +351,39 @@ namespace Snowbound.EditorTools
             rival.Board.InputSource = src;
             rival.Boost.InputSource = src;
             return rival;
+        }
+
+        /// <summary>
+        /// First-time content for the greybox course. After that the asset is the source of truth (tune it in the
+        /// Inspector); delete it to regenerate. Gates sit between kickers and clear of rails; rings sit at the apex of a good
+        /// pop off each M/L kicker and past each rail; snowflakes float over kickers, rails and the course edges.
+        /// </summary>
+        static CourseLayout CreateGreyboxLayout()
+        {
+            var l = ScriptableObject.CreateInstance<CourseLayout>();
+            l.Gates = new[]
+            {
+                G(345f, 0f), G(455f, 10f), G(610f, -10f), G(805f, 5f), G(920f, 0f), G(1065f, -8f), G(1215f, 8f), G(1365f, 0f),
+            };
+            // Rings sit at the apex of a good pop (bot data: M ~12 m at lip+33, L ~18 m at lip+38-41; rails need a
+            // charged ollie). Higher multiplier = smaller ring: x2 r3.5, x3 r2.5, x5 r1.75 (D4.3).
+            l.Rings = new[]
+            {
+                R(336f, -18f, 6.5f, 3.5f, 2), R(562f, -4f, 13.5f, 3.5f, 2), R(722f, 4f, 13.5f, 3.5f, 2), R(806f, 16f, 6f, 2.5f, 3),
+                R(872f, -3f, 12.5f, 2.5f, 3), R(1030f, 2f, 17.5f, 1.75f, 5), R(1172f, -5f, 12.5f, 2.5f, 3),
+                R(1330f, 3f, 17f, 2.5f, 3), R(1480f, 0f, 17.5f, 1.75f, 5),
+            };
+            l.Snowflakes = new[]
+            {
+                F(233f, 0f, 4f), F(295f, -18f, 2.6f), F(383f, 6f, 4f), F(470f, 28f, 1.5f), F(600f, -28f, 1.5f),
+                F(755f, 16f, 2.8f), F(1050f, 30f, 1.5f), F(1200f, -30f, 1.5f),
+            };
+            return l;
+
+            static CourseLayout.Gate G(float z, float x) => new CourseLayout.Gate { Z = z, X = x, Width = 40f };
+            static CourseLayout.Ring R(float z, float x, float h, float r, int m) =>
+                new CourseLayout.Ring { Z = z, X = x, Height = h, Radius = r, Multiplier = m };
+            static CourseLayout.Snowflake F(float z, float x, float h) => new CourseLayout.Snowflake { Z = z, X = x, Height = h };
         }
 
         // -------------------------------------------------------------------- course pieces

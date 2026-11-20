@@ -19,7 +19,7 @@ namespace Snowbound
         static readonly Color Row = new Color(1f, 1f, 1f, 0.06f);
         static readonly Color RowSelected = new Color(1f, 0.45f, 0.1f, 0.35f);
 
-        enum Item { VSync, FpsCap, Quality, Volume, Controls, ResetRivalries, Resume, Quit }
+        enum Item { VSync, FpsCap, Quality, Volume, Controls, ResetRivalries, Resume, Restart, NextMode, Quit }
         static readonly Item[] Items = (Item[])Enum.GetValues(typeof(Item));
 
         public static bool IsOpen { get; private set; }
@@ -44,7 +44,7 @@ namespace Snowbound
         void Awake()
         {
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _toggle = Button("<Keyboard>/escape");
+            _toggle = Button("<Keyboard>/escape", "<Gamepad>/select", "<Gamepad>/start"); // D4.6: Select / Start open the menu
             _up = Button("<Keyboard>/upArrow", "<Keyboard>/w", "<Gamepad>/dpad/up");
             _down = Button("<Keyboard>/downArrow", "<Keyboard>/s", "<Gamepad>/dpad/down");
             _left = Button("<Keyboard>/leftArrow", "<Keyboard>/a", "<Gamepad>/dpad/left");
@@ -169,6 +169,8 @@ namespace Snowbound
                 case Item.Controls: ShowControls(true); break;
                 case Item.ResetRivalries: GrudgeStore.Reset(); break; // D3.9
                 case Item.Resume: Close(); break;
+                case Item.Restart: Close(); GameModeManager.Instance?.RequestRestart(); break;
+                case Item.NextMode: Close(); GameModeManager.Instance?.RequestNextMode(); break;
                 case Item.Quit:
 #if UNITY_EDITOR
                     UnityEditor.EditorApplication.isPlaying = false;
@@ -224,7 +226,7 @@ namespace Snowbound
             Stretch(dim.rectTransform);
             _panel = dim.gameObject;
 
-            const float rowH = 72f, gap = 10f, width = 760f;
+            const float rowH = 60f, gap = 8f, width = 760f;
             float height = 150f + Items.Length * (rowH + gap) + 70f;
             var box = NewImage("Panel", dim.rectTransform, Panel);
             _mainBox = box.gameObject;
@@ -255,6 +257,8 @@ namespace Snowbound
                     Item.Controls => "CONTROLS",
                     Item.ResetRivalries => "RESET RIVALRIES",
                     Item.Resume => "RESUME",
+                    Item.Restart => "RESTART RUN",
+                    Item.NextMode => "NEXT MODE",
                     _ => "QUIT GAME",
                 };
                 var labelText = NewText("Label", bg.rectTransform, label, 34, isValue ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, Color.white);
@@ -282,25 +286,28 @@ namespace Snowbound
         // Keymap page. Keep in sync with PlayerInputSource bindings.
         static readonly string[,] Keymap =
         {
-            { "STEER", "A / D  or  LEFT / RIGHT", "L-STICK  or  D-PAD" },
+            { "STEER", "A / D  or  LEFT / RIGHT", "L-STICK" },
             { "TUCK / BRAKE", "W / S  or  UP / DOWN", "L-STICK UP / DOWN" },
             { "JUMP (hold, release at full crouch)", "SPACE", "A / CROSS" },
-            { "SPIN / FLIP (while holding jump)", "W A S D", "L-STICK" },
-            { "BOOST", "LEFT SHIFT", "X / SQUARE  or  RT / R2" },
-            { "GRAB", "J", "RB / R1" },
-            { "TWEAK (while grabbing)", "K", "LT / L2" },
+            { "SPIN / FLIP (holding jump / in air)", "W A S D", "D-PAD  or  L-STICK" },
+            { "BOOST (on the ground)", "LEFT SHIFT", "X / SQUARE" },
+            { "GRAB (+ direction)", "J", "" },
+            { "MELON / INDY", "J + A / D", "LB / L1  ,  RB / R1" },
+            { "TAILGRAB / NOSEGRAB", "J + S / W", "LT / L2  ,  RT / R2" },
+            { "METHOD / DOUBLE HEELGRAB", "J", "L1 + R1  ,  L2 + R2" },
+            { "TWEAK (while grabbing)", "K", "X / SQUARE (in the air)" },
+            { "UBER (in Uber State)", "U  or  J + K", "GRAB + SQUARE" },
             { "PRESS NOSE / TAIL", "I / M", "R-STICK UP / DOWN" },
-            { "UBER", "U", "Y / TRIANGLE" },
-            { "SHOVE LEFT / RIGHT (hold = heavy)", "Q / E", "B / CIRCLE + L-STICK" },
-            { "RESTART", "R", "START / OPTIONS" },
-            { "NEXT MODE", "TAB", "VIEW / CREATE" },
-            { "PAUSE MENU", "ESC", "" },
+            { "SHOVE (hold = heavy)", "Q / E", "B / CIRCLE + L-STICK" },
+            { "RESTART  (FREERIDE: TAP WARP, HOLD SET MARKER)", "R", "Y / TRIANGLE" },
+            { "NEXT MODE", "TAB", "PAUSE MENU" },
+            { "PAUSE MENU", "ESC", "VIEW / OPTIONS" },
         };
 
         void BuildControls(RectTransform parent)
         {
             int rows = Keymap.GetLength(0);
-            const float rowH = 48f, width = 1380f, top = 210f;
+            const float rowH = 42f, width = 1380f, top = 200f;
             float height = top + rows * rowH + 90f;
             var box = NewImage("Controls", parent, Panel);
             Place(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height));

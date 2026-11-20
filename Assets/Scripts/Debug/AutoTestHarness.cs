@@ -23,6 +23,11 @@ namespace Snowbound
     ///                           lan = (needs "-mode Lan" and a second copy on the LAN) paired, raced to the finish on
     ///                           both machines, partner state streamed in, and one staged network shove resolved
     ///                           (host throws it, guest takes it). Not part of "all".
+    ///                           chain = a clean landing with two or more ubers from one jump (D4.7).
+    ///                           gates = every Race checkpoint passed, and a staged miss at checkpoint 3 resets the player
+    ///                           to that gate. showoff (needs "-mode Showoff") = medal and overtime rules, a staged
+    ///                           snowflake pays +5,000 and a staged ring multiplies the next landed trick. freeride (needs
+    ///                           "-mode Freeride") = no rivals, a set marker warps back with its position and speed.
     ///                           Quits early once every check passes; exit code 0 = all passed, 1 = a check failed.
     ///                           "exit" is always implied: the harness must reach its own clean quit.
     /// </summary>
@@ -42,7 +47,9 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry" };
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain" };
+        /// <summary>Need their own run: "-mode Showoff -checks showoff" / "-mode Freeride -checks freeride".</summary>
+        static readonly string[] ModeChecks = { "lan", "showoff", "freeride" };
         bool? _pointsRule, _grudgeRule;
         int _shovesLanded, _knockdowns, _staged;
         RivalSystem _playerRival, _stageVictim;
@@ -55,6 +62,17 @@ namespace Snowbound
         bool? _landingRule;
         ArcadeCamera _cam;
         float _igniteFov;
+        // Phase 4 mode checks.
+        bool _gateStaged, _gateMissSeen, _gateResetOk, _gateRepassed;
+        int _stagedGate = -1;
+        bool? _showoffRules;
+        bool _ringStaged, _ringTrickSeen, _flakeOk, _flakeStaged;
+        bool _markerSet, _warpOk, _warpTried;
+        int _ringIdx = int.MinValue;
+        bool _chainSeen;
+        float _markerAt;
+        Vector3 _markerPos;
+        float _markerSpeed;
 
         void Awake()
         {
@@ -72,7 +90,7 @@ namespace Snowbound
                     case "-checks":
                         foreach (var c in next.Split(','))
                             if (c == "all") _checks.AddRange(AllChecks);
-                            else if (Array.IndexOf(AllChecks, c) >= 0 || c == "lan") _checks.Add(c);
+                            else if (Array.IndexOf(AllChecks, c) >= 0 || Array.IndexOf(ModeChecks, c) >= 0) _checks.Add(c);
                             else Debug.LogError($"[AUTOTEST] unknown check '{c}'");
                         break;
                     case "-shot":
@@ -99,6 +117,10 @@ namespace Snowbound
             }
 
             _board.OnLand += i => { if (i.Clean) _landings++; };
+            // Cheatboost keeps Uber State latched, where grab + tweak starts an uber (D4.6). Drop it on every third
+            // takeoff until a tweaked grab has landed, so "press" can still see one.
+            int takeoffs = 0;
+            _board.OnTakeoff += () => { if (_cheatBoost && !_tweakSeen && ++takeoffs % 3 == 0) _boost.ExitUber(); };
             _board.OnLand += i => Debug.Log($"[AUTOTEST] land clean={i.Clean} air={i.AirTime:0.00}s yaw={i.SpinDegrees:0} pitch={i.FlipDegrees:0} " +
                                             $"tiltErr={i.TiltError:0} yawErr={i.YawError:0} surface={i.Surface} uber={_tricks.IsUbering}");
             _cam = FindAnyObjectByType<ArcadeCamera>();
@@ -139,6 +161,22 @@ namespace Snowbound
                               $"stolen={res.Stolen * 100f:0} grudge={v.GrudgeAgainst(attacker):0}");
                 };
             }
+            _tricks.OnTrickLanded += (n, p) =>
+            {
+                if (_tricks.UbersThisAir < 2 || _chainSeen) return;
+                _chainSeen = true;
+                Debug.Log($"[AUTOTEST] chained {_tricks.UbersThisAir} ubers in one jump: '{n}' +{p}");
+            };
+            _tricks.OnTrickLanded += (n, p) => { if (_ringStaged && n.Contains("RING x")) { _ringTrickSeen = true; Debug.Log($"[AUTOTEST] ring trick '{n}' +{p}"); } };
+            var game = GameModeManager.Instance;
+            if (game != null)
+                game.OnGate += (r, i, passed) =>
+                {
+                    if (r == null || r.gameObject != Player) return;
+                    Debug.Log($"[AUTOTEST] gate {i + 1} {(passed ? "passed" : "MISSED")} at t={Time.timeSinceLevelLoad:0.0}");
+                    if (!passed && i == _stagedGate) _gateMissSeen = true;
+                    if (passed && i == _stagedGate && _gateMissSeen) _gateRepassed = true;
+                };
             _tricks.OnUberStarted += n => Debug.Log($"[AUTOTEST] uber start '{n}' h={_board.HeightAboveGround:0.0}");
             Debug.Log($"[AUTOTEST] harness active autopilot={autopilot} cheatboost={_cheatBoost} loop={_loopCourse} quit={_quitAt} checks={string.Join(",", _checks)}");
         }
@@ -171,6 +209,9 @@ namespace Snowbound
             if (_loopCourse) LoopCourse();
             if (_checks.Contains("rivalry")) StageRivalry(t);
             if (_checks.Contains("lan")) StageLanShove();
+            if (_checks.Contains("gates")) StageGateMiss();
+            if (_checks.Contains("showoff")) StageShowoff(t);
+            if (_checks.Contains("freeride")) StageFreeride(t);
             if (_cheatBoost && !_boost.IgniteActive && !_tricks.IsUbering && _board.State != RiderState.Air)
             {
                 // After a bail/shove a full meter must dip before Uber State re-latches; a pinned meter never would.
@@ -223,6 +264,139 @@ namespace Snowbound
                 Debug.Log("[AUTOTEST] exit");
                 Application.Quit(failed == 0 ? 0 : 1);
             }
+        }
+
+        // ------------------------------------------------------------------ Phase 4 modes
+        /// <summary>Race: shove the player sideways out of checkpoint 3's span just before it, expect a miss + reset.</summary>
+        void StageGateMiss()
+        {
+            var game = GameModeManager.Instance;
+            var course = CourseInfo.Instance;
+            var rider = Player.GetComponent<RivalSystem>();
+            if (game == null || course == null || game.State != RunState.Running) return;
+            if (_gateMissSeen && !_gateResetOk && !game.IsResetting(rider) && _stagedGate >= 0)
+            {
+                var gate = game.Layout.Gates[_stagedGate];
+                Vector3 l = course.ToLocal(_board.transform.position);
+                _gateResetOk = Mathf.Abs(l.z - (gate.Z - 4f)) < 6f && Mathf.Abs(l.x - gate.X) <= gate.Width * 0.5f;
+                Debug.Log($"[AUTOTEST] gate reset to local ({l.x:0.0},{l.z:0}) gate=({gate.X:0.0},{gate.Z:0}) ok={_gateResetOk}");
+                if (!_gateResetOk) _gateMissSeen = false; // retry on a later gate is not supported; fail visibly
+            }
+            if (_gateStaged || game.GateCount < 3 || game.PlayerGatesPassed != 2) return;
+            var g = game.Layout.Gates[2];
+            Vector3 local = course.ToLocal(_board.transform.position);
+            float ahead = g.Z - local.z;
+            if (ahead > 15f || ahead < 2f || _board.State == RiderState.Wipeout) return;
+            _gateStaged = true;
+            _stagedGate = 2;
+            Vector3 off = new Vector3(g.X + g.Width * 0.5f + 8f, local.y + 0.5f, local.z);
+            _board.Teleport(course.ToWorld(off), course.Downhill, _board.Speed);
+            Debug.Log($"[AUTOTEST] staged gate miss: moved to x={off.x:0.0}, {ahead:0} m before checkpoint 3");
+        }
+
+        bool GatesHold()
+        {
+            var game = GameModeManager.Instance;
+            return game != null && game.GateCount > 0 && game.State == RunState.Finished
+                   && game.PlayerGatesPassed == game.GateCount && _gateMissSeen && _gateResetOk && _gateRepassed;
+        }
+
+        /// <summary>Showoff: medal table and overtime rule, then one staged ring and one staged snowflake.</summary>
+        void StageShowoff(float t)
+        {
+            var game = GameModeManager.Instance;
+            var content = CourseContent.Instance;
+            var course = CourseInfo.Instance;
+            if (game == null || content == null || course == null || game.Layout == null) return;
+            var layout = game.Layout;
+            _showoffRules ??= ShowoffRulesHold(layout);
+            if (game.State != RunState.Running || t < 8f) return;
+            Vector3 here = course.ToLocal(_board.transform.position);
+            if (!_flakeStaged && layout.Snowflakes.Length > 0)
+            {
+                _flakeStaged = true;
+                var f = layout.Snowflakes[0];
+                int before = _tricks.TotalScore;
+                content.TestSegment(new Vector3(f.X, f.Height, f.Z - 1f), new Vector3(f.X, f.Height, f.Z + 1f));
+                _flakeOk = _tricks.TotalScore - before == RiderTuning.OrDefault(_board.Tuning).SnowflakePoints && content.SnowflakesCollected >= 1;
+                Debug.Log($"[AUTOTEST] snowflake +{_tricks.TotalScore - before} collected={content.SnowflakesCollected} ok={_flakeOk}");
+            }
+            // A staged ring that got used up by a plain landing: try the next one on a later jump.
+            if (_ringStaged && !_ringTrickSeen && _tricks.RingMultiplier == 1) _ringStaged = false;
+            if (_ringIdx == int.MinValue) _ringIdx = layout.Rings.Length - 1;
+            if (!_ringStaged && !_ringTrickSeen && _ringIdx < layout.Rings.Length && _board.State == RiderState.Air && _board.HeightAboveGround > 1f)
+            {
+                // Through a ring far ahead of the bot, mid-air so the landing it is in scores it.
+                int i = _ringIdx--;
+                if (i < 0) return;
+                var r = layout.Rings[i];
+                int hits = content.RingsHit;
+                content.TestSegment(new Vector3(r.X, r.Height, r.Z - 1f), new Vector3(r.X, r.Height, r.Z + 1f));
+                bool applied = content.RingsHit == hits + 1 && _tricks.RingMultiplier == r.Multiplier;
+                Debug.Log($"[AUTOTEST] ring x{r.Multiplier} staged at local z={here.z:0} applied={applied}");
+                _ringStaged = applied;
+            }
+        }
+
+        static bool ShowoffRulesHold(CourseLayout l)
+        {
+            var cases = new (string name, int got, int want)[]
+            {
+                ("below bronze", (int)l.MedalFor(l.ShowoffBronze - 1), (int)Medal.None),
+                ("bronze", (int)l.MedalFor(l.ShowoffBronze), (int)Medal.Bronze),
+                ("silver", (int)l.MedalFor(l.ShowoffSilver), (int)Medal.Silver),
+                ("gold", (int)l.MedalFor(l.ShowoffGold), (int)Medal.Gold),
+                ("next from 0", l.NextTarget(0), l.ShowoffBronze),
+                ("overtime 0", GameModeManager.Overtime(l.ShowoffTargetTime, l.ShowoffTargetTime, 1000), 0),
+                ("overtime 5.9s", GameModeManager.Overtime(l.ShowoffTargetTime + 5.9f, l.ShowoffTargetTime, 1000), 5000),
+            };
+            bool ok = true;
+            foreach (var c in cases)
+            {
+                if (c.got != c.want) ok = false;
+                Debug.Log($"[AUTOTEST] showoff '{c.name}' = {c.got} expected {c.want}{(c.got == c.want ? "" : "  MISMATCH")}");
+            }
+            return ok;
+        }
+
+        bool ShowoffHolds()
+        {
+            var game = GameModeManager.Instance;
+            return _showoffRules == true && _flakeOk && _ringTrickSeen && game != null && game.ActiveRules == GameMode.Showoff
+                   && game.State == RunState.Finished && game.ResultText.StartsWith("SCORE");
+        }
+
+        /// <summary>Freeride: set a marker on the ground, ride on, warp back; position and speed must come back.</summary>
+        void StageFreeride(float t)
+        {
+            var game = GameModeManager.Instance;
+            if (game == null || game.State != RunState.Running || game.ActiveRules != GameMode.Freeride) return;
+            if (!_markerSet && t > 10f && _board.State == RiderState.Grounded && _board.Speed > 10f)
+            {
+                _markerSet = Freeride.SetMarker(_board);
+                _markerPos = _board.transform.position;
+                _markerSpeed = _board.Speed;
+                _markerAt = t;
+                Debug.Log($"[AUTOTEST] marker set={_markerSet} at {LocalPos(_markerPos)} speed={_markerSpeed * 3.6f:0}kmh");
+            }
+            else if (_markerSet && !_warpTried && t > _markerAt + 4f)
+            {
+                _warpTried = true;
+                Freeride.Warp(_board);
+                float d = Vector3.Distance(_board.transform.position, _markerPos);
+                float v = _board.Speed;
+                _warpOk = d < 1f && Mathf.Abs(v - _markerSpeed) < 0.25f * _markerSpeed;
+                Debug.Log($"[AUTOTEST] warp distance={d:0.00} m speed={v * 3.6f:0}kmh (marker {_markerSpeed * 3.6f:0}) ok={_warpOk}");
+            }
+        }
+
+        bool FreerideHolds()
+        {
+            var game = GameModeManager.Instance;
+            if (game == null || game.ActiveRules != GameMode.Freeride) return false;
+            int rivals = 0;
+            foreach (var r in game.Rivals) if (r != null && r.gameObject.activeSelf) rivals++;
+            return _warpOk && rivals == 0 && game.State == RunState.Finished;
         }
 
         void LoopCourse()
@@ -460,6 +634,10 @@ namespace Snowbound
                 case "rivalry": return (_grudgeRule ??= GrudgeRulesHold()) && RivalryHolds();
                 case "press": return _manualSeen && _tweakSeen;
                 case "lan": return LanHolds();
+                case "gates": return GatesHold();
+                case "chain": return _chainSeen;
+                case "showoff": return ShowoffHolds();
+                case "freeride": return FreerideHolds();
                 case "letters": return _letters >= TrickSystem.IgniteWord.Length && _letterBonusOk;
                 default: return false;
             }
@@ -469,6 +647,7 @@ namespace Snowbound
     /// <summary>Bot input used by the smoke test.</summary>
     public class AutopilotInputSource : RiderInputSource
     {
+        TrickSystem _tricks;
         public BoardController Board;
         public BoostManager Boost;
         float _ollieTimer = 2f;
@@ -476,6 +655,7 @@ namespace Snowbound
         float _pressDir = 1f;
         bool _wasPressing;
         float _maxTtl, _maxH;
+        Vector3 _apex, _takeoff;
         bool _wasAir;
 
         void Update()
@@ -496,6 +676,7 @@ namespace Snowbound
                         Vector3 a = course.ToLocal(rail.A), b = course.ToLocal(rail.B);
                         if (local.z > a.z - 80f && local.z < b.z) targetX = a.x;
                     }
+                    if (GameModeManager.Instance != null) targetX = GameModeManager.Instance.SteerIntoGate(Board.GetComponent<RivalSystem>(), local.z, targetX);
                     Vector3 h = course.transform.InverseTransformDirection(Board.Heading);
                     float yaw = Mathf.Atan2(h.x, h.z) * Mathf.Rad2Deg;
                     float desired = Mathf.Clamp((targetX - local.x) * 2.5f, -30f, 30f);
@@ -528,18 +709,27 @@ namespace Snowbound
                     break;
                 }
                 case RiderState.Air:
-                    if (!_wasAir) { _spinDir = -_spinDir; _maxTtl = 0f; _maxH = 0f; }
+                    if (!_wasAir) { _spinDir = -_spinDir; _maxTtl = 0f; _maxH = 0f; _apex = _takeoff = course.ToLocal(transform.position); }
+                    Vector3 lp = course.ToLocal(transform.position);
+                    if (lp.y > _apex.y) _apex = lp; // course-frame apex: where a ring would have to sit
                     _maxTtl = Mathf.Max(_maxTtl, TimeToLand());
                     _maxH = Mathf.Max(_maxH, Board.HeightAboveGround);
                     // Only commit to an uber when the predicted time to touchdown covers the animation.
-                    if (Boost != null && Boost.IsUberState && TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + 0.15f) s.UberPressed = true;
+                    // Chains ubers (D4.7), but presses only between them, when one more still fits before landing.
+                    if (_tricks == null) _tricks = Board.GetComponent<TrickSystem>();
+                    bool between = _tricks == null || !_tricks.IsUbering;
+                    // TimeToLand runs long on the big kickers (the slope falls away), so chained ubers get extra margin.
+                    float margin = _tricks != null && _tricks.UbersThisAir > 0 ? 0.5f : 0.15f;
+                    if (between && Boost != null && Boost.IsUberState && TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + margin) s.UberPressed = true;
                     if (Mathf.Abs(Board.AirYaw) < 320f && Board.AirTime > 0.1f && TimeToLand() > 0.45f) s.Move.x = _spinDir;
                     s.GrabHeld = Board.AirTime > 0.3f;
-                    s.TweakHeld = s.GrabHeld && _spinDir > 0f; // every other air is tweaked
+                    // Every other air is tweaked. In Uber State grab + tweak starts an uber (D4.6), so only with air to spare.
+                    bool uberSafe = Boost == null || !Boost.IsUberState || TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + 0.15f;
+                    s.TweakHeld = s.GrabHeld && _spinDir > 0f && uberSafe;
                     break;
             }
             if (_wasAir && Board.State != RiderState.Air)
-                Debug.Log($"[AUTOTEST] air done maxTTL={_maxTtl:0.00} maxH={_maxH:0.0} uberReady={Boost != null && Boost.IsUberState} n={Board.GroundNormal}");
+                Debug.Log($"[AUTOTEST] air done maxTTL={_maxTtl:0.00} maxH={_maxH:0.0} takeoffZ={_takeoff.z:0} apex=({_apex.x:0.0},{_apex.y:0.0},{_apex.z:0}) uberReady={Boost != null && Boost.IsUberState} n={Board.GroundNormal}");
             _wasAir = Board.State == RiderState.Air;
             s.UberPressed |= State.UberPressed;
             State = s;

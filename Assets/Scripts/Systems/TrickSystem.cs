@@ -56,7 +56,13 @@ namespace Snowbound
         float _comboTimer, _grabTime, _tweakTime, _uberTimer, _multiplier = 1f;
         float _manualTime, _manualDir, _grindPress;
         string _grabName, _uberName;
-        bool _uberCompleted, _uberTier2, _comboRefreshed, _manualSpent;
+        bool _uberTier2, _uberQueued, _prevUberCombo, _comboRefreshed, _manualSpent;
+        // Ubers finished in the current air (D4.7: several per jump, one after another). true = Tier-2 Ignite Uber.
+        readonly List<bool> _airUbers = new List<bool>();
+        readonly List<string> _airUberNames = new List<string>();
+
+        /// <summary>Ubers finished so far in the current air.</summary>
+        public int UbersThisAir => _airUbers.Count;
 
         void OnEnable()
         {
@@ -84,10 +90,29 @@ namespace Snowbound
             _grabTime = _tweakTime = 0f;
             _grabName = null;
             CurrentGrab = null;
-            _uberCompleted = false;
-            IsUbering = false;
+            ClearUbers();
             Board.LandingBlocked = false;
             LiveTrickName = "";
+        }
+
+        void ClearUbers()
+        {
+            _airUbers.Clear();
+            _airUberNames.Clear();
+            IsUbering = false;
+            _uberQueued = false;
+            _prevUberCombo = false;
+        }
+
+        void StartUber()
+        {
+            IsUbering = true;
+            _uberQueued = false;
+            _uberTimer = 0f;
+            _uberTier2 = Boost.IgniteActive;
+            _uberName = _uberTier2 ? IgniteUberName : UberNames[(LettersLit + _airUbers.Count) % UberNames.Length];
+            Board.LandingBlocked = true;
+            OnUberStarted?.Invoke(_uberName);
         }
 
         void FixedUpdate()
@@ -100,7 +125,9 @@ namespace Snowbound
                 // Grabs: direction at grab start chooses the grab; Tweak held while grabbing scores at the tweaked rate.
                 if (input.GrabHeld && !IsUbering)
                 {
-                    if (_grabName == null) _grabName = GrabFor(input.Move);
+                    // Shoulder grabs may land a frame apart, so a two-button grab can still upgrade early on.
+                    if (_grabName == null || (input.Grab != GrabKind.ByDirection && _grabTime < GrabComboWindow))
+                        _grabName = input.Grab != GrabKind.ByDirection ? GrabName(input.Grab) : _grabName ?? GrabFor(input.Move);
                     _grabTime += dt;
                     if (input.TweakHeld) _tweakTime += dt;
                     CurrentGrab = GrabLabel();
@@ -110,26 +137,30 @@ namespace Snowbound
                     CurrentGrab = null;
                 }
 
-                // Uber tricks. In IGNITE the button performs the Tier-2 Ignite Uber.
-                if (input.UberPressed && !IsUbering && !_uberCompleted && Boost != null && Boost.IsUberState
-                    && Board.HeightAboveGround >= T.UberMinHeight)
-                {
-                    IsUbering = true;
-                    _uberTimer = 0f;
-                    _uberTier2 = Boost.IgniteActive;
-                    _uberName = _uberTier2 ? IgniteUberName : UberNames[LettersLit % UberNames.Length];
-                    Board.LandingBlocked = true;
-                    OnUberStarted?.Invoke(_uberName);
-                }
+                // Uber tricks: Uber button, or grab + tweak while in Uber State (D4.6). In IGNITE: the Tier-2 Ignite Uber.
+                // D4.7: several per air. Each runs to the end; a press during one queues the next, which starts as
+                // soon as it finishes. Holding grab + tweak starts only the first; every further uber needs a press.
                 if (IsUbering)
                 {
                     _uberTimer += dt;
                     if (_uberTimer >= UberDuration)
                     {
                         IsUbering = false;
-                        _uberCompleted = true;
+                        _airUbers.Add(_uberTier2);
+                        _airUberNames.Add(_uberName);
                         Board.LandingBlocked = false;
                     }
+                }
+                bool uberCombo = input.GrabHeld && input.TweakHeld;
+                bool uberPress = input.UberPressed || (uberCombo && !_prevUberCombo);
+                _prevUberCombo = uberCombo;
+                bool canUber = Boost != null && Boost.IsUberState && Board.HeightAboveGround >= T.UberMinHeight;
+                if (IsUbering) { if (uberPress) _uberQueued = true; }
+                else
+                {
+                    bool want = _uberQueued || uberPress || (_airUbers.Count == 0 && uberCombo);
+                    if (want && canUber) StartUber();
+                    else _uberQueued = false; // too low or out of Uber State: the queued uber is dropped
                 }
 
                 LiveTrickName = BuildName(out _);
@@ -185,6 +216,12 @@ namespace Snowbound
         void HandleLand(LandingInfo info)
         {
             if (!info.Clean) return; // Bail handles it.
+            try { HandleCleanLand(info); }
+            finally { RingMultiplier = 1; } // a ring counts for that jump only (D4.3)
+        }
+
+        void HandleCleanLand(LandingInfo info)
+        {
 
             string name = BuildName(out int basePoints, info);
             if (basePoints <= 0)
@@ -196,11 +233,11 @@ namespace Snowbound
 
             ScoreTrick(name, basePoints, T.MultiplierPerLink);
 
-            if (_uberCompleted)
+            if (_airUbers.Count > 0) Boost?.RefreshUber(); // D2.3: no landing cost
+            foreach (bool tier2 in _airUbers)
             {
-                _uberCompleted = false;
-                Boost?.RefreshUber(); // D2.3: no landing cost
-                if (!_uberTier2 && LettersLit < IgniteWord.Length)
+                // D4.7: every Tier-1 uber landed lights one letter.
+                if (!tier2 && LettersLit < IgniteWord.Length)
                 {
                     LettersLit++;
                     OnIgniteLetter?.Invoke(LettersLit - 1);
@@ -238,21 +275,24 @@ namespace Snowbound
             _repeats.TryGetValue(name, out int count);
             _repeats[name] = count + 1;
             float freshness = Freshness(count);
-            int points = Mathf.RoundToInt(basePoints * freshness);
+            int points = Mathf.RoundToInt(basePoints * freshness * RingMultiplier);
+            string shown = count > 0 ? $"{name} (x{count + 1})" : name;
+            if (RingMultiplier > 1) shown += $"  RING x{RingMultiplier}";
+            RingMultiplier = 1;
             AddComboLink(name, points, multiplierStep);
             Boost?.Add(TrickBoost(T, points, freshness));
-            OnTrickLanded?.Invoke(count > 0 ? $"{name} (x{count + 1})" : name, points);
+            OnTrickLanded?.Invoke(shown, points);
         }
 
         void HandleBail()
         {
+            RingMultiplier = 1;
             _manualDir = 0f;
             _manualTime = 0f;
             if (Boost != null) Boost.Drain(Boost.Meter * T.BailBoostDrain); // wipeout: lose 30% of the current meter
             if (IsUbering) Boost?.Drain(T.UberBailCost);
             Boost?.ExitUber();
-            IsUbering = false;
-            _uberCompleted = false;
+            ClearUbers();
             CurrentGrab = null;
             LiveTrickName = "";
             LoseCombo();
@@ -299,6 +339,11 @@ namespace Snowbound
             }
         }
 
+        /// <summary>Showoff ring multiplier for the current jump (D4.3): applies to the next scored landing or grind.</summary>
+        public int RingMultiplier { get; private set; } = 1;
+
+        public void ApplyRing(int multiplier) => RingMultiplier = Mathf.Max(RingMultiplier, multiplier);
+
         /// <summary>Flat points straight into the banked total, outside the combo (e.g. Nemesis knockdown, D3.10).</summary>
         public void AddBonus(int points)
         {
@@ -325,7 +370,8 @@ namespace Snowbound
             bool grabbed = _grabTime >= T.MinGrabTime && _grabName != null;
 
             var sb = new StringBuilder();
-            if (_uberCompleted || IsUbering) sb.Append(_uberName);
+            foreach (var n in _airUberNames) sb.Append(sb.Length > 0 ? " + " : "").Append(n);
+            if (IsUbering) sb.Append(sb.Length > 0 ? " + " : "").Append(_uberName);
             if (spin >= 180)
             {
                 if (sb.Length > 0) sb.Append(" + ");
@@ -338,8 +384,9 @@ namespace Snowbound
                 sb.Append(flips > 1 ? $"Double {(pitch > 0 ? "Frontflip" : "Backflip")}" : pitch > 0 ? "Frontflip" : "Backflip");
             }
 
-            points = TrickPoints(T, spin, flips * 360, grabbed ? _grabTime : 0f, grabbed ? _tweakTime : 0f,
-                _uberCompleted || IsUbering ? (_uberTier2 ? 2 : 1) : 0);
+            points = TrickPoints(T, spin, flips * 360, grabbed ? _grabTime : 0f, grabbed ? _tweakTime : 0f, 0);
+            foreach (bool tier2 in _airUbers) points += tier2 ? T.IgniteUberPoints : T.UberPoints;
+            if (IsUbering) points += _uberTier2 ? T.IgniteUberPoints : T.UberPoints;
             return sb.ToString();
         }
 
@@ -369,6 +416,19 @@ namespace Snowbound
         float Freshness(int repeats) => T.FreshnessFor(repeats);
 
         string GrabLabel() => _grabName == null ? null : _tweakTime > _grabTime * 0.5f ? $"Tweaked {_grabName}" : _grabName;
+
+        const float GrabComboWindow = 0.12f;
+
+        static string GrabName(GrabKind k) => k switch
+        {
+            GrabKind.Melon => "Melon",
+            GrabKind.Indy => "Indy",
+            GrabKind.Tailgrab => "Tailgrab",
+            GrabKind.Nosegrab => "Nosegrab",
+            GrabKind.Method => "Method",
+            GrabKind.DoubleHeel => "Double Heelgrab",
+            _ => null,
+        };
 
         static string GrabFor(Vector2 dir)
         {

@@ -32,7 +32,8 @@ namespace Snowbound
         Text _speed, _boostLabel, _trick, _combo, _mult, _score, _modePanel, _callout, _results, _hint, _taunt;
         readonly List<(RivalSystem rider, Text label)> _riderTags = new List<(RivalSystem, Text)>();
         float _tauntTimer;
-        Image _boostFill, _boostBg, _comboTimer, _uberTimer, _glow;
+        Image _boostFill, _boostBg, _comboTimer, _uberTimer, _glow, _fade, _showoffBar, _showoffFill;
+        RectTransform _showoffFillRect;
         RectTransform _boostFillRect, _comboTimerRect, _uberTimerRect;
         float _calloutTimer, _hintTimer = 10f, _shownScore;
 
@@ -60,11 +61,27 @@ namespace Snowbound
                     Callout(bailed ? $"IGNITE KNOCKDOWN {v.DisplayName.ToUpper()}!" : $"IGNITE KNOCK {v.DisplayName.ToUpper()}", 1.2f, Ember);
                 Rival.OnShoved += a => Callout($"{a.DisplayName.ToUpper()} SHOVED YOU", 1f, new Color(1f, 0.3f, 0.3f));
             }
-            if (Game != null) Game.OnMessage += (m, d) => Callout(m, Mathf.Max(0.8f, d), Color.white);
+            if (Game != null)
+            {
+                Game.OnMessage += (m, d) => Callout(m, Mathf.Max(0.8f, d), Color.white);
+                Game.OnGate += (r, i, passed) =>
+                {
+                    if (r != Rival) return;
+                    if (passed) Callout($"CHECKPOINT {i + 1}/{Game.GateCount}", 0.7f, Ice);
+                    else Callout("MISSED CHECKPOINT!", 1.2f, new Color(1f, 0.3f, 0.3f));
+                };
+            }
         }
 
         void Start()
         {
+            var content = CourseContent.Instance;
+            if (content != null)
+            {
+                content.OnRing += m => Callout($"RING x{m}!\nLAND IT", 1f, Ember);
+                content.OnSnowflake += p => Callout($"GOLDEN SNOWFLAKE\n+{p:N0}", 1.2f, new Color(1f, 0.84f, 0.2f));
+            }
+
             // Every AI rider: Nemesis tag over its head and trash talk aimed at the player (D3.11).
             foreach (var r in FindObjectsByType<RivalSystem>(FindObjectsInactive.Exclude))
             {
@@ -76,6 +93,39 @@ namespace Snowbound
                 tag.enabled = false;
                 _riderTags.Add((r, tag));
             }
+        }
+
+        string ShowoffText()
+        {
+            var layout = Game.Layout;
+            if (layout == null) return $"SHOWOFF (SOLO)   {Tricks.TotalScore:N0}";
+            float left = layout.ShowoffTargetTime - Game.RunTime;
+            string clock = left >= 0f ? $"{left:0.0}s LEFT" : $"OVERTIME -{Game.OvertimePenalty:N0}";
+            var medal = Game.ShowoffMedal;
+            string next = medal == Medal.Gold ? "GOLD!" : $"NEXT {(Medal)((int)medal + 1)} {layout.NextTarget(Game.ShowoffScore):N0}".ToUpper();
+            return $"SHOWOFF   {Game.ShowoffScore:N0}   {GameModeManager.MedalText(medal)}\n{next}   {clock}";
+        }
+
+        void UpdateShowoffBar()
+        {
+            var layout = Game.Layout;
+            bool show = layout != null && Game.ActiveRules == GameMode.Showoff;
+            _showoffBar.enabled = _showoffFill.enabled = show;
+            if (!show) return;
+            _showoffFillRect.anchorMax = new Vector2(Mathf.Clamp01(Game.ShowoffScore / (float)layout.ShowoffGold), 1f);
+            _showoffFill.color = Game.ShowoffMedal switch
+            {
+                Medal.Gold => new Color(1f, 0.84f, 0.2f),
+                Medal.Silver => new Color(0.8f, 0.85f, 0.9f),
+                Medal.Bronze => new Color(0.8f, 0.5f, 0.25f),
+                _ => Ice,
+            };
+            if (_showoffBar.transform.childCount == 1)
+                foreach (int mark in new[] { layout.ShowoffBronze, layout.ShowoffSilver })
+                {
+                    float x = mark / (float)layout.ShowoffGold;
+                    MakeImage("Tick", _showoffBar.rectTransform, Color.white, new Vector2(x, 0), new Vector2(x, 1), new Vector2(-1.5f, 0), new Vector2(1.5f, 0));
+                }
         }
 
         void ShoveCallout(RivalSystem victim, ShoveResult r)
@@ -138,13 +188,24 @@ namespace Snowbound
             _glow.raycastTarget = false;
             _glow.color = new Color(1, 1, 1, 0);
 
+            // Missed-checkpoint fade (D4.4), above the world, below the callouts.
+            _fade = MakeImage("GateFade", _root, Color.black, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            _fade.color = new Color(0, 0, 0, 0);
+
 
             // Mode panel, top-left.
             var mode = MakeImage("ModePanel", _root, Panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -28), Vector2.zero);
             mode.rectTransform.pivot = new Vector2(0, 1);
-            mode.rectTransform.sizeDelta = new Vector2(420, 130);
+            mode.rectTransform.sizeDelta = new Vector2(460, 130);
             _modePanel = MakeText("ModeText", mode.rectTransform, "", 28, TextAnchor.UpperLeft, Color.white);
             Stretch(_modePanel.rectTransform, 18);
+
+            // Showoff score bar under the mode panel: fill toward Gold, ticks at Bronze and Silver (D4.2).
+            _showoffBar = MakeImage("ShowoffBar", _root, Panel, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
+            Anchor(_showoffBar.rectTransform, new Vector2(0, 1), new Vector2(28, -166), new Vector2(460, 22), new Vector2(0, 1));
+            _showoffFill = MakeImage("Fill", _showoffBar.rectTransform, Ember, Vector2.zero, new Vector2(0, 1), new Vector2(3, 3), new Vector2(-3, -3));
+            _showoffFillRect = _showoffFill.rectTransform;
+            _showoffBar.enabled = _showoffFill.enabled = false;
 
             // Score, top-right.
             _score = MakeText("Score", _root, "0", 54, TextAnchor.UpperRight, Color.white);
@@ -294,11 +355,15 @@ namespace Snowbound
                     : Game.Lan != null ? Game.Lan.Status + "\n" : "";
                 string body = Game.ActiveRules switch
                 {
-                    GameMode.Race => $"RACE   POS {Game.PlayerPosition}/{Game.RiderCount}\nTIME {Game.RunTime:0.00}",
-                    GameMode.Showoff => $"SHOWOFF (SOLO)   {Tricks.TotalScore:N0} / {Game.ShowoffScoreTarget:N0}\nBEST x{Tricks.BestMultiplier:0.0} / x{Game.ShowoffMultiplierTarget:0.0}   {Game.RunTime:0.0}s",
-                    _ => $"FREERIDE\nTIME {Game.RunTime:0.00}",
+                    GameMode.Race => Game.GateCount > 0
+                        ? $"RACE   POS {Game.PlayerPosition}/{Game.RiderCount}\nTIME {Game.RunTime:0.00}   GATE {Game.PlayerGatesPassed}/{Game.GateCount}"
+                        : $"RACE   POS {Game.PlayerPosition}/{Game.RiderCount}\nTIME {Game.RunTime:0.00}",
+                    GameMode.Showoff => ShowoffText(),
+                    _ => Freeride.HasMarker ? "FREERIDE   MARKER SET\nR: WARP   HOLD R: MOVE MARKER" : "FREERIDE\nHOLD R: SET MARKER   R: WARP",
                 };
                 _modePanel.text = head + body;
+                UpdateShowoffBar();
+                _fade.color = new Color(0, 0, 0, Game.PlayerFade);
 
                 _results.text = Game.State == RunState.Finished ? Game.ResultText : "";
                 if (Game.State == RunState.Countdown)
