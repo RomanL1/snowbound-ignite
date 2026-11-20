@@ -5,7 +5,7 @@ namespace Snowbound
     /// <summary>
     /// Greybox AI: follows a lane down the course, pre-loads jumps at kicker lips, spins in the air, rubber-bands
     /// against the player, and fights by grudge tier (GDD §4.3, DECISIONS D3.6-D3.11):
-    /// Neutral shoves only when crowded; Annoyed contests its target's line on straights, shoves and trash-talks;
+    /// Neutral never starts a shove, it only shoves back at a rider that just shoved it (D3.15); Annoyed contests its target's line on straights, shoves and trash-talks;
     /// Nemesis hunts its target everywhere, goes for heavy knockdowns within 3 m and gets +5% top speed when behind
     /// the player.
     /// </summary>
@@ -27,8 +27,14 @@ namespace Snowbound
         const float StraightClearance = 30f;   // no kicker lip this far ahead = a straightaway
         const float TauntRange = 30f;
 
-        float _laneJitter, _jitterTimer, _spinDir, _targetSpin, _shoveHold, _shoveDir;
+        float _laneJitter, _jitterTimer, _spinDir, _targetSpin, _shoveHold, _shoveDir, _retaliateUntil;
         bool _wasAir;
+        RivalSystem _lastAttacker;
+
+        void Start()
+        {
+            if (Self != null) Self.OnShoved += a => { _lastAttacker = a; _retaliateUntil = Time.time + Self.T.RetaliateWindow; };
+        }
 
         void Update()
         {
@@ -145,7 +151,10 @@ namespace Snowbound
             }
             var inRange = Self.ShoveTarget(0f, out _);
             if (inRange == null) return;
-            float rate = inRange == Target ? T.AnnoyedShoveRate : T.DefensiveShoveRate * (0.5f + BaseAggression);
+            float rate;
+            if (inRange == Target) rate = T.AnnoyedShoveRate;
+            else if (inRange == _lastAttacker && Time.time < _retaliateUntil) rate = T.DefensiveShoveRate * (0.5f + BaseAggression);
+            else return; // D3.15: no unprovoked shoves outside the grudge target
             if (Random.value < rate * dt) StartShove(ref s, SideOf(inRange), 0f);
         }
 

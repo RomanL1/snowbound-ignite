@@ -91,8 +91,10 @@ knockdown pays +15,000); 10/10 pass in ~105 s.
 
 **Exit criteria:** a 6-rider race produces at least one visible Nemesis rivalry over three runs in the harness.
 🟡 *Nemesis rivalry is produced in one harness run. The greybox race now has 6 riders (player + Kaito, Mira, Jax,
-Sora, Rook; D3.14), but the encounters are still staged because riders rarely meet inside the shove box on their own. Natural contact frequency, push
-strength and the HUD tag need a windowed playtest.*
+Sora, Rook; D3.14), but the encounters are still staged. Playtest (2026-11-19): the Nemesis tag and hunting work; AI
+was too aggressive, heavy shoves felt certain and the aura was invisible, which led to D3.15–D3.17 (Neutral AI only
+retaliates, heavy bail 50%, 4 m aura with callout and flash). The aura still needs a windowed check, because the
+harness bot rarely reaches a rival during IGNITE.*
 
 ---
 

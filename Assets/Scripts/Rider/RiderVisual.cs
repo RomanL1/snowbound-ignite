@@ -15,9 +15,16 @@ namespace Snowbound
         Vector3 _bodyScale, _bodyPos, _armPos;
         Quaternion _armRot;
         float _uberSpin;
+        Renderer[] _renderers;
+        MaterialPropertyBlock _mpb;
+        bool _flashing;
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly Color FlashColor = new Color(1f, 0.55f, 0.15f);
 
         void Awake()
         {
+            _renderers = GetComponentsInChildren<Renderer>();
+            _mpb = new MaterialPropertyBlock();
             _bodyScale = Body.localScale;
             _bodyPos = Body.localPosition;
             if (Arm != null) { _armPos = Arm.localPosition; _armRot = Arm.localRotation; }
@@ -62,6 +69,8 @@ namespace Snowbound
             Body.localScale = Vector3.Lerp(Body.localScale, target, 1f - Mathf.Exp(-16f * dt));
             Body.localPosition = new Vector3(_bodyPos.x, _bodyPos.y * Mathf.Lerp(1f, squash, 0.8f), _bodyPos.z);
 
+            UpdateFlash();
+
             if (Arm != null)
             {
                 bool grab = Tricks != null && Tricks.CurrentGrab != null;
@@ -70,6 +79,22 @@ namespace Snowbound
                 Quaternion armRot = shove ? Quaternion.Euler(0f, 0f, 90f) : grab ? Quaternion.Euler(30f, 0f, 0f) : _armRot;
                 Arm.localPosition = Vector3.Lerp(Arm.localPosition, armPos, 1f - Mathf.Exp(-20f * dt));
                 Arm.localRotation = Quaternion.Slerp(Arm.localRotation, armRot, 1f - Mathf.Exp(-20f * dt));
+            }
+        }
+
+        /// <summary>Ember pulse on the whole rider after an IGNITE aura knock (D3.17).</summary>
+        void UpdateFlash()
+        {
+            float t = Rival != null ? Rival.AuraFlash : 0f;
+            if (t <= 0f && !_flashing) return;
+            _flashing = t > 0f;
+            float pulse = _flashing ? Mathf.Clamp01(t / 0.5f) * (0.6f + 0.4f * Mathf.Sin(Time.time * 40f)) : 0f;
+            foreach (var r in _renderers)
+            {
+                if (r.sharedMaterial == null || !r.sharedMaterial.HasProperty(BaseColorId)) continue;
+                r.GetPropertyBlock(_mpb); // keep other blocks (IgniteFX board emission)
+                _mpb.SetColor(BaseColorId, Color.Lerp(r.sharedMaterial.GetColor(BaseColorId), FlashColor, pulse));
+                r.SetPropertyBlock(_mpb);
             }
         }
     }

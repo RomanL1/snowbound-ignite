@@ -119,8 +119,8 @@ namespace Snowbound
         public float HeavyShovePush = 10f;
         [Tooltip("Chance a light shove forces a wipeout (D3.4).")]
         public float LightShoveBailChance = 0.2f;
-        [Tooltip("Chance a heavy shove forces a wipeout (D3.4).")]
-        public float HeavyShoveBailChance = 0.75f;
+        [Tooltip("Chance a heavy shove forces a wipeout (D3.4, D3.16).")]
+        public float HeavyShoveBailChance = 0.5f;
         [Tooltip("Boost stolen by a light shove (GDD +10).")]
         public float BoostStealLight = 0.10f;
         [Tooltip("Boost stolen by a heavy shove (GDD +25).")]
@@ -131,8 +131,10 @@ namespace Snowbound
         public int NemesisKnockdownPoints = 15000;
 
         [Header("IGNITE aura")]
-        [Tooltip("In IGNITE, boosting within this distance (m) of a rival knocks them aside.")]
-        public float IgniteAuraRange = 1.5f;
+        [Tooltip("In IGNITE, boosting within this distance (m) of a rival knocks them aside (D3.17).")]
+        public float IgniteAuraRange = 4f;
+        [Tooltip("Chance an aura knock forces a wipeout (D3.17). The push is heavy-shove strength.")]
+        public float IgniteAuraBailChance = 0.5f;
         [Tooltip("Seconds before the aura can knock the same rider again.")]
         public float IgniteAuraCooldown = 1f;
 
@@ -153,8 +155,10 @@ namespace Snowbound
         public float NemesisKnockdownRange = 3f;
         [Tooltip("Distance (m) within which an Annoyed or Nemesis AI steers to intercept its target.")]
         public float HuntDistance = 25f;
-        [Tooltip("Chance per second a Neutral AI shoves a rider crowding it.")]
-        public float DefensiveShoveRate = 0.3f;
+        [Tooltip("Chance per second an AI shoves back at a rider that just shoved it, scaled by 0.5 + aggression (D3.15).")]
+        public float DefensiveShoveRate = 1f;
+        [Tooltip("Seconds after being shoved during which an AI may shove that rider back (D3.15).")]
+        public float RetaliateWindow = 3f;
         [Tooltip("Chance per second an Annoyed AI shoves its target when in range.")]
         public float AnnoyedShoveRate = 1.2f;
         [Tooltip("Minimum seconds between trash-talk lines from one AI (D3.11).")]

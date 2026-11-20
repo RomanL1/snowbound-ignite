@@ -65,8 +65,8 @@ Implementation choices made without an explicit owner call. Change them here if 
   one tier. Once per combo.
 - **Letter bonus.** Each letter 1–5 gives +2% top speed (all caps and drag targets) and +35 boost on that landing.
 - **Tier-1 uber.** 10,000 base points. It keeps the single uber button; the GDD's "uber modifier + grab" is not required.
-- **IGNITE aura.** In IGNITE, boosting into a rival within 1.5 m knocks them aside like a shove (1 s cooldown per victim).
-  It gives no boost and records no grudge.
+- ~~**IGNITE aura.** In IGNITE, boosting into a rival within 1.5 m knocks them aside like a shove (1 s cooldown per victim).
+  It gives no boost and records no grudge.~~ Superseded by D3.17.
 
 ## Phase 3 (2026-11-19)
 
@@ -76,8 +76,8 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **D3.2 Uber key.** Uber moves from `E` to `U` on the keyboard. Gamepad stays `Y` / `Triangle`.
 - **D3.3 Shove effects.** Both shove types keep the 35% speed loss for the victim. Light (tap): 3.5 m lateral push.
   Heavy (hold 0.3 s, or shove while boosting): stronger push. Range 2.2 m lateral / 1.8 m longitudinal (GDD).
-- **D3.4 Shove bail chance.** Every landed shove rolls for a forced wipeout: light 20%, heavy 75% (overrides the GDD's
-  "heavy always knocks down").
+- ~~**D3.4 Shove bail chance.** Every landed shove rolls for a forced wipeout: light 20%, heavy 75% (overrides the GDD's
+  "heavy always knocks down").~~ Heavy changed to 50% by D3.16; light stays 20%.
 - **D3.5 Boost steal.** Real steal: the attacker gains and the victim loses the same amount (victim floors at 0).
   Light +10, heavy +25, Nemesis knockdown +50.
 - **D3.6 Grudge gain.** Grudge is a 0–100 float. Heavy shove +15, light +5, added to the victim's grudge against the
@@ -105,8 +105,8 @@ Implementation choices made without an explicit owner call. Change them here if 
   the player.
 - **Push strength.** The GDD's 3.5 m light push is a sideways speed: light 6 m/s, heavy 10 m/s
   (`LightShovePush` / `HeavyShovePush`). Tune in playtest.
-- **Neutral AI.** Shoves a rider inside its shove box at about 0.3/s × (0.5 + base aggression). Annoyed AI shove their
-  target at 1.2/s. "Straightaway" = no kicker lip within 30 m ahead.
+- ~~**Neutral AI.** Shoves a rider inside its shove box at about 0.3/s × (0.5 + base aggression). Annoyed AI shove their
+  target at 1.2/s.~~ Superseded by D3.15; Annoyed AI still shove their target at 1.2/s. "Straightaway" = no kicker lip within 30 m ahead.
 - **Trash talk.** Shown only for lines aimed at the player, one at a time, at most one line per AI every 10 s.
 - **Nemesis icon.** Red "NEMESIS" text tag over the rider until there's skull art (Phase 6).
 - **Player grudge.** Only AI hold grudges; shoving the player adds nothing to a player-side grudge.
@@ -135,3 +135,16 @@ Implementation choices made without an explicit owner call. Change them here if 
   arrives late.
 - **Partner body.** The greybox reuses the first AI rider (Kaito, yellow) as the partner's body, labelled P2. Host
   starts on the left lane, guest on the right.
+
+### Phase 3 playtest (2026-11-19)
+
+- **D3.15 Neutral AI never starts a shove.** (Playtest: 7 unprovoked shoves in one race felt too aggressive.) A Neutral
+  AI only shoves a rider that shoved it within the last 3 s (`RetaliateWindow`), at 1.0/s × (0.5 + aggression)
+  (`DefensiveShoveRate`). Annoyed and Nemesis AI start shoves against their grudge target only, never at bystanders.
+  Consequence: AI-vs-AI grudges (D3.8) only grow from fights the player starts, because no AI throws the first shove.
+- **D3.16 Heavy shove bail 50%.** (Playtest: 75% felt like "always".) Light stays 20%.
+- **D3.17 IGNITE aura.** (Playtest: not noticeable.) Range 4 m, heavy-shove push (10 m/s), 50% bail chance, 1 s
+  cooldown per victim. Still no boost steal, no grudge and no Nemesis reward. The player sees an "IGNITE KNOCK" /
+  "IGNITE KNOCKDOWN" callout, and the victim flashes ember for 0.5 s.
+- **D3.7 kept.** A Nemesis that knocks the player down loses 10 grudge and can drop back to Annoyed, which hides the
+  NEMESIS tag. Intended: the knockdown settled its grudge.

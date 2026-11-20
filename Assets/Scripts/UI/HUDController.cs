@@ -56,6 +56,8 @@ namespace Snowbound
             if (Rival != null)
             {
                 Rival.OnShoveResult += ShoveCallout;
+                Rival.OnAuraLanded += (v, bailed) =>
+                    Callout(bailed ? $"IGNITE KNOCKDOWN {v.DisplayName.ToUpper()}!" : $"IGNITE KNOCK {v.DisplayName.ToUpper()}", 1.2f, Ember);
                 Rival.OnShoved += a => Callout($"{a.DisplayName.ToUpper()} SHOVED YOU", 1f, new Color(1f, 0.3f, 0.3f));
             }
             if (Game != null) Game.OnMessage += (m, d) => Callout(m, Mathf.Max(0.8f, d), Color.white);

@@ -62,6 +62,10 @@ namespace Snowbound
         public event Action<RivalSystem, string> OnTrashTalk;
         /// <summary>Riders knocked by this rider's IGNITE aura (diagnostics).</summary>
         public int AuraKnocks { get; private set; }
+        /// <summary>This rider's IGNITE aura knocked <c>victim</c> aside; true if it wiped out (D3.17).</summary>
+        public event Action<RivalSystem, bool> OnAuraLanded;
+        /// <summary>Seconds left on the hit flash after an aura knock (drives <see cref="RiderVisual"/>).</summary>
+        public float AuraFlash { get; private set; }
 
         TrickSystem _tricks;
         float _shoveAnim, _chargeTime, _chargeDir, _nextTaunt;
@@ -90,6 +94,7 @@ namespace Snowbound
             float dt = Time.fixedDeltaTime;
             CooldownRemaining -= dt;
             _shoveAnim -= dt;
+            AuraFlash -= dt;
             if (IsRemote) return; // the partner's machine throws its shoves
             TickShoveInput(Board.CurrentInput, dt);
             if (Boost != null && Boost.IgniteActive && Boost.IsBoosting) IgniteAura();
@@ -168,7 +173,10 @@ namespace Snowbound
             if (!CanBeHit) return result;
             if (hit.Aura)
             {
-                Board.ApplyHit(hit.PushDir, T.ShoveSpeedSteal, T.LightShovePush);
+                result.Bailed = UnityEngine.Random.value < T.IgniteAuraBailChance;
+                Board.ApplyHit(hit.PushDir, T.ShoveSpeedSteal, T.HeavyShovePush);
+                if (result.Bailed) Board.Bail();
+                AuraFlash = 0.5f;
                 OnShoved?.Invoke(attacker);
                 return result;
             }
@@ -202,7 +210,7 @@ namespace Snowbound
         /// <summary>Attacker side of a hit the LAN partner resolved (shove only; aura knocks need no reply).</summary>
         public void ConfirmRemoteHit(RivalSystem victim, ShoveHit hit, ShoveResult result)
         {
-            if (hit.Aura) { AuraKnocks++; OnShoveLanded?.Invoke(victim); return; }
+            if (hit.Aura) { AuraKnocks++; OnShoveLanded?.Invoke(victim); OnAuraLanded?.Invoke(victim, result.Bailed); return; }
             ConfirmHit(victim, hit, result);
         }
 
@@ -216,8 +224,8 @@ namespace Snowbound
         }
 
         /// <summary>
-        /// GDD §2.2: in IGNITE, boosting into a rival knocks them aside without pressing shove. Same push as a light
-        /// shove, but no bail roll, no boost steal and no grudge (DECISIONS, Phase 2 interpretations).
+        /// GDD §2.2: in IGNITE, boosting into a rival knocks them aside without pressing shove. Heavy-shove push and a
+        /// bail roll (D3.17), but no boost steal and no grudge (DECISIONS, Phase 2 interpretations).
         /// </summary>
         void IgniteAura()
         {
@@ -234,9 +242,10 @@ namespace Snowbound
                 _shoveAnim = 0.3f;
                 var hit = new ShoveHit { AttackerId = RiderId, Aura = true, PushDir = push.sqrMagnitude > 1e-4f ? push.normalized : transform.right };
                 if (r.IsRemote) { OnRemoteHit?.Invoke(this, r, hit); continue; }
-                r.ReceiveHit(this, hit);
+                var result = r.ReceiveHit(this, hit);
                 AuraKnocks++;
                 OnShoveLanded?.Invoke(r);
+                OnAuraLanded?.Invoke(r, result.Bailed);
             }
         }
 
