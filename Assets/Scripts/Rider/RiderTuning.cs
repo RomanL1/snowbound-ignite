@@ -46,6 +46,8 @@ namespace Snowbound
         public float WipeoutDuration = 1.6f;
         [Tooltip("Fraction of the current boost meter lost on a wipeout.")]
         public float BailBoostDrain = 0.3f;
+        [Tooltip("Fraction of speed lost landing fully sideways (90 deg yaw). Scales with sin(yaw); straight or fakie loses none (D1.3).")]
+        public float SidewaysLandingSpeedLoss = 0.4f;
 
         [Header("Freshness")]
         [Tooltip("Score factor for the Nth repeat of a trick name (index 0 = first time). The last entry is the floor.")]

@@ -20,7 +20,10 @@ Values are tuning defaults; the live numbers sit in `RiderTuning` (`Assets/Setti
   targets (~−49%).
 - **D1.2 Ollie charge.** Keep the timed sweet-spot curve instead of the GDD's linear 0.45 s charge: ×1.5 held, ×3.3
   Perfect Pop at 0.66 s. Pop = 8 m/s × √multiplier (Perfect Pop = 14.5 m/s).
-- **D1.3 Landing tolerance.** GDD ±35° tilt / ±40° yaw, with the 2.5 m landing assist.
+- **D1.3 Landing tolerance.** (Playtest, 2026-11-21, overrides GDD ±35° / ±40°.) Bail only when the board's up is more
+  than 30° off the ground normal (pitch/roll). Yaw never bails: straight, fakie or sideways all land clean. A
+  sideways board loses speed: `SidewaysLandingSpeedLoss` (40%) × sin(yaw), so 90° loses 40%, 30° loses 20%. The 2.5 m
+  landing assist stays. Touching down with grab held, or mid-uber, always bails (no assist either).
 - **D1.4 Gravity.** GDD 35 m/s² = grounded stick force, 24 m/s² = air gravity. Slope gravity stays 22 m/s².
 - **D1.5 Rotation rates.** 540 / 480 °/s are base rates, scaled by √charge multiplier.
 - **D1.6 Greybox surfaces.** Powder band 545–665 m; ice strip before `Kicker_L` (900–978 m).

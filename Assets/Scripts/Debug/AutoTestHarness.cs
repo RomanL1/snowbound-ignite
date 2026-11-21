@@ -427,11 +427,11 @@ namespace Snowbound
             Debug.Log($"[AUTOTEST] loop {_laps} back to start at t={Time.timeSinceLevelLoad:0.0}");
         }
 
-        /// <summary>Probe the landing rule just inside and just outside each GDD tolerance on a level surface.</summary>
+        /// <summary>Probe the landing rule (D1.3) just inside and just outside the tilt tolerance; yaw never bails.</summary>
         bool LandingRuleHolds()
         {
             Vector3 n = Vector3.up, v = Vector3.forward * 20f;
-            float tilt = _board.CleanTiltTolerance, yaw = _board.CleanYawTolerance;
+            float tilt = _board.CleanTiltTolerance;
             var cases = new (string name, Quaternion rot, bool clean)[]
             {
                 ("level", Quaternion.identity, true),
@@ -440,9 +440,9 @@ namespace Snowbound
                 ("pitch out", Quaternion.Euler(tilt + 1f, 0, 0), false),
                 ("roll in", Quaternion.Euler(0, 0, tilt - 1f), true),
                 ("roll out", Quaternion.Euler(0, 0, tilt + 1f), false),
-                ("yaw in", Quaternion.Euler(0, yaw - 1f, 0), true),
-                ("yaw out", Quaternion.Euler(0, yaw + 1f, 0), false),
-                ("fakie yaw out", Quaternion.Euler(0, 180f - yaw - 1f, 0), false),
+                ("sideways", Quaternion.Euler(0, 90f, 0), true),
+                ("sideways + roll in", Quaternion.Euler(0, 90f, tilt - 1f), true),
+                ("sideways + roll out", Quaternion.Euler(0, 90f, tilt + 1f), false),
                 ("upside down", Quaternion.Euler(180f, 0, 0), false),
             };
             bool ok = true;
@@ -833,7 +833,7 @@ namespace Snowbound
                     float margin = _tricks != null && _tricks.UbersThisAir > 0 ? 0.5f : 0.15f;
                     if (between && Boost != null && Boost.IsUberState && TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + margin) s.UberPressed = true;
                     if (Mathf.Abs(Board.AirYaw) < 320f && Board.AirTime > 0.1f && TimeToLand() > 0.45f) s.Move.x = _spinDir;
-                    s.GrabHeld = Board.AirTime > 0.3f;
+                    s.GrabHeld = Board.AirTime > 0.3f && TimeToLand() > 0.25f; // let go to land (D1.3)
                     // Every other air is tweaked. In Uber State grab + tweak starts an uber (D4.6), so only with air to spare.
                     bool uberSafe = Boost == null || !Boost.IsUberState || TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + 0.15f;
                     s.TweakHeld = s.GrabHeld && _spinDir > 0f && uberSafe;

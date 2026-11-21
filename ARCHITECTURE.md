@@ -77,8 +77,9 @@ Rigidbody (rotation frozen; rotation is authored), frictionless sphere collider.
 - **Jump:** hold to crouch-charge, release to ollie along the surface normal. Kicker lips launch naturally.
 - **Air:** stick X spins (yaw, 540°/s base), stick Y flips (480°/s), both × √charge multiplier. Without input the board **auto-levels**
   (takeoff tilt → level) and yaw is magnetised to the nearest 180°. Descending within 2.5 m of the ground and inside tolerance, a
-  landing assist levels the board to the slope. **Landing rule** (`EvaluateLanding`): board up within ±35° of the ground normal and
-  board direction within ±40° of travel (fakie OK), judged on the rider's own orientation before the assist. Outside → wipeout
+  landing assist levels the board to the slope. **Landing rule** (`EvaluateLanding`): board up within ±30° of the ground normal, judged
+  on the rider's own orientation before the assist. Yaw never bails; a sideways board loses up to 40% speed (× sin yaw). Grab held or
+  mid-uber at touchdown also bails. Outside → wipeout
   (1.6 s, unbanked combo lost, −30% of current boost).
 - **Unpin:** PhysX CCD can pin a ContinuousDynamic body that starts a step overlapping a collider (seen after a bail onto a kicker
   face). If the board asks to slide along the surface but gets no motion for 10 steps (and isn't against a wall), it's lifted 0.3 m.

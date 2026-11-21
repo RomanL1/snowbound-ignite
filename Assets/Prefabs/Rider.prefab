@@ -525,8 +525,7 @@ MonoBehaviour:
   FlipRate: 480
   SpinAccel: 3000
   AutoLevelRate: 5
-  CleanTiltTolerance: 35
-  CleanYawTolerance: 40
+  CleanTiltTolerance: 30
   LandingAssistHeight: 2.5
   LandingAssistRate: 6
   RailMagnetRadius: 1.8

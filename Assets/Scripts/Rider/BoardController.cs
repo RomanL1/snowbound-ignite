@@ -79,10 +79,8 @@ namespace Snowbound
         public float AutoLevelRate = 5f;
 
         [Header("Landing")]
-        [Tooltip("Max angle (deg) between the board's up and the ground normal for a clean landing (pitch/roll).")]
-        public float CleanTiltTolerance = 35f;
-        [Tooltip("Max angle (deg) between the board and the travel direction for a clean landing. Fakie counts.")]
-        public float CleanYawTolerance = 40f;
+        [Tooltip("Max angle (deg) between the board's up and the ground normal for a clean landing (pitch/roll). Yaw never bails (D1.3).")]
+        public float CleanTiltTolerance = 30f;
         [Tooltip("Height (m) below which a descending board inside tolerance auto-levels to the ground normal.")]
         public float LandingAssistHeight = 2.5f;
         [Tooltip("How fast (1/s) the landing assist blends in.")]
@@ -153,7 +151,8 @@ namespace Snowbound
         /// <summary>0..1 blend of the landing auto-level assist (diagnostics / visuals).</summary>
         public float LandingAssist => _assist;
 
-        /// <summary>Set by the trick system while an uncompletable move (uber) is in progress: landing = bail.</summary>
+        /// <summary>Set by the trick system while an uncompletable move (uber) is in progress: landing = bail.
+        /// Touching down with grab held bails too (D1.3).</summary>
         public bool LandingBlocked { get; set; }
 
         Rigidbody _rb;
@@ -442,7 +441,8 @@ namespace Snowbound
             if (groundBelow) _belowNormal = down.normal;
 
             // Landing assist (GDD §1.3): descending within LandingAssistHeight and inside tolerance → level to the slope.
-            bool assist = groundBelow && v.y < 0f && HeightAboveGround < LandingAssistHeight && !LandingBlocked
+            bool blocked = LandingBlocked || input.GrabHeld; // grab or uber at touchdown = bail (D1.3)
+            bool assist = groundBelow && v.y < 0f && HeightAboveGround < LandingAssistHeight && !blocked
                           && EvaluateLanding(_airBaseRot, _belowNormal, v, out _, out _, out _);
             _assist = Mathf.MoveTowards(_assist, assist ? 1f : 0f, LandingAssistRate * dt);
             var level = Quaternion.FromToRotation(_airBaseRot * Vector3.up, _belowNormal);
@@ -451,14 +451,14 @@ namespace Snowbound
             if (TryRailSnap(false)) return;
 
             if (_groundIgnore <= 0f && Probe(Vector3.down, 0.15f, out var hit) && Vector3.Dot(hit.normal, Vector3.up) > WalkableDot)
-                Land(hit);
+                Land(hit, blocked);
         }
 
-        void Land(RaycastHit hit)
+        void Land(RaycastHit hit, bool blocked)
         {
             // Judge the rider's own orientation (before the cosmetic assist) against the surface actually hit.
             bool clean = EvaluateLanding(_airBaseRot, hit.normal, _rb.linearVelocity, out float tiltErr, out float yawErr, out bool fakie)
-                         && !LandingBlocked;
+                         && !blocked;
             var surface = Snowbound.Surface.Of(hit.collider);
 
             var info = new LandingInfo
@@ -471,8 +471,9 @@ namespace Snowbound
             Surface = surface;
             Vector3 v = _rb.linearVelocity;
             Vector3 vPlane = Vector3.ProjectOnPlane(v, hit.normal);
-            // Forgiving: convert part of the impact into forward speed.
+            // Forgiving: convert part of the impact into forward speed. A sideways board scrubs speed (D1.3).
             float mag = Mathf.Lerp(vPlane.magnitude, v.magnitude, 0.35f);
+            mag *= 1f - T.SidewaysLandingSpeedLoss * Mathf.Sin(yawErr * Mathf.Deg2Rad);
             v = vPlane.sqrMagnitude > 1e-4f ? vPlane.normalized * mag : vPlane;
             _heading = Flat(v.sqrMagnitude > 1f ? v : _airHeading, _airHeading);
             _rb.linearVelocity = v;
@@ -484,8 +485,9 @@ namespace Snowbound
         }
 
         /// <summary>
-        /// GDD §1.3 landing rule: board up within <see cref="CleanTiltTolerance"/> of the ground normal (pitch/roll) and
-        /// board direction within <see cref="CleanYawTolerance"/> of travel, either way round (fakie).
+        /// Landing rule (DECISIONS D1.3): clean when the board's up is within <see cref="CleanTiltTolerance"/> of the
+        /// ground normal. Yaw (straight, sideways or fakie) never bails; <paramref name="yawError"/> only scales the
+        /// speed lost on touchdown.
         /// </summary>
         public bool EvaluateLanding(Quaternion boardRot, Vector3 groundNormal, Vector3 velocity,
             out float tiltError, out float yawError, out bool fakie)
@@ -497,7 +499,7 @@ namespace Snowbound
             float yaw = board.sqrMagnitude > 1e-4f ? Vector3.Angle(board, travel) : 90f;
             fakie = yaw > 90f;
             yawError = fakie ? 180f - yaw : yaw;
-            return tiltError <= CleanTiltTolerance && yawError <= CleanYawTolerance;
+            return tiltError <= CleanTiltTolerance;
         }
 
         // ------------------------------------------------------------------ wipeout

@@ -104,7 +104,7 @@ namespace Snowbound
                     _targetSpin = 180f * Random.Range(1, 2 + Mathf.RoundToInt(Skill * 3f));
                 }
                 if (Mathf.Abs(Board.AirYaw) < _targetSpin - 40f) s.Move.x = _spinDir;
-                s.GrabHeld = Board.AirTime > 0.2f && Random.value < Skill;
+                s.GrabHeld = Board.AirTime > 0.2f && Board.HeightAboveGround > 1.5f && Random.value < Skill; // let go to land (D1.3)
                 // One uber per jump for AI (players may chain them, D4.7).
                 if (_tricks == null) _tricks = GetComponent<TrickSystem>();
                 bool fresh = _tricks == null || (!_tricks.IsUbering && _tricks.UbersThisAir == 0);
