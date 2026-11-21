@@ -184,9 +184,15 @@ boost colours, split gaps, radar order, sprites and surface sounds).
 - ⬜ **Mountain 1 — Summit Peaks** (2 races + 1 showoff, final greybox → art pass).
 - ⬜ **Mountains 2–4** (Glacier Cavern, Neon Timberline, Meltdown Caldera). Each with its own surface mix, lighting, and ambient palette.
 - ⬜ **Rider art and animation.** Board pose states, tuck, carve lean, grab poses, uber animations (3–4 Tier-1 per rider).
-- ⬜ **Roster.** Target count TBD (see Open Decisions).
+- ✅ **Roster.** Settled by D5.2: 6 starters + 4 rival challengers.
+- ⬜ **Outfits.** Colour schemes and accessories per rider, unlocked by tier Gold (D7.7).
 
 Greybox geometry stays the default until a track passes playtest; the builder remains the regeneration path.
+
+Decisions: `DECISIONS.md` D7.1–D7.8 (procedural art, Summit Peaks first, one shortcut per race track).
+
+**Exit criteria:** all 12 tracks real (no placeholder scenes), each passes headless checks and playtest; riders have
+final poses, ubers and outfits.
 
 ---
 

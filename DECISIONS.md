@@ -310,3 +310,26 @@ Implementation choices made without an explicit owner call. Change them here if 
   or behind. Speed is floored at 5 m/s for the estimate.
 - **IGNITE trail** now burns the whole time IGNITE is active (GDD §1.1 "persistent"), wider while boosting; before it
   only showed while boosting.
+
+---
+
+## Phase 7 (2026-11-21)
+
+- **D7.1 Art source.** Stylized procedural: all art is generated in code (low-poly meshes, Shader Graph/HLSL
+  materials, procedural terrain, sky and fog). No imported models or textures; the builder stays the regeneration path.
+  Real fire shaders (D6.9) and the Nemesis skull art (D6.8) come from this pass.
+- **D7.2 Order.** Summit Peaks goes first, all the way to final quality (art, lighting, fire shaders), as the template.
+  Mountains 2–4 follow.
+- **D7.3 Mountain identity.** Each mountain has its own surface mix plus one signature feature: Summit Peaks packed +
+  powder; Glacier Cavern heavy blue ice + a cave section; Neon Timberline trees + night rails; Meltdown Caldera
+  melting slush and lava-lit gaps.
+- **D7.4 Lighting.** One mood per mountain: Summit bright midday, Glacier cold blue with a cave interior, Neon
+  Timberline night with neon lights, Caldera sunset with lava glow.
+- **D7.5 Shortcuts.** Each race track gets one risky shortcut (tunnel or cliff line), faster but harder. Only
+  high-skill AI takes it.
+- **D7.6 Ubers.** Each rider's 3–4 Tier-1 uber names get their own pose sequence in `RiderPoses` (feet off the
+  bindings, board held or spun), checked in the `RiderPreview` sheets. Replaces the shared placeholder of D5.6.
+- **D7.7 Outfits.** Cosmetic only: 2–3 colour schemes plus accessories (helmet, scarf) per rider, unlocked by tier
+  Gold. Resolves D5.8.
+- **D7.8 Exit criteria.** All 4 mountains × 3 tracks are real (no placeholder scenes), each passes the headless checks
+  and a playtest, and riders have their final poses, ubers and outfits.
