@@ -47,7 +47,7 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress" };
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress", "presentation" };
         /// <summary>Need their own run: "-mode Showoff -checks showoff" / "-mode Freeride -checks freeride".</summary>
         static readonly string[] ModeChecks = { "lan", "showoff", "freeride" };
         bool? _pointsRule, _grudgeRule;
@@ -727,6 +727,60 @@ namespace Snowbound
             return ok;
         }
 
+        bool? _presentationRule;
+
+        /// <summary>
+        /// Phase 6 (D6.2–D6.8): the mixer asset carries its groups and snapshots, the air-ducking rule, freshness
+        /// badges, boost arc colours, race split gaps, radar placement and the code-drawn sprites.
+        /// </summary>
+        bool PresentationHolds()
+        {
+            bool ok = true;
+            void Case(string name, bool hit)
+            {
+                ok &= hit;
+                Debug.Log($"[AUTOTEST] presentation '{name}'{(hit ? "" : "  MISMATCH")}");
+            }
+            var mixer = AudioMix.Mixer;
+            Case("mixer loads", mixer != null);
+            Case("mixer groups", AudioMix.Music != null && AudioMix.Sfx != null && AudioMix.Wind != null && AudioMix.Foley != null);
+            Case("mixer snapshots", mixer != null && mixer.FindSnapshot(AudioMix.GroundSnapshot) != null && mixer.FindSnapshot(AudioMix.AirSnapshot) != null);
+            Case("mixer exposes volumes", mixer != null && mixer.GetFloat(AudioMix.MasterParam, out _) && mixer.GetFloat(AudioMix.MusicParam, out _));
+
+            Case("duck: air above 6 m", GameAudio.ShouldDuck(RiderState.Air, 6.5f, 6f, false));
+            Case("duck: no duck at 5 m", !GameAudio.ShouldDuck(RiderState.Air, 5f, 6f, false));
+            Case("duck: holds while falling below 6 m", GameAudio.ShouldDuck(RiderState.Air, 1f, 6f, true));
+            Case("duck: releases on landing", !GameAudio.ShouldDuck(RiderState.Grounded, 0f, 6f, true));
+            Case("duck: releases on grind", !GameAudio.ShouldDuck(RiderState.Grinding, 0f, 6f, true));
+
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            Case("badge FRESH! on first use", HUDController.FreshnessBadge(t.FreshnessFor(0)) == "FRESH!");
+            Case("badge none at 60%", HUDController.FreshnessBadge(t.FreshnessFor(1)) == "");
+            Case("badge STALE at 30%", HUDController.FreshnessBadge(t.FreshnessFor(2)) == "STALE");
+            Case("badge STALE at floor", HUDController.FreshnessBadge(t.FreshnessFor(9)) == "STALE");
+
+            Case("boost cyan", HUDController.BoostColor(false, false) == HUDController.BoostCyan);
+            Case("boost gold when supercharged", HUDController.BoostColor(false, true) == HUDController.BoostGold);
+            Case("boost plasma in IGNITE", HUDController.BoostColor(true, true) == HUDController.BoostPlasma);
+
+            var (ahead, behind) = HUDController.SplitGaps(100f, 20f, new[] { 140f, 160f, 90f, 50f });
+            Case($"split ahead 40 m @20 m/s = 2.0 s (got {ahead:0.00})", Mathf.Abs(ahead - 2f) < 1e-4f);
+            Case($"split behind 10 m @20 m/s = 0.5 s (got {behind:0.00})", Mathf.Abs(behind - 0.5f) < 1e-4f);
+            var (lead, _) = HUDController.SplitGaps(100f, 0f, new[] { 50f });
+            Case("split leader has nobody ahead", float.IsNaN(lead));
+            var (_, slow) = HUDController.SplitGaps(100f, 0f, new[] { 90f });
+            Case("split speed floored at 5 m/s", Mathf.Abs(slow - 2f) < 1e-4f);
+
+            Case("radar start above finish", HUDController.RadarY(0f) > HUDController.RadarY(0.5f) && HUDController.RadarY(0.5f) > HUDController.RadarY(1f));
+            Case("radar clamps", HUDController.RadarY(-1f) == HUDController.RadarY(0f) && HUDController.RadarY(2f) == HUDController.RadarY(1f));
+            Case("ordinals", HUDController.Ordinal(1) == "1st" && HUDController.Ordinal(2) == "2nd" && HUDController.Ordinal(3) == "3rd"
+                             && HUDController.Ordinal(6) == "6th" && HUDController.Ordinal(11) == "11th" && HUDController.Ordinal(22) == "22nd");
+            Case("sprites", HudSprites.Skull != null && HudSprites.Flame != null && HudSprites.Dot != null && HudSprites.HalfRing(0.15f) != null);
+            Case("surface sounds", SfxSynth.PowderLoop != null && SfxSynth.IceLoop != null && SfxSynth.PowderLand != null
+                                   && SfxSynth.IceLand != null && SfxSynth.GrabRustle != null);
+            return ok;
+        }
+
         bool Passed(string check)
         {
             switch (check)
@@ -747,6 +801,7 @@ namespace Snowbound
                 case "chain": return _chainSeen;
                 case "stats": return (_statRule ??= StatRulesHold()) && _uberNameSeen && _uberNameOk;
                 case "progress": return _progressRule ??= ProgressionHolds();
+                case "presentation": return _presentationRule ??= PresentationHolds();
                 case "showoff": return ShowoffHolds();
                 case "freeride": return FreerideHolds();
                 case "letters": return _letters >= TrickSystem.IgniteWord.Length && _letterBonusOk;

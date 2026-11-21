@@ -5,7 +5,8 @@ namespace Snowbound
     /// <summary>
     /// Placeholder surface spray (GDD §1.2): white spray on packed snow, a heavy plume in powder, cyan sparks on ice,
     /// yellow sparks on rails. One runtime-built particle system whose look follows <see cref="BoardController.Surface"/>.
-    /// Real VFX replace this in Phase 6.
+    /// Landings throw a burst in the landing surface's look (powder plume, ice shards, snow puff); grinds start with a
+    /// spark burst. Greybox until the Phase 7 art pass (D6.9).
     /// </summary>
     public class SurfaceFX : MonoBehaviour
     {
@@ -51,6 +52,41 @@ namespace Snowbound
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             _ps.Play();
+        }
+
+        void OnEnable()
+        {
+            if (Board == null) return;
+            Board.OnLand += HandleLand;
+            Board.OnGrindStart += HandleGrind;
+        }
+
+        void OnDisable()
+        {
+            if (Board == null) return;
+            Board.OnLand -= HandleLand;
+            Board.OnGrindStart -= HandleGrind;
+        }
+
+        void HandleLand(LandingInfo info)
+        {
+            var look = info.Surface == SurfaceType.Powder ? Powder : info.Surface == SurfaceType.Ice ? Ice : Packed;
+            Burst(look, Mathf.RoundToInt(Mathf.Lerp(12f, 45f, Mathf.InverseLerp(0.2f, 1.5f, info.AirTime)) * (info.Surface == SurfaceType.Powder ? 2f : 1f)));
+        }
+
+        void HandleGrind(Snowbound.Rail _) => Burst(Rail, 30);
+
+        void Burst(Look look, int count)
+        {
+            if (_ps == null) return;
+            var p = new ParticleSystem.EmitParams
+            {
+                startColor = look.Color,
+                startSize = look.Size * 1.3f,
+                startLifetime = look.Life * 1.3f,
+                applyShapeToPosition = true,
+            };
+            _ps.Emit(p, count);
         }
 
         void Update()

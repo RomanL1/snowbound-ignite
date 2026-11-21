@@ -297,3 +297,16 @@ Implementation choices made without an explicit owner call. Change them here if 
 
 - **Height above terrain** for ducking is a downward raycast from the rider against the course, not height above the
   takeoff point. Blend times and the low-pass cutoff are starting values to tune by ear (Phase 6 playtest).
+- **Ducking hold.** Once ducked, the music stays muffled for the rest of that airtime, even below 6 m; touchdown, a grind
+  or a wipeout releases it (0.35 s in, 0.12 s out). The Air snapshot also lifts Wind by 3 dB so the rush takes over.
+- **Freshness badges.** FRESH! at 100% (first use), nothing at 60%, STALE at 30% and the 10% floor. The ticker keeps the
+  combo's last 4 tricks with points and badge, then the live trick, then combo score and multiplier; it clears when the
+  combo banks or is lost.
+- **Layout.** With the boost bar gone the right column holds only the letter arc and timers (timers widened to 144 px).
+  The radar strip sits on the right edge, 560 px tall; rivals are dots in their rider colour, the player a larger
+  white dot. The ESC hint moved to top-centre because bottom-centre is the boost arc. Speed stays bottom-left and score
+  top-right, as before Phase 6.
+- **Splits** compare against every active rival's course progress, finished ones included; `--` when nobody is ahead
+  or behind. Speed is floored at 5 m/s for the estimate.
+- **IGNITE trail** now burns the whole time IGNITE is active (GDD §1.1 "persistent"), wider while boosting; before it
+  only showed while boosting.

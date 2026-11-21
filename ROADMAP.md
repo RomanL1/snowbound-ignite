@@ -159,11 +159,21 @@ the new tracks' gates and rings, Showoff medal thresholds on Big Air Park, and t
 
 Decisions: `DECISIONS.md` D6.1–D6.9 plus the Phase 6 interpretations.
 
-- 🟡 **Audio foundation.** Mixer with music, SFX, wind, and foley buses. *(Placeholder procedural SFX in `Scripts/Audio`: wind/carve/grind/boost loops, jump/land/bail/shove, trick/combo/IGNITE cues, countdown. `26cd059`: race and menu music, Audio page with master/music/rider/opponent levels. No mixer yet.)*
-- ⬜ **Dynamic ducking.** Launching >6 m above terrain applies low-pass to the breakbeat track; restores to 100% on landing.
-- ⬜ **Surface SFX/VFX.** Powder plume, ice scrape/sparks, rail clatter and grind sparks, per surface.
-- 🟡 **HUD.** Top-left position/score, top-right speed + vertical elevation radar with rival icons (red pulse on Nemesis), boost arc with cyan → gold → plasma-white color states, trick ticker with FRESH!/STALE badges and live multiplier. *(`33acb9d`: right-hand meter column with IGNITE arc, vertical boost bar, combo/uber timers. Radar and color states still to confirm.)*
-- ⬜ **Ignite visuals.** Fiery trail VFX on IGNITE/boost; I-G-N-I-T-E letter flame shaders; flames bridging all six letters at completion.
+- ✅ **Audio foundation.** `Resources/GameMixer.mixer` (built by `EditorTools.MixerBuilder`): Master → Music, SFX, Wind,
+  Foley. Master and music volume are exposed mixer parameters; rider/opponent levels stay per source (D6.2).
+- 🟡 **Dynamic ducking.** Airborne more than 6 m above terrain blends to the Air snapshot (650 Hz low-pass on Music,
+  Wind +3 dB); landing snaps back in 0.12 s (D6.3). *Rule checked headless; needs an ear in playtest.*
+- 🟡 **Surface SFX/VFX.** `SfxSynth` powder hush and ice scrape loops crossfade with the packed carve; powder/ice landing
+  layers, rail clatter in the grind loop, grab rustle. Landing bursts per surface and a grind spark burst (D6.1).
+- 🟡 **HUD.** Bottom-centre boost arc (cyan → gold SUPERCHARGED with flame border → plasma white-blue IGNITE), trick
+  ticker above it with FRESH!/STALE badges, combo score and live multiplier; race panel `1ST / 6` with ahead/behind
+  time gaps; right-edge course radar with rival dots and a pulsing Nemesis skull; skull over Nemesis riders
+  (D6.5–D6.8). *Needs a look at 1080p and on a 14" MacBook Pro.*
+- 🟡 **Ignite visuals.** Greybox (D6.9): persistent fire trail plus rising embers in IGNITE, flickering flame behind
+  each lit letter, flame bridge over the word in IGNITE. Real fire shaders wait for Phase 7.
+
+Harness: `-checks all` adds `presentation` (mixer groups/snapshots/exposed volumes, ducking rule, freshness badges,
+boost colours, split gaps, radar order, sprites and surface sounds).
 
 **Exit criteria:** HUD matches GDD §7 at 1080p and on a 14" MacBook Pro; audio ducking audible in playtest.
 

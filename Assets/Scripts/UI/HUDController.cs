@@ -5,9 +5,10 @@ using UnityEngine.UI;
 namespace Snowbound
 {
     /// <summary>
-    /// Builds and drives the uGUI HUD at runtime: speed, the right-hand meter column (I-G-N-I-T-E arc, boost label,
-    /// vertical boost bar, combo and uber timers), trick/combo readout, mode panel, centre callouts, results and the
-    /// IGNITE screen-edge glow. Read-only consumer of game systems.
+    /// Builds and drives the uGUI HUD at runtime (GDD §7, D6.5–D6.9): bottom-centre boost arc with the trick ticker
+    /// above it, right-hand column (I-G-N-I-T-E arc with flames, combo and uber timers), course-progress radar on the
+    /// right edge, mode panel with race splits, speed, centre callouts, results, Nemesis skulls and the IGNITE
+    /// screen-edge glow. Read-only consumer of game systems.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -20,21 +21,34 @@ namespace Snowbound
         static readonly Color Ember = new Color(1f, 0.45f, 0.1f);
         static readonly Color Ice = new Color(0.35f, 0.85f, 1f);
         static readonly Color Panel = new Color(0.04f, 0.06f, 0.12f, 0.65f);
+        // Boost arc states (GDD §7.4, D6.5).
+        public static readonly Color BoostCyan = new Color(0.2f, 0.85f, 1f);
+        public static readonly Color BoostGold = new Color(1f, 0.78f, 0.15f);
+        public static readonly Color BoostPlasma = new Color(0.82f, 0.92f, 1f);
 
         // Meter column, anchored right-middle (reference 1920x1080).
-        const float ColX = -150f, BarW = 48f, BarH = 420f, ArcRadius = 100f, LetterSize = 56f;
+        const float ColX = -200f, ColW = 48f, ArcRadius = 100f, LetterSize = 56f, LettersY = 40f;
+        // Boost arc, anchored bottom-centre.
+        const float BoostRadius = 180f, BoostY = 28f;
+        // Radar strip on the right edge, start at the top, finish at the bottom (D6.6).
+        const float RadarX = -46f, RadarH = 560f;
+        const int TickerLines = 4;
 
         Font _font;
         RectTransform _root;
         Image[] _letterBg = new Image[6];
         Text[] _letters = new Text[6];
         float[] _letterPop = new float[6];
-        Text _speed, _boostLabel, _trick, _combo, _mult, _score, _modePanel, _callout, _results, _hint, _taunt;
-        readonly List<(RivalSystem rider, Text label)> _riderTags = new List<(RivalSystem, Text)>();
+        Image[] _letterFlames = new Image[6];
+        Image _bridge;
+        Text _speed, _boostLabel, _ticker, _score, _modePanel, _callout, _results, _hint, _taunt;
+        readonly List<(RivalSystem rider, Text label, Image skull)> _riderTags = new List<(RivalSystem, Text, Image)>();
+        readonly List<(RivalSystem rider, Image icon)> _radarIcons = new List<(RivalSystem, Image)>();
+        readonly List<string> _tickerLines = new List<string>();
         float _tauntTimer;
-        Image _boostFill, _boostBg, _comboTimer, _uberTimer, _glow, _fade, _showoffBar, _showoffFill;
+        Image _boostArc, _boostBorder, _comboTimer, _uberTimer, _glow, _fade, _showoffBar, _showoffFill, _radarPlayer;
         RectTransform _showoffFillRect;
-        RectTransform _boostFillRect, _comboTimerRect, _uberTimerRect;
+        RectTransform _comboTimerRect, _uberTimerRect;
         float _calloutTimer, _hintTimer = 10f, _shownScore;
 
         void Awake()
@@ -42,9 +56,13 @@ namespace Snowbound
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Build();
 
-            Tricks.OnTrickLanded += (n, p) => Callout($"{n}\n+{p:N0}", 1.4f, Color.white);
-            Tricks.OnComboBanked += p => Callout($"COMBO  +{p:N0}", 1.2f, Ice);
-            Tricks.OnComboLost += () => Callout("COMBO LOST", 1.2f, new Color(1f, 0.3f, 0.3f));
+            Tricks.OnTrickLanded += (n, p) =>
+            {
+                Callout($"{n}\n+{p:N0}", 1.4f, Color.white);
+                AddTickerLine(n, p, Tricks.LastFreshness);
+            };
+            Tricks.OnComboBanked += p => { Callout($"COMBO  +{p:N0}", 1.2f, Ice); _tickerLines.Clear(); };
+            Tricks.OnComboLost += () => { Callout("COMBO LOST", 1.2f, new Color(1f, 0.3f, 0.3f)); _tickerLines.Clear(); };
             Tricks.OnUberStarted += n => Callout($"UBER: {n.ToUpper()}", 0.9f, Ember);
             Tricks.OnIgniteLetter += i => { _letterPop[i] = 1f; Callout($"\"{TrickSystem.IgniteWord[i]}\"", 1.2f, Ember); };
             Tricks.OnIgnite += () => Callout("IGNITE MODE!\nUNLIMITED BOOST", 2.5f, Ember);
@@ -82,16 +100,118 @@ namespace Snowbound
                 content.OnSnowflake += p => Callout($"GOLDEN SNOWFLAKE\n+{p:N0}", 1.2f, new Color(1f, 0.84f, 0.2f));
             }
 
-            // Every AI rider: Nemesis tag over its head and trash talk aimed at the player (D3.11).
+            // Every AI rider: Nemesis skull over its head, a radar icon and trash talk aimed at the player (D3.11, D6.8).
             foreach (var r in FindObjectsByType<RivalSystem>(FindObjectsInactive.Exclude))
             {
                 if (r == Rival || r.IsPlayer) continue;
                 r.OnTrashTalk += (target, line) => { if (target == Rival) Taunt(r, line); };
-                var tag = MakeText($"Tag_{r.RiderId}", _root, "NEMESIS", 26, TextAnchor.LowerCenter, new Color(1f, 0.2f, 0.2f));
-                Anchor(tag.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300, 40), new Vector2(0.5f, 0f));
+                var skull = MakeImage($"Skull_{r.RiderId}", _root, Nemesis, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+                skull.sprite = HudSprites.Skull;
+                Anchor(skull.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46, 46), new Vector2(0.5f, 0f));
+                skull.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
+                var tag = MakeText("Name", skull.rectTransform, "", 22, TextAnchor.UpperCenter, Nemesis);
+                Anchor(tag.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, -2), new Vector2(300, 30), new Vector2(0.5f, 1f));
                 tag.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
-                tag.enabled = false;
-                _riderTags.Add((r, tag));
+                skull.enabled = tag.enabled = false;
+                _riderTags.Add((r, tag, skull));
+
+                var icon = MakeImage($"Radar_{r.RiderId}", _root, r.Color, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+                icon.sprite = HudSprites.Dot;
+                Anchor(icon.rectTransform, new Vector2(1, 0.5f), new Vector2(RadarX, 0), new Vector2(18, 18), new Vector2(0.5f, 0.5f));
+                _radarIcons.Add((r, icon));
+            }
+            _radarPlayer.transform.SetAsLastSibling(); // player marker on top of rival dots
+        }
+
+        static readonly Color Nemesis = new Color(1f, 0.15f, 0.12f);
+
+        // ------------------------------------------------------------------ ticker, splits, radar (pure helpers are public for the harness)
+        /// <summary>Badge for a trick's freshness: FRESH! on first use, STALE from the 30% tier down, else nothing (D6.5).</summary>
+        public static string FreshnessBadge(float freshness) => freshness >= 0.999f ? "FRESH!" : freshness <= 0.3001f ? "STALE" : "";
+
+        /// <summary>Boost arc colour: cyan, gold while SUPERCHARGED (uber ready), plasma white-blue in IGNITE (GDD §7.4).</summary>
+        public static Color BoostColor(bool ignite, bool supercharged) => ignite ? BoostPlasma : supercharged ? BoostGold : BoostCyan;
+
+        /// <summary>
+        /// Time gaps (s) to the nearest rider ahead and behind on the course (D6.7): course-distance gap ÷ the player's
+        /// speed (floored at 5 m/s so a stop doesn't explode it). NaN when nobody is on that side.
+        /// </summary>
+        public static (float ahead, float behind) SplitGaps(float mine, float speedMs, IEnumerable<float> others)
+        {
+            float ahead = float.PositiveInfinity, behind = float.PositiveInfinity;
+            foreach (float o in others)
+            {
+                float d = o - mine;
+                if (d > 0f) ahead = Mathf.Min(ahead, d);
+                else behind = Mathf.Min(behind, -d);
+            }
+            float v = Mathf.Max(5f, speedMs);
+            return (float.IsInfinity(ahead) ? float.NaN : ahead / v, float.IsInfinity(behind) ? float.NaN : behind / v);
+        }
+
+        /// <summary>Radar y (reference px, relative to the strip centre) for course progress 0..1: start top, finish bottom.</summary>
+        public static float RadarY(float progress01) => Mathf.Lerp(RadarH * 0.5f, -RadarH * 0.5f, Mathf.Clamp01(progress01));
+
+        public static string Ordinal(int n) =>
+            n + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+        void AddTickerLine(string name, int points, float freshness)
+        {
+            string badge = FreshnessBadge(freshness) switch
+            {
+                "FRESH!" => "  <color=#5fe0ff>FRESH!</color>",
+                "STALE" => "  <color=#ff6a5a>STALE</color>",
+                _ => "",
+            };
+            _tickerLines.Add($"{name}  <color=#ffffffaa>+{points:N0}</color>{badge}");
+            if (_tickerLines.Count > TickerLines) _tickerLines.RemoveAt(0);
+        }
+
+        string RaceText()
+        {
+            string head = $"{Ordinal(Game.PlayerPosition).ToUpper()} / {Game.RiderCount}   TIME {Game.RunTime:0.00}";
+            var course = CourseInfo.Instance;
+            if (course != null && Game.State == RunState.Running)
+            {
+                var others = new List<float>();
+                foreach (var r in Game.Rivals)
+                    if (r != null && r.gameObject.activeSelf) others.Add(course.Progress(r.transform.position));
+                var (ahead, behind) = SplitGaps(course.Progress(Board.transform.position), Board.Speed, others);
+                string a = float.IsNaN(ahead) ? "--" : $"+{ahead:0.0}";
+                string b = float.IsNaN(behind) ? "--" : $"-{behind:0.0}";
+                head += $"\nAHEAD {a}   BEHIND {b}";
+            }
+            else head += "\n";
+            return Game.GateCount > 0 ? head + $"   GATE {Game.PlayerGatesPassed}/{Game.GateCount}" : head;
+        }
+
+        void UpdateRadar(float t)
+        {
+            var course = CourseInfo.Instance;
+            bool on = course != null;
+            _radarPlayer.enabled = on;
+            if (!on) { foreach (var (_, icon) in _radarIcons) icon.enabled = false; return; }
+            _radarPlayer.rectTransform.anchoredPosition = new Vector2(RadarX, RadarY(course.Progress01(Board.transform.position)));
+            foreach (var (rider, icon) in _radarIcons)
+            {
+                bool show = rider != null && rider.gameObject.activeInHierarchy;
+                icon.enabled = show;
+                if (!show) continue;
+                bool nemesis = Rival != null && rider.TierAgainst(Rival) == GrudgeTier.Nemesis;
+                icon.rectTransform.anchoredPosition = new Vector2(RadarX - 2f, RadarY(course.Progress01(rider.transform.position)));
+                if (nemesis)
+                {
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(t * 8f);
+                    icon.sprite = HudSprites.Skull;
+                    icon.color = Color.Lerp(Nemesis, Color.white, pulse * 0.35f);
+                    icon.rectTransform.sizeDelta = Vector2.one * (24f + 6f * pulse);
+                }
+                else
+                {
+                    icon.sprite = HudSprites.Dot;
+                    icon.color = rider.Color;
+                    icon.rectTransform.sizeDelta = Vector2.one * 16f;
+                }
             }
         }
 
@@ -145,13 +265,15 @@ namespace Snowbound
             _tauntTimer = 2.5f;
         }
 
-        /// <summary>Red NEMESIS tag over every AI whose grudge against the player is in the Nemesis tier.</summary>
-        void UpdateRiderTags()
+        /// <summary>Pulsing red skull over every AI whose grudge against the player is in the Nemesis tier (D6.8).</summary>
+        void UpdateRiderTags(float t)
         {
             var cam = Camera.main;
-            foreach (var (rider, tag) in _riderTags)
+            float pulse = 0.5f + 0.5f * Mathf.Sin(t * 8f);
+            foreach (var (rider, tag, skull) in _riderTags)
             {
                 bool show = cam != null && rider != null && Rival != null && rider.TierAgainst(Rival) == GrudgeTier.Nemesis;
+                bool named = false;
                 if (show)
                 {
                     Vector3 sp = cam.WorldToScreenPoint(rider.transform.position + Vector3.up * 2.2f);
@@ -160,11 +282,17 @@ namespace Snowbound
                            RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, sp, null, out local);
                     if (show)
                     {
-                        tag.rectTransform.anchoredPosition = local;
-                        tag.text = sp.z < 40f ? $"NEMESIS\n{rider.DisplayName.ToUpper()}" : "NEMESIS";
+                        skull.rectTransform.anchoredPosition = local;
+                        // Shrinks with distance, never below readable.
+                        float size = Mathf.Lerp(54f, 30f, Mathf.InverseLerp(10f, 100f, sp.z)) * (1f + 0.12f * pulse);
+                        skull.rectTransform.sizeDelta = new Vector2(size, size);
+                        skull.color = Color.Lerp(Nemesis, Color.white, pulse * 0.3f);
+                        named = sp.z < 40f;
+                        if (named) tag.text = rider.DisplayName.ToUpper();
                     }
                 }
-                tag.enabled = show;
+                skull.enabled = show;
+                tag.enabled = show && named;
             }
         }
 
@@ -211,15 +339,9 @@ namespace Snowbound
             _score = MakeText("Score", _root, "0", 54, TextAnchor.UpperRight, Color.white);
             Anchor(_score.rectTransform, new Vector2(1, 1), new Vector2(-32, -24), new Vector2(520, 70), new Vector2(1, 1));
 
-            // Trick / combo, right-middle, left of the meter column.
-            _trick = MakeText("Trick", _root, "", 38, TextAnchor.LowerRight, Color.white);
-            Anchor(_trick.rectTransform, new Vector2(1, 0.5f), new Vector2(-300, 60), new Vector2(760, 100), new Vector2(1, 0));
-            _combo = MakeText("Combo", _root, "", 44, TextAnchor.UpperRight, Ice);
-            Anchor(_combo.rectTransform, new Vector2(1, 0.5f), new Vector2(-418, 50), new Vector2(520, 60), new Vector2(1, 1));
-            _mult = MakeText("Multiplier", _root, "", 64, TextAnchor.UpperRight, Ember);
-            Anchor(_mult.rectTransform, new Vector2(1, 0.5f), new Vector2(-300, 58), new Vector2(130, 80), new Vector2(1, 1));
-
+            BuildBoostArc();
             BuildMeterColumn();
+            BuildRadar();
 
             // Speed, bottom-left.
             _speed = MakeText("Speed", _root, "0", 96, TextAnchor.LowerLeft, Color.white);
@@ -238,27 +360,95 @@ namespace Snowbound
             Anchor(_results.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(1600, 260), new Vector2(0.5f, 0.5f));
             _results.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
 
-            // Full keymap lives in the Esc menu (SettingsMenu > CONTROLS).
-            _hint = MakeText("Hint", _root, "ESC  MENU & CONTROLS", 22, TextAnchor.LowerCenter, new Color(1, 1, 1, 0.75f));
-            Anchor(_hint.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(1200, 70), new Vector2(0.5f, 0));
+            // Full keymap lives in the Esc menu (SettingsMenu > CONTROLS). Top-centre: bottom-centre is the boost arc.
+            _hint = MakeText("Hint", _root, "ESC  MENU & CONTROLS", 22, TextAnchor.UpperCenter, new Color(1, 1, 1, 0.75f));
+            Anchor(_hint.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(1200, 40), new Vector2(0.5f, 1));
         }
 
         /// <summary>
-        /// Right-hand column, top to bottom: I-G-N-I-T-E on a half circle, state label, vertical boost bar filling
-        /// upwards, then the combo and uber timers at bar width.
+        /// Bottom-centre (D6.5): curved boost arc filling left to right over the top, a SUPERCHARGED flame border
+        /// behind it, the state label inside, and the trick ticker (trick names, freshness badges, combo score and the
+        /// live multiplier) directly above.
+        /// </summary>
+        void BuildBoostArc()
+        {
+            var anchor = new Vector2(0.5f, 0f);
+            var pivot = new Vector2(0.5f, 0f);
+            var size = new Vector2(BoostRadius * 2f, BoostRadius);
+
+            _boostBorder = MakeImage("BoostBorder", _root, BoostGold, anchor, anchor, Vector2.zero, Vector2.zero);
+            _boostBorder.sprite = HudSprites.HalfRing(0.2f);
+            Anchor(_boostBorder.rectTransform, anchor, new Vector2(0, BoostY - 12f), size + new Vector2(24f, 12f), pivot);
+            _boostBorder.enabled = false;
+
+            var bg = MakeImage("BoostArcBg", _root, Panel, anchor, anchor, Vector2.zero, Vector2.zero);
+            bg.sprite = HudSprites.HalfRing(0.15f);
+            Anchor(bg.rectTransform, anchor, new Vector2(0, BoostY), size, pivot);
+
+            _boostArc = MakeImage("BoostArc", _root, BoostCyan, anchor, anchor, Vector2.zero, Vector2.zero);
+            _boostArc.sprite = HudSprites.HalfRing(0.15f);
+            _boostArc.type = Image.Type.Filled;
+            _boostArc.fillMethod = Image.FillMethod.Radial180;
+            _boostArc.fillOrigin = (int)Image.Origin180.Bottom;
+            _boostArc.fillClockwise = true;
+            Anchor(_boostArc.rectTransform, anchor, new Vector2(0, BoostY), size, pivot);
+
+            _boostLabel = MakeText("BoostLabel", _root, "BOOST", 30, TextAnchor.LowerCenter, Color.white);
+            Anchor(_boostLabel.rectTransform, anchor, new Vector2(0, BoostY + 6f), new Vector2(240, 90), pivot);
+
+            _ticker = MakeText("Ticker", _root, "", 30, TextAnchor.LowerCenter, Color.white);
+            _ticker.supportRichText = true;
+            Anchor(_ticker.rectTransform, anchor, new Vector2(0, BoostY + BoostRadius + 14f), new Vector2(1000, 260), pivot);
+            _ticker.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
+        }
+
+        /// <summary>Right edge (D6.6): vertical course strip, start flag at the top, finish at the bottom.</summary>
+        void BuildRadar()
+        {
+            var anchor = new Vector2(1, 0.5f);
+            var strip = MakeImage("RadarStrip", _root, Panel, anchor, anchor, Vector2.zero, Vector2.zero);
+            Anchor(strip.rectTransform, anchor, new Vector2(RadarX, 0), new Vector2(8, RadarH), new Vector2(0.5f, 0.5f));
+            foreach (var (y, label) in new[] { (RadarH * 0.5f, "START"), (-RadarH * 0.5f, "FINISH") })
+            {
+                var tick = MakeImage("RadarEnd", _root, Color.white, anchor, anchor, Vector2.zero, Vector2.zero);
+                Anchor(tick.rectTransform, anchor, new Vector2(RadarX, y), new Vector2(26, 3), new Vector2(0.5f, 0.5f));
+                var text = MakeText("RadarLabel", _root, label, 16, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
+                Anchor(text.rectTransform, anchor, new Vector2(RadarX, y + (y > 0 ? 16f : -16f)), new Vector2(80, 20), new Vector2(0.5f, 0.5f));
+            }
+            _radarPlayer = MakeImage("RadarPlayer", _root, Color.white, anchor, anchor, Vector2.zero, Vector2.zero);
+            _radarPlayer.sprite = HudSprites.Dot;
+            Anchor(_radarPlayer.rectTransform, anchor, new Vector2(RadarX, 0), new Vector2(24, 24), new Vector2(0.5f, 0.5f));
+            _radarPlayer.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
+        }
+
+        /// <summary>
+        /// Right-hand column: I-G-N-I-T-E on a half circle with a flame behind each lit letter and a flame bridge
+        /// across the word once complete (D6.9), then the combo and uber timers.
         /// </summary>
         void BuildMeterColumn()
         {
             var anchor = new Vector2(1, 0.5f);
             var mid = new Vector2(0.5f, 0.5f);
-            float barTop = BarH * 0.5f, barBottom = -BarH * 0.5f;
+
+            // Flame bridge: a half ring through the letter centres, shown in IGNITE.
+            var arcCentre = new Vector2(ColX, LettersY);
+            _bridge = MakeImage("FlameBridge", _root, Ember, anchor, anchor, Vector2.zero, Vector2.zero);
+            _bridge.sprite = HudSprites.HalfRing(0.4f);
+            Anchor(_bridge.rectTransform, anchor, arcCentre + new Vector2(0, -LetterSize * 0.35f),
+                   new Vector2((ArcRadius + LetterSize * 0.5f) * 2f, ArcRadius + LetterSize * 0.5f), new Vector2(0.5f, 0f));
+            _bridge.enabled = false;
 
             // Letters on an upper half circle, I on the left through E on the right, rotated along the arc.
-            var arcCentre = new Vector2(ColX, barTop + 80f);
             for (int i = 0; i < 6; i++)
             {
                 float a = Mathf.Lerp(180f, 0f, i / 5f) * Mathf.Deg2Rad;
                 var pos = arcCentre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * ArcRadius;
+                var flame = MakeImage($"Flame{i}", _root, Ember, anchor, anchor, Vector2.zero, Vector2.zero);
+                flame.sprite = HudSprites.Flame;
+                Anchor(flame.rectTransform, anchor, pos, new Vector2(LetterSize * 1.1f, LetterSize * 1.6f), new Vector2(0.5f, 0.3f));
+                flame.rectTransform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg - 90f);
+                flame.enabled = false;
+                _letterFlames[i] = flame;
                 var cell = MakeImage($"Letter{i}", _root, Panel, anchor, anchor, Vector2.zero, Vector2.zero);
                 Anchor(cell.rectTransform, anchor, pos, new Vector2(LetterSize, LetterSize), mid);
                 cell.rectTransform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg - 90f);
@@ -267,23 +457,15 @@ namespace Snowbound
                 Stretch(_letters[i].rectTransform);
             }
 
-            _boostLabel = MakeText("BoostLabel", _root, "BOOST", 24, TextAnchor.LowerCenter, Color.white);
-            Anchor(_boostLabel.rectTransform, anchor, new Vector2(ColX, barTop + 12f), new Vector2(260, 60), new Vector2(0.5f, 0));
-
-            _boostBg = MakeImage("BoostBg", _root, Panel, anchor, anchor, Vector2.zero, Vector2.zero);
-            Anchor(_boostBg.rectTransform, anchor, new Vector2(ColX, 0f), new Vector2(BarW, BarH), mid);
-            _boostFill = MakeImage("BoostFill", _boostBg.rectTransform, Ice, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
-            _boostFillRect = _boostFill.rectTransform;
-
-            _comboTimer = MakeTimer("ComboTimer", barBottom - 10f, Ice, out _comboTimerRect);
-            _uberTimer = MakeTimer("UberTimer", barBottom - 26f, Color.white, out _uberTimerRect);
+            _comboTimer = MakeTimer("ComboTimer", LettersY - 50f, Ice, out _comboTimerRect);
+            _uberTimer = MakeTimer("UberTimer", LettersY - 66f, Color.white, out _uberTimerRect);
         }
 
         Image MakeTimer(string name, float y, Color color, out RectTransform fillRect)
         {
             var anchor = new Vector2(1, 0.5f);
             var bg = MakeImage(name + "Bg", _root, Panel, anchor, anchor, Vector2.zero, Vector2.zero);
-            Anchor(bg.rectTransform, anchor, new Vector2(ColX, y), new Vector2(BarW, 10f), new Vector2(0.5f, 1f));
+            Anchor(bg.rectTransform, anchor, new Vector2(ColX, y), new Vector2(ColW * 3f, 10f), new Vector2(0.5f, 1f));
             var fill = MakeImage(name, bg.rectTransform, color, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             fillRect = fill.rectTransform;
             return fill;
@@ -299,25 +481,27 @@ namespace Snowbound
             _speed.text = Mathf.RoundToInt(Board.SpeedKmh).ToString();
             _speed.color = Boost.IsBoosting ? Ice : ignite ? Ember : Color.white;
 
-            // Boost meter.
-            _boostFillRect.anchorMax = new Vector2(1f, Mathf.Max(0.001f, Boost.Meter));
+            // Boost arc: cyan -> gold (SUPERCHARGED) -> plasma white-blue (IGNITE), D6.5.
             float pulse = 0.5f + 0.5f * Mathf.Sin(t * 12f);
+            bool super = Boost.IsUberState && !ignite;
+            _boostArc.fillAmount = ignite ? 1f : Boost.Meter;
+            var arcColor = BoostColor(ignite, super);
+            _boostArc.color = ignite ? Color.Lerp(arcColor, new Color(0.45f, 0.7f, 1f), pulse * 0.5f)
+                            : super ? Color.Lerp(arcColor, Color.white, pulse * 0.35f) : arcColor;
+            UpdateBoostBorder(t, ignite, super);
             if (ignite)
             {
-                _boostFill.color = Color.Lerp(Ember, new Color(1f, 0.9f, 0.3f), pulse);
-                _boostLabel.text = "IGNITE\nUNLIMITED";
-                _boostLabel.color = Ember;
+                _boostLabel.text = "IGNITE\n<size=22>UNLIMITED</size>";
+                _boostLabel.color = BoostPlasma;
             }
-            else if (Boost.IsUberState)
+            else if (super)
             {
-                _boostFill.color = Color.Lerp(Ice, Color.white, pulse);
-                _boostLabel.text = $"UBER {Mathf.RoundToInt(Boost.Meter * 100f)}\n[U / Y]";
-                _boostLabel.color = Color.Lerp(Ice, Color.white, pulse);
+                _boostLabel.text = $"{Mathf.RoundToInt(Boost.Meter * 100f)}\n<size=20>SUPERCHARGED  [U / Y]</size>";
+                _boostLabel.color = Color.Lerp(BoostGold, Color.white, pulse * 0.5f);
             }
             else
             {
-                _boostFill.color = Ice;
-                _boostLabel.text = $"BOOST\n{Mathf.RoundToInt(Boost.Meter * 100f)}";
+                _boostLabel.text = $"{Mathf.RoundToInt(Boost.Meter * 100f)}\n<size=20>BOOST</size>";
                 _boostLabel.color = Color.white;
             }
 
@@ -330,14 +514,14 @@ namespace Snowbound
                 _letters[i].color = lit ? Color.Lerp(new Color(1f, 0.85f, 0.4f), Color.white, _letterPop[i]) * flicker : new Color(1, 1, 1, 0.18f);
                 _letterBg[i].color = lit ? Color.Lerp(Ember * 0.85f, Color.white, _letterPop[i] * 0.6f) : Panel;
                 _letterBg[i].rectTransform.localScale = Vector3.one * (1f + _letterPop[i] * 0.3f);
+                UpdateLetterFlame(i, lit, t);
             }
+            UpdateBridge(ignite, t);
 
-            // Trick + combo.
-            _trick.text = Tricks.LiveTrickName;
-            _trick.color = Tricks.IsUbering ? Ember : Color.white;
+            // Trick ticker above the boost arc: live trick, the combo's last tricks with badges, combo + multiplier.
             bool combo = Tricks.ComboScore > 0;
-            _combo.text = combo ? Tricks.ComboScore.ToString("N0") : "";
-            _mult.text = combo ? $"x{Tricks.Multiplier:0.#}" : "";
+            if (!combo && Tricks.LiveTrickName.Length == 0) _tickerLines.Clear();
+            _ticker.text = TickerText(combo);
             _comboTimerRect.anchorMax = new Vector2(Tricks.ComboTimer01, 1f);
             _comboTimer.enabled = combo;
             _uberTimerRect.anchorMax = new Vector2(Boost.UberTimer01, 1f);
@@ -355,9 +539,7 @@ namespace Snowbound
                     : Game.Lan != null ? Game.Lan.Status + "\n" : "";
                 string body = Game.ActiveRules switch
                 {
-                    GameMode.Race => Game.GateCount > 0
-                        ? $"RACE   POS {Game.PlayerPosition}/{Game.RiderCount}\nTIME {Game.RunTime:0.00}   GATE {Game.PlayerGatesPassed}/{Game.GateCount}"
-                        : $"RACE   POS {Game.PlayerPosition}/{Game.RiderCount}\nTIME {Game.RunTime:0.00}",
+                    GameMode.Race => RaceText(),
                     GameMode.Showoff => ShowoffText(),
                     _ => Freeride.HasMarker ? "FREERIDE   MARKER SET\nR: WARP   HOLD R: MOVE MARKER" : "FREERIDE\nHOLD R: SET MARKER   R: WARP",
                 };
@@ -388,10 +570,61 @@ namespace Snowbound
 
             _tauntTimer -= dt;
             _taunt.enabled = _tauntTimer > 0f;
-            UpdateRiderTags();
+            UpdateRiderTags(t);
+            UpdateRadar(t);
 
             _hintTimer -= dt;
             _hint.enabled = _hintTimer > 0f || Game == null || Game.State != RunState.Running;
+        }
+
+        string TickerText(bool combo)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var line in _tickerLines) sb.Append(line).Append('\n');
+            if (Tricks.LiveTrickName.Length > 0)
+                sb.Append(Tricks.IsUbering ? $"<color=#ff7319><size=38>{Tricks.LiveTrickName}</size></color>\n"
+                                           : $"<size=38>{Tricks.LiveTrickName}</size>\n");
+            if (combo)
+                sb.Append($"<color=#5fe0ff><size=40>{Tricks.ComboScore:N0}</size></color>   <color=#ff7319><size=60>x{Tricks.Multiplier:0.#}</size></color>");
+            return sb.ToString().TrimEnd('\n');
+        }
+
+        // SUPERCHARGED: pulsing amber-white flame border (GDD §2.1). IGNITE: steady plasma glow.
+        void UpdateBoostBorder(float t, bool ignite, bool super)
+        {
+            _boostBorder.enabled = ignite || super;
+            if (!_boostBorder.enabled) return;
+            float flick = 0.5f + 0.3f * Mathf.Sin(t * 23f) + 0.2f * Mathf.Sin(t * 37f + 1.3f);
+            var c = ignite ? BoostPlasma : Color.Lerp(new Color(1f, 0.55f, 0.1f), Color.white, flick * 0.6f);
+            c.a = ignite ? 0.55f + 0.15f * flick : 0.45f + 0.4f * flick;
+            _boostBorder.color = c;
+            _boostBorder.rectTransform.localScale = new Vector3(1f, 1f + 0.05f * flick, 1f);
+        }
+
+        // Lit letter: flame tongue behind it, flickering orange <-> cyan (GDD §7.1).
+        void UpdateLetterFlame(int i, bool lit, float t)
+        {
+            var f = _letterFlames[i];
+            f.enabled = lit;
+            if (!lit) return;
+            float n = Mathf.PerlinNoise(t * 4f, i * 3.7f);
+            float hue = 0.5f + 0.5f * Mathf.Sin(t * 2.2f + i * 0.9f);
+            var c = Color.Lerp(Ember, new Color(0.35f, 0.85f, 1f), hue * 0.45f);
+            c.a = 0.55f + 0.35f * n + _letterPop[i] * 0.3f;
+            f.color = c;
+            f.rectTransform.localScale = new Vector3(0.9f + 0.2f * n, 0.8f + 0.5f * n + _letterPop[i] * 0.6f, 1f);
+        }
+
+        // IGNITE: flames bridge the whole word.
+        void UpdateBridge(bool ignite, float t)
+        {
+            _bridge.enabled = ignite;
+            if (!ignite) return;
+            float n = Mathf.PerlinNoise(t * 3f, 0.5f);
+            var c = Color.Lerp(Ember, new Color(1f, 0.85f, 0.3f), n);
+            c.a = 0.45f + 0.35f * n;
+            _bridge.color = c;
+            _bridge.rectTransform.localScale = new Vector3(1f + 0.03f * n, 1f + 0.08f * n, 1f);
         }
 
         void Callout(string msg, float duration, Color color)

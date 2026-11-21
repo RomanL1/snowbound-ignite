@@ -39,6 +39,8 @@ namespace Snowbound
         public float UberProgress => IsUbering ? Mathf.Clamp01(_uberTimer / UberDuration) : 0f;
         public string CurrentGrab { get; private set; }
         public string LiveTrickName { get; private set; } = "";
+        /// <summary>Freshness (0..1) of the trick most recently announced by <see cref="OnTrickLanded"/> (HUD badges).</summary>
+        public float LastFreshness { get; private set; } = 1f;
         /// <summary>Seconds into the current flatland manual (0 when none).</summary>
         public float ManualTime => _manualTime;
         public bool IsManualing => _manualDir != 0f;
@@ -289,6 +291,7 @@ namespace Snowbound
             RingMultiplier = 1;
             AddComboLink(name, points, multiplierStep);
             Boost?.Add(TrickBoost(T, points, freshness));
+            LastFreshness = freshness;
             OnTrickLanded?.Invoke(shown, points);
         }
 
