@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33f8359c0926e4907a98d90a310702e2, type: 3}
+  m_Name: Rider_Nova
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.RiderDef
+  Id: Nova
+  DisplayName: Nova
+  Color: {r: 1, g: 0.3, b: 0.75, a: 1}
+  Speed: 4
+  Edging: 5
+  Trick: 9
+  Toughness: 4
+  UberNames:
+  - Supernova Spin
+  - Star Split
+  - Orbit Flip
+  - Comet Tail
+  IgniteUberName: Big Bang
+  Skill: 0.65
+  Aggression: 0.4
+  ChallengerTier: -1

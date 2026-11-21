@@ -36,7 +36,7 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.Edit
 # Smoke test the built player with the bot, no window (prints an [AUTOTEST] summary)
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -autoquit 60 -logFile "$PWD/autotest.log"
 
-# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry, gates (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
+# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry, gates, chain, stats, progress (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
 "Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$PWD/autotest.log"
 
 # Mode checks need their own run (or use scripts/run.sh --modes for Race + Showoff + Freeride)
@@ -46,6 +46,9 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.Edit
 
 LAN mode (`-mode Lan`) has its own check, not part of `all`: `scripts/run.sh --lan` starts two headless copies that
 pair over loopback, race and trade one network shove; both must print `RESULT PASS`.
+
+Any harness flag skips the front end and loads Tier 1's first track. `-track t1-2` (Ridge Run) or `-track t1-3` (Big Air
+Park) picks another; `-rider <Id>` / `-board <id>` pick the loadout (default: first starter on the Standard board).
 
 The player resolves a relative `-logFile` against `Builds/macOS/`, so pass an absolute path (or use
 `scripts/run.sh --checks`, which does). Otherwise you read a stale log in the project root.

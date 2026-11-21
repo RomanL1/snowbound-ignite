@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -26,7 +27,7 @@ namespace Snowbound.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(OutPath));
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { GreyboxBuilder.ScenePath },
+                scenes = Array.ConvertAll(Array.FindAll(EditorBuildSettings.scenes, sc => sc.enabled), sc => sc.path),
                 locationPathName = OutPath,
                 target = BuildTarget.StandaloneOSX,
                 options = BuildOptions.Development,

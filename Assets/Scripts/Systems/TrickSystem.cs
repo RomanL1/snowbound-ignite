@@ -14,7 +14,8 @@ namespace Snowbound
     public class TrickSystem : MonoBehaviour
     {
         public const string IgniteWord = "IGNITE";
-        public const string IgniteUberName = "Ignite Overdrive"; // Tier-2 placeholder until the Phase 5 roster
+        /// <summary>Fallback names for riders without a roster entry; roster riders use their own (D5.6).</summary>
+        public const string IgniteUberName = "Ignite Overdrive";
         static readonly string[] UberNames = { "Supernova Spin", "Phoenix Flip", "Comet Tail", "Wildfire Method", "Inferno 1080", "Solar Flare" };
         public BoardController Board;
         public BoostManager Boost;
@@ -23,7 +24,8 @@ namespace Snowbound
 
         RiderTuning T => RiderTuning.OrDefault(Tuning);
         public float ComboWindow => T.ComboWindow;
-        public float UberDuration => T.UberDuration;
+        /// <summary>Trick stat speeds the uber up (GDD §4.1).</summary>
+        public float UberDuration => T.UberDuration / Board.Stats.Trick;
 
         // ---- read-only ----
         public int TotalScore { get; private set; }
@@ -64,8 +66,11 @@ namespace Snowbound
         /// <summary>Ubers finished so far in the current air.</summary>
         public int UbersThisAir => _airUbers.Count;
 
+        RivalSystem _rival;
+
         void OnEnable()
         {
+            _rival = GetComponent<RivalSystem>();
             Board.OnTakeoff += HandleTakeoff;
             Board.OnLand += HandleLand;
             Board.OnBail += HandleBail;
@@ -110,7 +115,10 @@ namespace Snowbound
             _uberQueued = false;
             _uberTimer = 0f;
             _uberTier2 = Boost.IgniteActive;
-            _uberName = _uberTier2 ? IgniteUberName : UberNames[(LettersLit + _airUbers.Count) % UberNames.Length];
+            var def = _rival != null ? _rival.Def : null;
+            var names = def != null && def.UberNames != null && def.UberNames.Length > 0 ? def.UberNames : UberNames;
+            _uberName = _uberTier2 ? (def != null && !string.IsNullOrEmpty(def.IgniteUberName) ? def.IgniteUberName : IgniteUberName)
+                                   : names[(LettersLit + _airUbers.Count) % names.Length];
             Board.LandingBlocked = true;
             OnUberStarted?.Invoke(_uberName);
         }

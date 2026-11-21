@@ -351,7 +351,7 @@ namespace Snowbound
             if (Game != null)
             {
                 string head = Game.Mode == GameMode.WorldCircuit
-                    ? $"WORLD CIRCUIT  {Game.CircuitEventIndex + 1}/{Game.CircuitEventCount}  ({Game.CircuitPoints} pts)\n"
+                    ? $"WORLD CIRCUIT  {Game.TrackTitle}  ({Game.CircuitPoints} pts)\n"
                     : Game.Lan != null ? Game.Lan.Status + "\n" : "";
                 string body = Game.ActiveRules switch
                 {

@@ -35,6 +35,12 @@ namespace Snowbound
         [Tooltip("How fast handling blends to a new surface (1/s). Avoids a hard step at surface edges.")]
         public float SurfaceBlendRate = 8f;
 
+        [Header("Rider stats (GDD §4.1, DECISIONS D5.4)")]
+        [Tooltip("Stat value that keeps the tuning above unchanged.")]
+        public int StatNeutral = 5;
+        [Tooltip("Multiplier change per stat point (0.02: stat 1 = 0.92x, stat 10 = 1.10x).")]
+        public float StatStep = 0.02f;
+
         [Header("Wipeout")]
         [Tooltip("Seconds of tumble before the rider recovers.")]
         public float WipeoutDuration = 1.6f;

@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05887941ffeec4d189654313f5722ffd, type: 3}
+  m_Name: GameData
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.GameData
+  Riders:
+  - {fileID: 11400000, guid: 59ceec734d79e4bbab158ca6d1a18c25, type: 2}
+  - {fileID: 11400000, guid: ac7d186e6281b402b9a2833e6e95247e, type: 2}
+  - {fileID: 11400000, guid: e85c108ea003146259eabdfc7c7342ec, type: 2}
+  - {fileID: 11400000, guid: 5343d6db27e3746ce9270a0f06496a04, type: 2}
+  - {fileID: 11400000, guid: a8aedac888f9748a3a74eb70acc0db16, type: 2}
+  - {fileID: 11400000, guid: add383f2e60134e8082ffe4ae2f5c2a4, type: 2}
+  - {fileID: 11400000, guid: 46b0557be1ef64897ba9fa7b628df1cb, type: 2}
+  - {fileID: 11400000, guid: 6b6dd9b24c72d4118a21c3bb6a2d305a, type: 2}
+  - {fileID: 11400000, guid: 77502e0b0d29d44aebb3dbdc58c06d99, type: 2}
+  - {fileID: 11400000, guid: 2ae32d3d5b32b41d3b3989dcfb4d5916, type: 2}
+  Boards:
+  - {fileID: 11400000, guid: a236e4343c66047228857a8ad6456de9, type: 2}
+  - {fileID: 11400000, guid: 6ebe9c252934e4947930e5558ab1de67, type: 2}
+  - {fileID: 11400000, guid: a430ecf7b18974258aa190e4a699e9d7, type: 2}
+  - {fileID: 11400000, guid: 039482c928fe9420287ba2bcb64e5673, type: 2}
+  - {fileID: 11400000, guid: 2fbf62f6081b84642bf78fde563a592e, type: 2}
+  Tiers:
+  - Name: Summit Peaks
+    Tracks:
+    - Id: t1-1
+      Name: Summit Run
+      Scene: Greybox_Mountain
+      Rules: 1
+      Placeholder: 0
+    - Id: t1-2
+      Name: Ridge Run
+      Scene: Greybox_Ridge
+      Rules: 1
+      Placeholder: 0
+    - Id: t1-3
+      Name: Big Air Park
+      Scene: Greybox_Park
+      Rules: 2
+      Placeholder: 0
+  - Name: Glacier Cavern
+    Tracks:
+    - Id: t2-1
+      Name: Ice Shelf
+      Scene: Greybox_Mountain
+      Rules: 1
+      Placeholder: 1
+    - Id: t2-2
+      Name: Crevasse Dash
+      Scene: Greybox_Ridge
+      Rules: 1
+      Placeholder: 1
+    - Id: t2-3
+      Name: Frozen Falls Park
+      Scene: Greybox_Park
+      Rules: 2
+      Placeholder: 1
+  - Name: Neon Timberline
+    Tracks:
+    - Id: t3-1
+      Name: Pine Circuit
+      Scene: Greybox_Mountain
+      Rules: 1
+      Placeholder: 1
+    - Id: t3-2
+      Name: Lumber Line
+      Scene: Greybox_Ridge
+      Rules: 1
+      Placeholder: 1
+    - Id: t3-3
+      Name: Neon Park
+      Scene: Greybox_Park
+      Rules: 2
+      Placeholder: 1
+  - Name: Meltdown Caldera
+    Tracks:
+    - Id: t4-1
+      Name: Lava Chute
+      Scene: Greybox_Mountain
+      Rules: 1
+      Placeholder: 1
+    - Id: t4-2
+      Name: Ash Run
+      Scene: Greybox_Ridge
+      Rules: 1
+      Placeholder: 1
+    - Id: t4-3
+      Name: Caldera Park
+      Scene: Greybox_Park
+      Rules: 2
+      Placeholder: 1

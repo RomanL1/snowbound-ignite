@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 
 namespace Snowbound
@@ -8,36 +7,24 @@ namespace Snowbound
     public enum GrudgeTier { Neutral, Annoyed, Nemesis }
 
     /// <summary>
-    /// Persistent grudge (0-100) that one rider holds against another (GDD §4.3, DECISIONS D3.6-D3.9).
-    /// Saved as versioned JSON in <c>persistentDataPath/save.json</c>; Phase 5 grows the same file into the full save.
+    /// Persistent grudge (0-100) that one rider holds against another (GDD §4.3, DECISIONS D3.6-D3.9). Stored in the
+    /// <see cref="SaveGame"/> file; this class keeps a lookup table over it.
     /// </summary>
     public static class GrudgeStore
     {
-        public const int Version = 1;
         public const float Max = 100f;
 
         /// <summary>False = in-memory only, starting empty (harness runs must not read or write the player's save).</summary>
         public static bool Persist
         {
-            get => _persist;
-            set
-            {
-                if (_persist == value) return;
-                _persist = value;
-                Values.Clear();
-                _loaded = !value;
-                _dirty = false;
-            }
+            get => SaveGame.Persist;
+            set => SaveGame.Persist = value;
         }
-        static bool _persist = true;
-
-        [Serializable] class Entry { public string Holder; public string Target; public float Value; }
-        [Serializable] class SaveData { public int Version = GrudgeStore.Version; public List<Entry> Grudges = new List<Entry>(); }
 
         static readonly Dictionary<(string, string), float> Values = new Dictionary<(string, string), float>();
-        static bool _loaded, _dirty;
+        static bool _loaded;
 
-        public static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
+        static GrudgeStore() => SaveGame.OnReloaded += () => { Values.Clear(); _loaded = false; };
 
         public static event Action OnReset;
 
@@ -54,7 +41,6 @@ namespace Snowbound
             if (holder == target || delta == 0f) return Get(holder, target);
             float v = Mathf.Clamp(Get(holder, target) + delta, 0f, Max);
             Values[(holder, target)] = v;
-            _dirty = true;
             return v;
         }
 
@@ -68,49 +54,29 @@ namespace Snowbound
         {
             Load();
             Values.Clear();
-            _dirty = true;
             Save();
             OnReset?.Invoke();
         }
 
+        /// <summary>Writes the grudges into the save and saves the file.</summary>
         public static void Save()
         {
-            if (!Persist || !_dirty) return;
-            var data = new SaveData();
+            Load();
+            var list = SaveGame.Data.Grudges;
+            list.Clear();
             foreach (var kv in Values)
-                if (kv.Value > 0f) data.Grudges.Add(new Entry { Holder = kv.Key.Item1, Target = kv.Key.Item2, Value = kv.Value });
-            try
-            {
-                string tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, JsonUtility.ToJson(data, true));
-                if (File.Exists(FilePath)) File.Delete(FilePath);
-                File.Move(tmp, FilePath);
-                _dirty = false;
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[Snowbound] grudge save failed: {e.Message}");
-            }
+                if (kv.Value > 0f) list.Add(new GrudgeEntry { Holder = kv.Key.Item1, Target = kv.Key.Item2, Value = kv.Value });
+            SaveGame.Save();
         }
 
         static void Load()
         {
             if (_loaded) return;
             _loaded = true;
-            if (!Persist || !File.Exists(FilePath)) return;
-            try
-            {
-                var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
-                if (data?.Grudges == null) return;
-                if (data.Version > Version) Debug.LogWarning($"[Snowbound] save.json version {data.Version} is newer than {Version}");
-                foreach (var e in data.Grudges)
-                    if (!string.IsNullOrEmpty(e.Holder) && !string.IsNullOrEmpty(e.Target))
-                        Values[(e.Holder, e.Target)] = Mathf.Clamp(e.Value, 0f, Max);
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[Snowbound] grudge load failed, starting fresh: {e.Message}");
-            }
+            Values.Clear();
+            foreach (var e in SaveGame.Data.Grudges)
+                if (!string.IsNullOrEmpty(e.Holder) && !string.IsNullOrEmpty(e.Target))
+                    Values[(e.Holder, e.Target)] = Mathf.Clamp(e.Value, 0f, Max);
         }
     }
 }

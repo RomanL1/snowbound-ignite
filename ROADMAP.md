@@ -130,14 +130,28 @@ new gamepad layout (a grab + Square in Uber State always tries the uber once 2 m
 
 Decisions: `DECISIONS.md` D5.1–D5.11 plus the Phase 5 interpretations.
 
-- ⬜ **Save system.** JSON save file (replaces PlayerPrefs for grudge and progress). Versioned schema.
-- ⬜ **World Circuit.** 4 tiers (Summit Peaks, Glacier Cavern, Neon Timberline, Meltdown Caldera) × 3 tracks each (2 Race + 1 Showoff). Medal logic per GDD §5.1. Bronze unlocks next track; Gold across a tier unlocks boards, outfits, rivals.
-- ⬜ **Roster data.** Riders as ScriptableObjects: Speed, Edging, Trick, Toughness (1–10), signature Ignite Uber, board reference.
-- ⬜ **Boards.** Board modifiers applied on top of rider stats (stat math in one place).
-- ⬜ **Stat wiring.** Speed → top speed and boost accel; Edging → carve radius, ice grip, ollie stability; Trick → spin/flip rate and uber animation speed; Toughness → shove knockback resistance and wipeout recovery.
-- ⬜ **Unlock flow.** Track select, tier map, unlock notifications.
+- ✅ **Save system.** `SaveGame`: versioned JSON (v2) with grudges, per-track best medal / score / time, beaten
+  challengers and the selected rider and board. v1 files are discarded (D5.11). Harness runs stay in memory.
+- 🟡 **World Circuit.** 4 tiers × 3 tracks (2 Race + 1 Showoff) in `Resources/GameData.asset`. Tier 1 has three greybox
+  tracks: Summit Run (the original course), Ridge Run and Big Air Park. Tiers 2-4 are placeholders that reuse those
+  scenes (D5.1). Bronze opens the next track, Bronze on all three opens the next tier, Gold on all three pays board +
+  rival (D5.7). *Real mountains come in Phase 7.*
+- ✅ **Roster data.** `RiderDef` assets (`Assets/Settings/Roster`): 6 starters + 4 rival challengers, stats 1-10, 3-4
+  Tier-1 uber names and a signature Ignite Uber each (D5.2, D5.6). AI skill/aggression live there too.
+- ✅ **Boards.** `BoardDef` assets add stat points, clamped to 1-10 (D5.5); a starter board + one per tier Gold.
+- ✅ **Stat wiring.** `RiderStats` is the one stat → multiplier mapping (1 + (stat − 5) × 0.02). Speed: top speeds and
+  boost accel. Edging: turn rate, edge grip, Perfect Pop window. Trick: spin/flip rate, uber duration. Toughness: push
+  taken, shove bail chance, wipeout time.
+- ✅ **Unlock flow.** `FrontEnd` scene (IMGUI greybox): main menu, tier map with medals and rewards, rider + board
+  select with stat bars, unlock notices. Results list new unlocks; Enter returns to the tier map.
 
-**Exit criteria:** a new save can progress through Tier 1 to a Gold unlock; stats visibly change handling.
+Harness: `-checks all` adds `stats` (stat curve, clamping, the cast player's top speed and uber time, 5 distinct roster
+opponents, uber names from the rider) and `progress` (Tier 1 → Gold → board + challenger → beat them → playable, save
+round-trip, v1 dropped, on a throwaway save). `-track t1-2` / `-track t1-3` run the new tracks.
+
+**Exit criteria:** a new save can progress through Tier 1 to a Gold unlock; stats visibly change handling. 🟡 *Headless:
+the `progress` check walks a new save to the Tier 1 Gold unlock. Open for playtest: whether ±10% stats feel different,
+the new tracks' gates and rings, Showoff medal thresholds on Big Air Park, and the front end with a gamepad.*
 
 ---
 

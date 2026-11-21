@@ -102,7 +102,10 @@ namespace Snowbound
         public float TopSpeedBonus { get; set; } = 1f;
         /// <summary>Nemesis catch-up multiplier (1 = none), set by AI while behind the player (GDD §4.3).</summary>
         public float RubberBand { get; set; } = 1f;
-        float SpeedBonus => TopSpeedBonus * RubberBand;
+        /// <summary>Rider + board stat multipliers (DECISIONS D5.4). Neutral = baseline tuning.</summary>
+        public RiderStats Stats { get; set; } = RiderStats.Neutral;
+        float SpeedBonus => TopSpeedBonus * RubberBand * Stats.Speed;
+        float BoostAccelNow => BoostAccel * Stats.Speed;
 
         // ---- events ----
         public event Action OnTakeoff;
@@ -279,7 +282,8 @@ namespace Snowbound
 
             // Carving: rotate heading.
             // Tuck: -40% turn responsiveness (GDD §1.1). Surface grip scales turning and edge hold.
-            float turnRate = Mathf.Lerp(TurnRateLow, TurnRateHigh, speed01) * (IsBraking ? 1.35f : IsTucking ? 0.6f : 1f) * sp.TurnGrip;
+            // Edging stat: turn rate and edge grip (carve radius, ice grip).
+            float turnRate = Mathf.Lerp(TurnRateLow, TurnRateHigh, speed01) * (IsBraking ? 1.35f : IsTucking ? 0.6f : 1f) * sp.TurnGrip * Stats.Edging;
             _heading = Quaternion.AngleAxis(input.Move.x * turnRate * dt, Vector3.up) * _heading;
 
             Vector3 fwd = Vector3.ProjectOnPlane(_heading, n).normalized;
@@ -294,7 +298,7 @@ namespace Snowbound
             // Edge grip converts lateral slide into forward speed.
             float fwdSpeed = Vector3.Dot(v, fwd);
             float lateral = Vector3.Dot(v, right);
-            float newLateral = lateral * Mathf.Exp(-EdgeGrip * sp.TurnGrip * (IsBraking ? 0.5f : 1f) * dt);
+            float newLateral = lateral * Mathf.Exp(-EdgeGrip * sp.TurnGrip * Stats.Edging * (IsBraking ? 0.5f : 1f) * dt);
             fwdSpeed += (Mathf.Abs(lateral) - Mathf.Abs(newLateral)) * CarveConversion * Mathf.Sign(fwdSpeed + 1e-3f) * (IsBraking ? 0f : 1f);
             v = fwd * fwdSpeed + right * newLateral;
 
@@ -306,7 +310,7 @@ namespace Snowbound
             float cap = SpeedCap(boosting) * sp.MaxSpeed;
             if (speed < PushSpeed && !IsBraking) v += fwd * PushAccel * dt;
             // Boost only accelerates up to the cap; otherwise it outpushes the soft cap below by ~40 km/h.
-            if (boosting && v.magnitude < cap) v += fwd * Mathf.Min(BoostAccel * dt, cap - v.magnitude);
+            if (boosting && v.magnitude < cap) v += fwd * Mathf.Min(BoostAccelNow * dt, cap - v.magnitude);
 
             // Drag.
             speed = v.magnitude;
@@ -361,7 +365,8 @@ namespace Snowbound
         {
             if (t <= 0f) return 1f;
             float rise = Mathf.SmoothStep(0f, 1f, SweetSpotTime > 0f ? t / SweetSpotTime : 1f);
-            float d = (t - SweetSpotTime) / Mathf.Max(1e-3f, SweetSpotWidth);
+            // Edging stat widens the Perfect Pop window (ollie stability).
+            float d = (t - SweetSpotTime) / Mathf.Max(1e-3f, SweetSpotWidth * Stats.Edging);
             float peak = (PeakMultiplier - HeldMultiplier) * Mathf.Exp(-d * d);
             return 1f + (HeldMultiplier - 1f) * rise + peak;
         }
@@ -402,14 +407,15 @@ namespace Snowbound
             Vector3 v = _rb.linearVelocity;
             v += Vector3.down * AirGravity * dt;
             // Air boost: a gentle push, but never past the boost/IGNITE top speed (gravity can still add more).
-            if (Boost != null && Boost.IsBoosting && v.magnitude < SpeedCap(true)) v += _airHeading * (BoostAccel * 0.25f) * dt;
+            if (Boost != null && Boost.IsBoosting && v.magnitude < SpeedCap(true)) v += _airHeading * (BoostAccelNow * 0.25f) * dt;
             // A touch of air steering keeps lines correctable.
             v += Vector3.Cross(Vector3.up, _airHeading) * input.Move.x * 1.5f * dt;
             _rb.linearVelocity = v;
 
             // Spin (yaw) — magnetised to the nearest 180 when released.
             // Charged pops spin and flip faster, by sqrt of the multiplier like the pop speed (×3.3 peak → ~×1.8 rate).
-            float rateMul = Mathf.Sqrt(Mathf.Max(1f, AirMultiplier));
+            // Trick stat scales the base rates (GDD §1.3).
+            float rateMul = Mathf.Sqrt(Mathf.Max(1f, AirMultiplier)) * Stats.Trick;
             float spinRate = SpinRate * rateMul, flipRate = FlipRate * rateMul, accel = SpinAccel * rateMul;
             if (Mathf.Abs(input.Move.x) > 0.25f)
                 _spinVel = Mathf.MoveTowards(_spinVel, input.Move.x * spinRate, accel * dt);
@@ -499,7 +505,7 @@ namespace Snowbound
         {
             if (State == RiderState.Grinding) LeaveRail();
             State = RiderState.Wipeout;
-            _wipeoutTimer = T.WipeoutDuration;
+            _wipeoutTimer = T.WipeoutDuration * Stats.Resist; // Toughness: faster recovery
             _rb.linearVelocity *= 0.4f;
             _lastGroundSpeed = 0f;
             _chargeTime = 0f;
@@ -580,7 +586,7 @@ namespace Snowbound
             var rail = _handling;
             bool boosting = Boost != null && Boost.IsBoosting;
             _grindSpeed += (Vector3.Dot(Vector3.down * Gravity, dir) - CruiseDrag * rail.Friction * _grindSpeed * _grindSpeed) * dt;
-            if (boosting) _grindSpeed += BoostAccel * 0.5f * dt;
+            if (boosting) _grindSpeed += BoostAccelNow * 0.5f * dt;
             float cap = SpeedCap(boosting) * rail.MaxSpeed;
             if (_grindSpeed > cap) _grindSpeed -= (_grindSpeed - cap) * 2f * dt;
             _grindSpeed = Mathf.Max(_grindSpeed, 4f);
@@ -625,7 +631,8 @@ namespace Snowbound
                 LeaveRail();
                 EnterAir(false);
             }
-            Vector3 v = _rb.linearVelocity * (1f - speedLoss) + Flat(pushDir, Vector3.zero) * pushSpeed;
+            // Toughness: less knockback taken.
+            Vector3 v = _rb.linearVelocity * (1f - speedLoss) + Flat(pushDir, Vector3.zero) * pushSpeed * Stats.Resist;
             _rb.linearVelocity = v;
             _lastGroundSpeed = Vector3.ProjectOnPlane(v, _groundNormal).magnitude;
             _stagger = 0.6f;

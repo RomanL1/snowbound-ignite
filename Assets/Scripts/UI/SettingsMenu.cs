@@ -19,7 +19,7 @@ namespace Snowbound
         static readonly Color Row = new Color(1f, 1f, 1f, 0.06f);
         static readonly Color RowSelected = new Color(1f, 0.45f, 0.1f, 0.35f);
 
-        enum Item { VSync, FpsCap, Quality, Volume, Controls, ResetRivalries, Resume, Restart, NextMode, Quit }
+        enum Item { VSync, FpsCap, Quality, Volume, Controls, ResetRivalries, Resume, Restart, NextMode, MainMenu, Quit }
         static readonly Item[] Items = (Item[])Enum.GetValues(typeof(Item));
 
         public static bool IsOpen { get; private set; }
@@ -102,7 +102,8 @@ namespace Snowbound
         void Update()
         {
             bool controlsShown = IsOpen && _controlsBox.activeSelf;
-            if (_toggle.WasPressedThisFrame())
+            // Front end: Esc is "back" there; the pause menu only opens from its main screen.
+            if (_toggle.WasPressedThisFrame() && !(!IsOpen && FrontEndMenu.Active && !FrontEndMenu.AtMain))
             {
                 if (controlsShown) ShowControls(false);
                 else if (IsOpen) Close();
@@ -171,6 +172,7 @@ namespace Snowbound
                 case Item.Resume: Close(); break;
                 case Item.Restart: Close(); GameModeManager.Instance?.RequestRestart(); break;
                 case Item.NextMode: Close(); GameModeManager.Instance?.RequestNextMode(); break;
+                case Item.MainMenu: Close(); Session.ToFrontEnd(); break; // D5.10
                 case Item.Quit:
 #if UNITY_EDITOR
                     UnityEditor.EditorApplication.isPlaying = false;
@@ -259,6 +261,7 @@ namespace Snowbound
                     Item.Resume => "RESUME",
                     Item.Restart => "RESTART RUN",
                     Item.NextMode => "NEXT MODE",
+                    Item.MainMenu => "MAIN MENU",
                     _ => "QUIT GAME",
                 };
                 var labelText = NewText("Label", bg.rectTransform, label, 34, isValue ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, Color.white);

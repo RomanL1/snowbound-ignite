@@ -227,3 +227,24 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **Stat curve.** Multiplier = 1 + (stat − 5) × 0.02 (stat 1 = 0.92×, 10 = 1.10×). Toughness inverts where lower is
   better (knockback taken, bail chance, wipeout time).
 - **Tier-4 rival.** Meltdown Caldera has no next tier, so its Gold rival becomes playable at once.
+- **Stat effects.** Speed scales every top speed and boost acceleration. Edging scales turn rate and edge grip (carve
+  radius, ice grip) and widens the Perfect Pop window (ollie stability). Trick scales spin/flip rate and shortens the
+  uber (0.75 s ÷ Trick). Toughness lowers shove push taken, shove bail chance and wipeout time; it doesn't add push to
+  your own shoves. The IGNITE aura's bail chance ignores Toughness.
+- **Roster.** Six starters: Kaito, Mira, Jax, Sora, Rook and the new **Nova** (magenta, trick specialist). Every starter
+  has 22 stat points. Rival challengers have 24: Blaze (Tier 1 Gold), Frost (Tier 2), Volt (Tier 3), Onyx (Tier 4).
+  Stats, uber names and AI skill/aggression are in `Assets/Settings/Roster/Rider_*.asset`.
+- **Boards.** Standard (starter, no modifiers), Ice Blade (Edging +2, Trick −1, Tier 1), Rocket (Speed +2, Edging −1,
+  Tier 2), Spin Deck (Trick +2, Toughness −1, Tier 3), Tank (Toughness +2, Speed −1, Tier 4). AI riders use Standard.
+- **Field.** The 5 AI are, in order: challengers debuting in this tier, then starters, then other unlocked challengers,
+  never the player's own rider. A body's lane and spawn spot stay with the body. Skill and aggression come with the rider.
+  The player keeps the id "Player" for grudges, whichever rider they pick.
+- **Beating a challenger.** The challenger is still on the course when the player finishes a World Circuit race. Quick
+  modes record nothing.
+- **Placeholder tiers.** Tiers 2-4 reuse the three Tier-1 scenes under their own track ids and names, so their medals
+  are separate.
+- **Front end.** Main menu: World Circuit, Quick Race, Showoff, Freeride, LAN 1v1, Quit. Every mode goes through rider +
+  board select, and the pick is saved. Esc / Circle goes back; on the main screen, Esc opens the settings/pause menu,
+  which gains MAIN MENU. Finishing a circuit event returns to the tier map (any unlock notices first). Harness and LAN
+  command lines skip the front end (`-track t1-2` picks the track, `-rider` / `-board` the loadout; default: first
+  starter on Standard).

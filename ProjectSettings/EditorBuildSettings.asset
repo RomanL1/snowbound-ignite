@@ -6,7 +6,16 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/FrontEnd.unity
+    guid: f84d4d32704e44ad7ab6d4518667ed40
+  - enabled: 1
     path: Assets/Scenes/Greybox_Mountain.unity
     guid: 491ae1911e6b04d0d8721979dc9819f4
+  - enabled: 1
+    path: Assets/Scenes/Greybox_Ridge.unity
+    guid: 83c1434a1d69245b9b9a4270e690b6c0
+  - enabled: 1
+    path: Assets/Scenes/Greybox_Park.unity
+    guid: 09a820f7ec4bd49d5997a6244650c963
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

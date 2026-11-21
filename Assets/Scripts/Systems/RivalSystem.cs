@@ -37,6 +37,8 @@ namespace Snowbound
         /// <summary>LAN partner's rider: simulated here, but its shoves and the hits it takes resolve on its own machine.</summary>
         [NonSerialized] public bool IsRemote;
         public Color Color = Color.white;
+        /// <summary>Roster entry this body rides as (set by <see cref="Session.CastRiders"/>); null = scene defaults.</summary>
+        [NonSerialized] public RiderDef Def;
 
         public BoardController Board;
         public BoostManager Boost;
@@ -182,7 +184,8 @@ namespace Snowbound
             }
 
             bool wasNemesis = TierAgainst(attacker) == GrudgeTier.Nemesis;
-            result.Bailed = UnityEngine.Random.value < (hit.Heavy ? T.HeavyShoveBailChance : T.LightShoveBailChance);
+            // Toughness lowers the chance of going down (GDD §4.1).
+            result.Bailed = UnityEngine.Random.value < (hit.Heavy ? T.HeavyShoveBailChance : T.LightShoveBailChance) * Board.Stats.Resist;
             result.Nemesis = wasNemesis && result.Bailed;
             result.Stolen = result.Nemesis ? T.BoostStealNemesis : hit.Heavy ? T.BoostStealHeavy : T.BoostStealLight;
 

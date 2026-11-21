@@ -10,8 +10,9 @@ namespace Snowbound
     public enum RunState { Countdown, Running, Finished }
 
     /// <summary>
-    /// Scene-level game loop: countdown → run → results, plus per-mode rules and the World Circuit event chain.
-    /// Mode survives scene reloads through static fields (no save system yet).
+    /// Scene-level game loop: countdown → run → results, plus per-mode rules. World Circuit runs the track picked in the
+    /// front end (<see cref="Session"/>) and records its result through <see cref="Progression"/> (DECISIONS D5.7).
+    /// Mode survives scene reloads through a static field.
     /// </summary>
     public class GameModeManager : MonoBehaviour
     {
@@ -19,9 +20,6 @@ namespace Snowbound
 
         // Persisted across reloads.
         public static GameMode PendingMode = GameMode.Race;
-        static int _circuitEvent;
-        static int _circuitPoints;
-        static readonly GameMode[] CircuitEvents = { GameMode.Race, GameMode.Showoff };
 
         [Header("Refs")]
         public RivalSystem Player;
@@ -42,9 +40,12 @@ namespace Snowbound
         public float RunTime { get; private set; }
         public int PlayerPosition { get; private set; } = 1;
         public int RiderCount => 1 + ActiveRivalCount;
-        public int CircuitEventIndex => _circuitEvent;
-        public int CircuitEventCount => CircuitEvents.Length;
-        public int CircuitPoints => _circuitPoints;
+        /// <summary>The World Circuit track this scene runs as (front-end pick, else the scene's own track); may be null.</summary>
+        public TrackDef Track { get; private set; }
+        public int TrackTier { get; private set; }
+        /// <summary>Derived from best medals (D5.11).</summary>
+        public int CircuitPoints => GameData.Instance != null ? Progression.CircuitPoints(GameData.Instance, SaveGame.Data, MedalCircuitPoints) : 0;
+        const int MedalCircuitPoints = 10; // D4.2: 10 / 20 / 30 per medal
         public string ResultText { get; private set; } = "";
         /// <summary>LAN 1v1 link, only in <see cref="GameMode.Lan"/>.</summary>
         public LanRaceLink Lan { get; private set; }
@@ -94,7 +95,9 @@ namespace Snowbound
             Instance = this;
             if (Player != null) _tricks = Player.GetComponent<TrickSystem>();
             Mode = PendingMode;
-            ActiveRules = RulesFor(Mode, _circuitEvent);
+            Track = Session.CurrentTrack(GameData.Instance, out int tier);
+            TrackTier = tier;
+            ActiveRules = RulesFor(Mode);
 
             var args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
@@ -102,8 +105,11 @@ namespace Snowbound
                 {
                     PendingMode = m;
                     Mode = m;
-                    ActiveRules = RulesFor(m, 0);
+                    ActiveRules = RulesFor(m);
                 }
+
+            // Roster riders onto the scene's bodies (D5.3) before any of them is switched off.
+            Session.CastRiders(Player, Rivals);
 
             // Race: every AI. LAN: the first AI body becomes the partner's rider. Otherwise solo.
             for (int i = 0; i < Rivals.Count; i++)
@@ -118,9 +124,9 @@ namespace Snowbound
             }
         }
 
-        static GameMode RulesFor(GameMode mode, int circuitEvent) => mode switch
+        GameMode RulesFor(GameMode mode) => mode switch
         {
-            GameMode.WorldCircuit => CircuitEvents[circuitEvent % CircuitEvents.Length],
+            GameMode.WorldCircuit => Track != null ? Track.Rules : GameMode.Race,
             GameMode.Lan => GameMode.Race,
             _ => mode,
         };
@@ -140,10 +146,16 @@ namespace Snowbound
             };
             string title = Mode switch
             {
-                GameMode.WorldCircuit => $"WORLD CIRCUIT {_circuitEvent + 1}/{CircuitEvents.Length}\n{rules}",
+                GameMode.WorldCircuit => $"WORLD CIRCUIT  {TrackTitle}\n{rules}",
                 GameMode.Lan => "LAN 1V1 RACE",
                 _ => rules,
             };
+            // D5.9: a rival challenger's debut gets a callout.
+            var g = GameData.Instance;
+            if (g != null && ActiveRules == GameMode.Race && Mode != GameMode.Lan)
+                foreach (var r in Rivals)
+                    if (r != null && r.gameObject.activeSelf && Progression.IsDebutChallenger(g, SaveGame.Data, r.Def, TrackTier))
+                        title += $"\nRIVAL CHALLENGER: {r.DisplayName.ToUpper()}  (FINISH AHEAD TO UNLOCK)";
             OnMessage?.Invoke(title, CountdownSeconds);
         }
 
@@ -206,8 +218,6 @@ namespace Snowbound
             PendingMode = (GameMode)(((int)Mode + 1) % Enum.GetValues(typeof(GameMode)).Length);
             if (Mode == GameMode.Lan) LanSession.Shutdown();
             Freeride.Clear();
-            _circuitEvent = 0;
-            _circuitPoints = 0;
             Reload();
         }
 
@@ -249,11 +259,7 @@ namespace Snowbound
         void Continue()
         {
             if (Mode == GameMode.Lan) { Restart(); return; }
-            if (Mode == GameMode.WorldCircuit)
-            {
-                _circuitEvent++;
-                if (_circuitEvent >= CircuitEvents.Length) { _circuitEvent = 0; _circuitPoints = 0; }
-            }
+            if (Mode == GameMode.WorldCircuit) { Session.ToFrontEnd(); return; } // back to the tier map (D5.10)
             Reload();
         }
 
@@ -443,40 +449,53 @@ namespace Snowbound
             State = RunState.Finished;
             ReleaseResets();
             PlayerPosition = _finishers.IndexOf(Player) + 1;
-            int points;
 
             switch (ActiveRules)
             {
                 case GameMode.Race:
                     // GDD §5.1: 3rd = Bronze, 2nd = Silver, 1st = Gold.
                     ResultMedal = PlayerPosition <= 3 ? (Medal)(4 - PlayerPosition) : Medal.None;
-                    points = (int)ResultMedal * 10;
                     ResultText = $"FINISHED {Ordinal(PlayerPosition)}  -  {RunTime:0.00}s";
                     if (Mode != GameMode.Lan) ResultText += $"   {MedalText(ResultMedal)}";
                     if (Mode == GameMode.Lan) ResultText += PlayerPosition == 1 ? "   YOU WIN" : $"   P2 WINS ({Lan.RemoteTime:0.00}s)";
                     break;
                 case GameMode.Showoff:
                     ResultMedal = ShowoffMedal;
-                    points = (int)ResultMedal * 10;
                     ResultText = $"SCORE {ShowoffScore:N0}   {MedalText(ResultMedal)}";
                     if (OvertimePenalty > 0) ResultText += $"\n{tricks.TotalScore:N0} - {OvertimePenalty:N0} OVERTIME ({RunTime:0.0}s / {Layout.ShowoffTargetTime:0}s)";
                     if (Layout != null) ResultText += $"\nBRONZE {Layout.ShowoffBronze:N0}   SILVER {Layout.ShowoffSilver:N0}   GOLD {Layout.ShowoffGold:N0}";
                     break;
                 default:
-                    points = 0;
                     ResultText = $"FREERIDE  -  {tricks.TotalScore:N0} pts  in {RunTime:0.00}s";
                     break;
             }
 
-            if (Mode == GameMode.WorldCircuit)
-            {
-                _circuitPoints += points;
-                ResultText += $"\nCIRCUIT POINTS {_circuitPoints}";
-            }
+            if (Mode == GameMode.WorldCircuit) RecordCircuitResult(tricks);
             if (Lan != null) Lan.LocalFinished();
-            ResultText += Mode == GameMode.Lan ? "\n[Enter / A] or [R / Triangle] rematch    [Tab / pause menu] change mode" : "\n[Enter / A] continue    [R / Triangle] retry    [Tab / pause menu] change mode";
+            ResultText += Mode == GameMode.Lan ? "\n[Enter / A] or [R / Triangle] rematch    [Tab / pause menu] change mode"
+                : Mode == GameMode.WorldCircuit ? "\n[Enter / A] tier map    [R / Triangle] retry"
+                : "\n[Enter / A] continue    [R / Triangle] retry    [Tab / pause menu] change mode";
             OnMessage?.Invoke("FINISH!", 2f);
             GrudgeStore.Save();
+        }
+
+        public string TrackTitle => Track == null ? "" : GameData.Instance != null && TrackTier >= 0 && TrackTier < GameData.Instance.Tiers.Length
+            ? $"{GameData.Instance.Tiers[TrackTier].Name.ToUpper()}: {Track.Name.ToUpper()}" : Track.Name.ToUpper();
+
+        /// <summary>Stores the best medal / score / time and lists what it unlocked (D5.7, D5.9, D5.11).</summary>
+        void RecordCircuitResult(TrickSystem tricks)
+        {
+            var g = GameData.Instance;
+            if (g == null || Track == null) return;
+            var beaten = new List<string>();
+            if (ActiveRules == GameMode.Race)
+                foreach (var r in Rivals)
+                    if (r != null && r.gameObject.activeSelf && !_finishers.Contains(r)) beaten.Add(r.RiderId);
+            int score = ActiveRules == GameMode.Showoff ? ShowoffScore : tricks.TotalScore;
+            var news = Progression.Record(g, SaveGame.Data, Track.Id, ResultMedal, score, RunTime, beaten);
+            ResultText += $"\nCIRCUIT POINTS {CircuitPoints}";
+            foreach (var n in news) ResultText += $"\n{n}";
+            SaveGame.Save();
         }
 
         public static string MedalText(Medal m) => m == Medal.None ? "NO MEDAL" : m.ToString().ToUpper();

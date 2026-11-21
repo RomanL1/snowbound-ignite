@@ -47,7 +47,7 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain" };
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress" };
         /// <summary>Need their own run: "-mode Showoff -checks showoff" / "-mode Freeride -checks freeride".</summary>
         static readonly string[] ModeChecks = { "lan", "showoff", "freeride" };
         bool? _pointsRule, _grudgeRule;
@@ -70,6 +70,8 @@ namespace Snowbound
         bool _markerSet, _warpOk, _warpTried;
         int _ringIdx = int.MinValue;
         bool _chainSeen;
+        bool? _statRule, _progressRule;
+        bool _uberNameSeen, _uberNameOk = true;
         float _markerAt;
         Vector3 _markerPos;
         float _markerSpeed;
@@ -168,6 +170,21 @@ namespace Snowbound
                 Debug.Log($"[AUTOTEST] chained {_tricks.UbersThisAir} ubers in one jump: '{n}' +{p}");
             };
             _tricks.OnTrickLanded += (n, p) => { if (_ringStaged && n.Contains("RING x")) { _ringTrickSeen = true; Debug.Log($"[AUTOTEST] ring trick '{n}' +{p}"); } };
+            _tricks.OnUberStarted += n =>
+            {
+                Debug.Log($"[AUTOTEST] uber start '{n}' h={_board.HeightAboveGround:0.0}");
+                var def = Player.GetComponent<RivalSystem>().Def;
+                if (def == null) return;
+                _uberNameSeen = true;
+                bool own = n == def.IgniteUberName || Array.IndexOf(def.UberNames, n) >= 0;
+                if (!own) { _uberNameOk = false; Debug.Log($"[AUTOTEST] uber '{n}' is not one of {def.Id}'s  MISMATCH"); }
+            };
+            Debug.Log($"[AUTOTEST] harness active autopilot={autopilot} cheatboost={_cheatBoost} loop={_loopCourse} quit={_quitAt} checks={string.Join(",", _checks)}");
+        }
+
+        /// <summary>Scene singletons exist by Start (Awake order between objects is not fixed).</summary>
+        void Start()
+        {
             var game = GameModeManager.Instance;
             if (game != null)
                 game.OnGate += (r, i, passed) =>
@@ -177,8 +194,6 @@ namespace Snowbound
                     if (!passed && i == _stagedGate) _gateMissSeen = true;
                     if (passed && i == _stagedGate && _gateMissSeen) _gateRepassed = true;
                 };
-            _tricks.OnUberStarted += n => Debug.Log($"[AUTOTEST] uber start '{n}' h={_board.HeightAboveGround:0.0}");
-            Debug.Log($"[AUTOTEST] harness active autopilot={autopilot} cheatboost={_cheatBoost} loop={_loopCourse} quit={_quitAt} checks={string.Join(",", _checks)}");
         }
 
         static string LocalPos(Vector3 world)
@@ -572,6 +587,100 @@ namespace Snowbound
             return ok;
         }
 
+        /// <summary>D5.4/D5.5 stat curve and clamping, and the roster cast onto this scene's riders (D5.3).</summary>
+        bool StatRulesHold()
+        {
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            var me = Player.GetComponent<RivalSystem>();
+            var g = GameData.Instance;
+            bool ok = true;
+            void Case(string name, float got, float want)
+            {
+                bool hit = Mathf.Abs(got - want) < 1e-3f;
+                ok &= hit;
+                Debug.Log($"[AUTOTEST] stats '{name}' = {got:0.###} expected {want:0.###}{(hit ? "" : "  MISMATCH")}");
+            }
+            Case("stat 1", RiderStats.Multiplier(1, t), 0.92f);
+            Case("stat 5", RiderStats.Multiplier(5, t), 1f);
+            Case("stat 10", RiderStats.Multiplier(10, t), 1.1f);
+            var hi = RiderStats.From(new StatLine(9, 9, 9, 10), new StatLine(2, 0, 0, 0), t);
+            Case("9 + board 2 clamps to 10", hi.Points.Speed, 10f);
+            Case("toughness 10 resist", hi.Resist, 0.9f);
+            Case("1 - board 1 clamps to 1", RiderStats.From(new StatLine(1, 1, 1, 1), new StatLine(-1, 0, 0, 0), t).Points.Speed, 1f);
+            if (g == null || me.Def == null) { Debug.Log("[AUTOTEST] stats: no roster cast  MISMATCH"); return false; }
+
+            var want = RiderStats.From(me.Def, Session.PlayerBoard(g, SaveGame.Data), t);
+            Case($"player {me.Def.Id} speed x", _board.Stats.Speed, want.Speed);
+            Case($"player {me.Def.Id} trick x", _board.Stats.Trick, want.Trick);
+            float baseTuck = t.TuckKmh / 3.6f * _board.TopSpeedBonus * _board.RubberBand;
+            Case("tuck top speed scales with Speed", _board.MaxSpeed / baseTuck, want.Speed);
+            Case("uber duration / Trick", _tricks.UberDuration, t.UberDuration / want.Trick);
+
+            var game = GameModeManager.Instance;
+            if (game != null && game.ActiveRules == GameMode.Race && game.Mode != GameMode.Lan)
+            {
+                var ids = new HashSet<string>();
+                foreach (var r in game.Rivals)
+                    if (r != null && r.gameObject.activeSelf && r.Def != null && r.Def != me.Def) ids.Add(r.Def.Id);
+                Case("distinct roster opponents", ids.Count, game.Rivals.Count);
+            }
+            return ok;
+        }
+
+        /// <summary>
+        /// D5.7/D5.9/D5.11 on a throwaway save: Bronze opens the next track and tier, tier Gold pays board + challenger,
+        /// the challenger races the next tier and becomes playable once beaten, and the v2 save round-trips (v1 dropped).
+        /// </summary>
+        bool ProgressionHolds()
+        {
+            var g = GameData.Instance;
+            if (g == null || g.Tiers.Length < 2) { Debug.Log("[AUTOTEST] progress: no GameData  MISMATCH"); return false; }
+            var s = new SaveData();
+            bool ok = true;
+            void Case(string name, bool hit)
+            {
+                ok &= hit;
+                Debug.Log($"[AUTOTEST] progress '{name}' {(hit ? "ok" : " MISMATCH")}");
+            }
+            bool Has(List<string> news, string prefix) { foreach (var n in news) if (n.StartsWith(prefix)) return true; return false; }
+            var t1 = g.Tiers[0].Tracks;
+            var t2 = g.Tiers[1].Tracks;
+            RiderDef challenger = null, starter = null;
+            foreach (var r in g.Riders) { if (r.ChallengerTier == 0 && challenger == null) challenger = r; if (r.IsStarter && starter == null) starter = r; }
+            BoardDef reward = null;
+            foreach (var b in g.Boards) if (b.RewardTier == 0) reward = b;
+
+            Case("new save: track 1 open", Progression.TrackOpen(g, s, 0, 0));
+            Case("new save: track 2 locked", !Progression.TrackOpen(g, s, 0, 1));
+            Case("new save: tier 2 locked", !Progression.TierOpen(g, s, 1));
+            Case("new save: challenger not playable", !Progression.RiderPlayable(g, s, challenger));
+            var news = Progression.Record(g, s, t1[0].Id, Medal.Bronze, 1000, 70f, null);
+            Case("bronze opens track 2", Progression.TrackOpen(g, s, 0, 1) && Has(news, "NEW TRACK"));
+            Case("track 3 still locked", !Progression.TrackOpen(g, s, 0, 2));
+            Progression.Record(g, s, t1[1].Id, Medal.Gold, 1000, 70f, null);
+            news = Progression.Record(g, s, t1[2].Id, Medal.Silver, 250000, 80f, null);
+            Case("bronze x3 opens tier 2", Progression.TierOpen(g, s, 1) && Has(news, "TIER 2 OPEN"));
+            Case("no gold yet: no reward board", !Progression.BoardOwned(g, s, reward));
+            Progression.Record(g, s, t1[0].Id, Medal.Gold, 1000, 65f, null);
+            news = Progression.Record(g, s, t1[2].Id, Medal.Gold, 420000, 74f, null);
+            Case("tier gold pays board", Progression.BoardOwned(g, s, reward) && Has(news, "BOARD UNLOCKED"));
+            Case("tier gold brings challenger", Progression.ChallengerActive(g, s, challenger) && Has(news, "RIVAL CHALLENGER"));
+            Case("challenger not yet playable", !Progression.RiderPlayable(g, s, challenger));
+            Case("challenger races tier 2", Progression.Opponents(g, s, 1, starter, 5).Contains(challenger));
+            Case("challenger not in tier 1", !Progression.Opponents(g, s, 0, starter, 5).Contains(challenger));
+            Progression.Record(g, s, t2[0].Id, Medal.Bronze, 0, 70f, new string[0]);
+            Case("finishing behind keeps them locked", !Progression.RiderPlayable(g, s, challenger));
+            news = Progression.Record(g, s, t2[0].Id, Medal.Bronze, 0, 70f, new[] { challenger.Id });
+            Case("finishing ahead unlocks them", Progression.RiderPlayable(g, s, challenger) && Has(news, "RIDER UNLOCKED"));
+            Case("best medal kept", Progression.Best(s, t1[0].Id) == Medal.Gold && s.Record(t1[0].Id).Time < 66f);
+            Case("circuit points from medals", Progression.CircuitPoints(g, s, 10) == 100);
+            var back = SaveGame.FromJson(SaveGame.ToJson(s));
+            Case("v2 save round-trips", back != null && Progression.Best(back, t1[2].Id) == Medal.Gold && back.BeatenChallengers.Contains(challenger.Id));
+            Case("v1 save discarded", SaveGame.FromJson("{\"Version\":1,\"Grudges\":[]}") == null);
+            Progression.Pending.Clear();
+            return ok;
+        }
+
         float MaxGrudge()
         {
             float max = 0f;
@@ -636,6 +745,8 @@ namespace Snowbound
                 case "lan": return LanHolds();
                 case "gates": return GatesHold();
                 case "chain": return _chainSeen;
+                case "stats": return (_statRule ??= StatRulesHold()) && _uberNameSeen && _uberNameOk;
+                case "progress": return _progressRule ??= ProgressionHolds();
                 case "showoff": return ShowoffHolds();
                 case "freeride": return FreerideHolds();
                 case "letters": return _letters >= TrickSystem.IgniteWord.Length && _letterBonusOk;

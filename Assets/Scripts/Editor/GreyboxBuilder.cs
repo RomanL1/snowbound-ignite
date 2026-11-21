@@ -9,17 +9,20 @@ using UnityEngine.Rendering.Universal;
 namespace Snowbound.EditorTools
 {
     /// <summary>
-    /// Deterministically generates the greybox course, materials, rider prefab and Greybox_Mountain scene.
+    /// Deterministically generates the greybox tracks (Tier 1, D5.1), materials, rider prefab, roster data and the
+    /// FrontEnd scene.
     /// Course frame: a parent tilted by <see cref="SlopeDeg"/>; local +Z downhill, slab top at local y = 0.
     /// </summary>
     public static class GreyboxBuilder
     {
-        public const string ScenePath = "Assets/Scenes/Greybox_Mountain.unity";
         const string MatDir = "Assets/Materials";
         const string MeshDir = "Assets/Meshes";
         const string PrefabPath = "Assets/Prefabs/Rider.prefab";
         const string TuningPath = "Assets/Settings/RiderTuning.asset";
         const string LayoutPath = "Assets/Settings/GreyboxCourse.asset";
+        const string GameDataPath = "Assets/Resources/GameData.asset";
+        const string RosterDir = "Assets/Settings/Roster";
+        public const string FrontEndPath = "Assets/Scenes/FrontEnd.unity";
 
         const float SlopeDeg = 14f;
         const float CourseLength = 1520f;  // finish line
@@ -28,10 +31,77 @@ namespace Snowbound.EditorTools
 
         static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
 
+        /// <summary>One generated track scene (D5.1). Kickers: size S / M / L, x and start z in the course frame.</summary>
+        class TrackSpec
+        {
+            public string Scene, LayoutPath;
+            public int TreeSeed = 7;
+            public (string name, float x, float z, char size)[] Kickers;
+            public (string name, float x, float y, float z, float length)[] Rails;
+            public (string name, float z0, float z1, SurfaceType type, string mat)[] Surfaces;
+            /// <summary>Hand-made first-time layout; null = generated from the kickers and rails.</summary>
+            public System.Func<CourseLayout> Layout;
+            public string ScenePath => $"Assets/Scenes/{Scene}.unity";
+        }
+
+        static readonly TrackSpec[] Tracks =
+        {
+            // t1-1 Summit Run: the original greybox course (D1.6, D1.9), unchanged.
+            new TrackSpec
+            {
+                Scene = "Greybox_Mountain", LayoutPath = LayoutPath, TreeSeed = 7, Layout = CreateGreyboxLayout,
+                Kickers = new[]
+                {
+                    ("Kicker_S1", 0f, 220f, 'S'), ("Kicker_S2", 6f, 370f, 'S'), ("Kicker_M1", -4f, 520f, 'M'),
+                    ("Kicker_M2", 4f, 680f, 'M'), ("Kicker_M3", -3f, 830f, 'M'), ("Kicker_L", 2f, 980f, 'L'),
+                    ("Kicker_M4", -5f, 1130f, 'M'), ("Kicker_L2", 3f, 1280f, 'L'), ("Kicker_L3", 0f, 1430f, 'L'),
+                },
+                Rails = new[] { ("Rail_A", -18f, 1.0f, 295f, 50f), ("Rail_B", 16f, 1.2f, 755f, 70f) },
+                Surfaces = new[] { ("Powder_Open", 545f, 665f, SurfaceType.Powder, "Powder"), ("Ice_KickerL", 900f, 978f, SurfaceType.Ice, "Ice") },
+            },
+            // t1-2 Ridge Run (Race): kickers swing side to side, ice before the first L, powder mid-course.
+            new TrackSpec
+            {
+                Scene = "Greybox_Ridge", LayoutPath = "Assets/Settings/RidgeCourse.asset", TreeSeed = 11,
+                Kickers = new[]
+                {
+                    ("Kicker_S1", 0f, 200f, 'S'), ("Kicker_M1", -6f, 340f, 'M'), ("Kicker_M2", 6f, 490f, 'M'),
+                    ("Kicker_L1", 0f, 640f, 'L'), ("Kicker_M3", -7f, 800f, 'M'), ("Kicker_M4", 7f, 950f, 'M'),
+                    ("Kicker_L2", -3f, 1100f, 'L'), ("Kicker_M5", 5f, 1250f, 'M'), ("Kicker_L3", 0f, 1400f, 'L'),
+                },
+                Rails = new[] { ("Rail_A", 16f, 1.0f, 420f, 60f), ("Rail_B", -17f, 1.2f, 1030f, 70f) },
+                Surfaces = new[] { ("Ice_KickerL1", 560f, 638f, SurfaceType.Ice, "Ice"), ("Powder_Mid", 860f, 940f, SurfaceType.Powder, "Powder") },
+            },
+            // t1-3 Big Air Park (Showoff): four L kickers and four rails, ice into the second L.
+            new TrackSpec
+            {
+                Scene = "Greybox_Park", LayoutPath = "Assets/Settings/ParkCourse.asset", TreeSeed = 23,
+                Kickers = new[]
+                {
+                    ("Kicker_S1", 0f, 200f, 'S'), ("Kicker_M1", -4f, 330f, 'M'), ("Kicker_L1", 3f, 470f, 'L'),
+                    ("Kicker_M2", -6f, 620f, 'M'), ("Kicker_L2", 0f, 760f, 'L'), ("Kicker_M3", 6f, 910f, 'M'),
+                    ("Kicker_L3", -2f, 1060f, 'L'), ("Kicker_M4", 4f, 1210f, 'M'), ("Kicker_L4", 0f, 1360f, 'L'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -17f, 1.0f, 280f, 50f), ("Rail_B", 17f, 1.2f, 560f, 60f),
+                    ("Rail_C", -16f, 1.2f, 1000f, 70f), ("Rail_D", 16f, 1.0f, 1300f, 50f),
+                },
+                Surfaces = new[] { ("Ice_KickerL2", 700f, 758f, SurfaceType.Ice, "Ice"), ("Powder_Park", 840f, 900f, SurfaceType.Powder, "Powder") },
+            },
+        };
+
+        static (float width, float length, float angle) KickerSize(char size) => size switch
+        {
+            'S' => (14f, 6f, 20f),
+            'M' => (16f, 9f, 25f),
+            _ => (20f, 12f, 30f),
+        };
+
         [MenuItem("Snowbound/Build Greybox Scene")]
         public static void Build()
         {
-            foreach (var d in new[] { MatDir, MeshDir, "Assets/Prefabs", "Assets/Scenes" })
+            foreach (var d in new[] { MatDir, MeshDir, "Assets/Prefabs", "Assets/Scenes", "Assets/Resources", RosterDir })
                 if (!AssetDatabase.IsValidFolder(d)) AssetDatabase.CreateFolder(Path.GetDirectoryName(d), Path.GetFileName(d));
 
             Mats.Clear();
@@ -80,9 +150,34 @@ namespace Snowbound.EditorTools
 
             var tuning = LoadOrCreate(TuningPath, () => ScriptableObject.CreateInstance<RiderTuning>());
             var riderPrefab = BuildRiderPrefab(physMat, trail, tuning);
+            LoadOrCreate(GameDataPath, CreateGameData);
             AssetDatabase.SaveAssets();
 
-            // ---------------------------------------------------------------- scene
+            var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(FrontEndPath, true) };
+            foreach (var spec in Tracks)
+            {
+                BuildTrack(spec, riderPrefab, wedge);
+                scenes.Add(new EditorBuildSettingsScene(spec.ScenePath, true));
+            }
+            BuildFrontEnd();
+            EditorBuildSettings.scenes = scenes.ToArray();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Snowbound] Greybox scene built: {FrontEndPath} + {Tracks.Length} tracks");
+        }
+
+        /// <summary>Front end scene (D5.10): camera, light and the menu.</summary>
+        static void BuildFrontEnd()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var cam = Camera.main;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.04f, 0.06f, 0.12f);
+            new GameObject("FrontEnd").AddComponent<FrontEndMenu>();
+            EditorSceneManager.SaveScene(scene, FrontEndPath);
+        }
+
+        static void BuildTrack(TrackSpec spec, GameObject riderPrefab, Mesh wedge)
+        {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             var cam = Camera.main;
             var sun = Object.FindAnyObjectByType<Light>();
@@ -128,8 +223,7 @@ namespace Snowbound.EditorTools
 
             // Surfaces (GDD §1.2). Overlays sit 5 mm proud of the slab so the ground probe hits them first; the step is
             // far below the board radius, so it never registers as a wall hit.
-            SurfacePatch("Powder_Open", ct, 545f, 665f, SurfaceType.Powder, "Powder");
-            SurfacePatch("Ice_KickerL", ct, 900f, 978f, SurfaceType.Ice, "Ice");
+            foreach (var s in spec.Surfaces) SurfacePatch(s.name, ct, s.z0, s.z1, s.type, s.mat);
 
             // Carving section 1: slalom gates.
             for (int i = 0; i < 6; i++)
@@ -139,22 +233,18 @@ namespace Snowbound.EditorTools
                 Gate(ct, new Vector3(x, 0, z), i % 2 == 0 ? "Gate" : "GateAlt");
             }
 
-            // Kickers (progressive), 150 m apart.
+            // Kickers.
             var lips = new List<float>();
-            lips.Add(Kicker("Kicker_S1", ct, wedge, new Vector3(0f, 0, 220f), 14f, 6f, 20f));
-            lips.Add(Kicker("Kicker_S2", ct, wedge, new Vector3(6f, 0, 370f), 14f, 6f, 20f));
-            lips.Add(Kicker("Kicker_M1", ct, wedge, new Vector3(-4f, 0, 520f), 16f, 9f, 25f));
-            lips.Add(Kicker("Kicker_M2", ct, wedge, new Vector3(4f, 0, 680f), 16f, 9f, 25f));
-            lips.Add(Kicker("Kicker_M3", ct, wedge, new Vector3(-3f, 0, 830f), 16f, 9f, 25f));
-            lips.Add(Kicker("Kicker_L", ct, wedge, new Vector3(2f, 0, 980f), 20f, 12f, 30f));
-            lips.Add(Kicker("Kicker_M4", ct, wedge, new Vector3(-5f, 0, 1130f), 16f, 9f, 25f));
-            lips.Add(Kicker("Kicker_L2", ct, wedge, new Vector3(3f, 0, 1280f), 20f, 12f, 30f));
-            lips.Add(Kicker("Kicker_L3", ct, wedge, new Vector3(0f, 0, 1430f), 20f, 12f, 30f));
+            foreach (var k in spec.Kickers)
+            {
+                var (w, l, a) = KickerSize(k.size);
+                lips.Add(Kicker(k.name, ct, wedge, new Vector3(k.x, 0, k.z), w, l, a));
+            }
             info.KickerLipsZ = lips.ToArray();
 
             // Mode content (D4.2-D4.4): data lives in the layout asset; CourseContent spawns it per mode at runtime.
             var content = course.AddComponent<CourseContent>();
-            content.Layout = LoadOrCreate(LayoutPath, CreateGreyboxLayout);
+            content.Layout = LoadOrCreate(spec.LayoutPath, spec.Layout ?? (() => GeneratedLayout(spec)));
             content.GateMaterial = Mats["Gate"];
             content.GateAltMaterial = Mats["GateAlt"];
             content.Ring2Material = Mats["Ring2"];
@@ -163,11 +253,10 @@ namespace Snowbound.EditorTools
             content.SnowflakeMaterial = Mats["Snowflake"];
 
             // Rails.
-            RailObj("Rail_A", ct, new Vector3(-18f, 1.0f, 295f), 50f);
-            RailObj("Rail_B", ct, new Vector3(16f, 1.2f, 755f), 70f);
+            foreach (var r in spec.Rails) RailObj(r.name, ct, new Vector3(r.x, r.y, r.z), r.length);
 
             // Trees line the edges.
-            var rnd = new System.Random(7);
+            var rnd = new System.Random(spec.TreeSeed);
             for (int i = 0; i < 110; i++)
             {
                 float side = i % 2 == 0 ? -1f : 1f;
@@ -185,7 +274,8 @@ namespace Snowbound.EditorTools
             Box("FinishBanner", ct, new Vector3(0, 8.5f, CourseLength), new Vector3(HalfWidth * 2f - 6f, 1.5f, 0.4f), "Finish", collider: false);
             Box("FinishLine", ct, new Vector3(0, 0.01f, CourseLength), new Vector3(HalfWidth * 2f, 0.02f, 1f), "Finish", collider: false);
 
-            // Riders.
+            // Rider bodies. Who rides them comes from the roster at runtime (Session.CastRiders); the ids, colours and AI
+            // values here are only the fallback without Resources/GameData.asset. Lanes stay with the body slot.
             var player = SpawnRider(riderPrefab, ct, new Vector3(0, 0.5f, 10f), "Player", "You", "RiderPlayer", true);
             var rivals = new List<RivalSystem>
             {
@@ -226,10 +316,69 @@ namespace Snowbound.EditorTools
             // Smoke-test harness (inert unless launched with -autopilot / -autoquit / -shot).
             new GameObject("AutoTestHarness").AddComponent<AutoTestHarness>().Player = player.gameObject;
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            AssetDatabase.SaveAssets();
-            Debug.Log($"[Snowbound] Greybox scene built: {ScenePath}");
+            EditorSceneManager.SaveScene(scene, spec.ScenePath);
+        }
+
+        /// <summary>
+        /// First-time layout for a generated track (same rules as the hand-made greybox one): a 40 m gate between each
+        /// pair of kickers, kept 15 m clear of rails; rings at the apex of a good pop (M lip+33 m / 13 m up, L lip+38 m /
+        /// 17.5 m up, rails 16 m past the end / 6.5 m up; D4.3); snowflakes over S kickers, rails and the edges.
+        /// </summary>
+        static CourseLayout GeneratedLayout(TrackSpec spec)
+        {
+            var l = ScriptableObject.CreateInstance<CourseLayout>();
+            var gates = new List<CourseLayout.Gate>();
+            var rings = new List<CourseLayout.Ring>();
+            var flakes = new List<CourseLayout.Snowflake>();
+
+            for (int i = 0; i + 1 < spec.Kickers.Length; i++)
+            {
+                var a = spec.Kickers[i];
+                var b = spec.Kickers[i + 1];
+                float lip = a.z + KickerSize(a.size).length;
+                float z = (lip + b.z) / 2f;
+                foreach (var r in spec.Rails)
+                {
+                    float r0 = r.z - r.length / 2f, r1 = r.z + r.length / 2f;
+                    if (z < r0 - 10f || z > r1 + 10f) continue;
+                    if (r1 + 15f < b.z - 10f) z = r1 + 15f;
+                    else if (r0 - 15f > lip + 10f) z = r0 - 15f;
+                    break;
+                }
+                float x = (a.x + b.x) / 2f + (i % 2 == 0 ? 6f : -6f);
+                // Coming off a rail just before the gate, its line must lie inside the gate (6 m from the edge).
+                foreach (var r in spec.Rails)
+                    if (r.z + r.length / 2f < z && r.z + r.length / 2f > z - 60f) x = Mathf.Clamp(x, r.x - 14f, r.x + 14f);
+                x = Mathf.Clamp(x, -10f, 10f);
+                gates.Add(new CourseLayout.Gate { Z = Mathf.Round(z), X = x, Width = 40f });
+            }
+
+            int m = 0, big = 0;
+            foreach (var k in spec.Kickers)
+            {
+                float lip = k.z + KickerSize(k.size).length;
+                if (k.size == 'S') { flakes.Add(new CourseLayout.Snowflake { Z = lip + 13f, X = k.x, Height = 4f }); continue; }
+                if (k.size == 'M') rings.Add(Ring(lip + 33f, k.x, 13f, m++ % 2 == 0 ? 2 : 3));
+                else rings.Add(Ring(lip + 38f, k.x, 17.5f, big++ % 2 == 0 ? 5 : 3));
+            }
+            int n = 0;
+            foreach (var r in spec.Rails)
+            {
+                rings.Add(Ring(r.z + r.length / 2f + 16f, r.x, 6.5f, n++ % 2 == 0 ? 2 : 3));
+                flakes.Add(new CourseLayout.Snowflake { Z = r.z, X = r.x, Height = r.y + 1.6f });
+            }
+            for (int i = 0; i < 4; i++)
+                flakes.Add(new CourseLayout.Snowflake { Z = 450f + i * 300f, X = (i % 2 == 0 ? 1f : -1f) * 29f, Height = 1.5f });
+
+            l.Gates = gates.ToArray();
+            l.Rings = rings.ToArray();
+            l.Snowflakes = flakes.ToArray();
+            return l;
+
+            static CourseLayout.Ring Ring(float z, float x, float h, int mult) => new CourseLayout.Ring
+            {
+                Z = z, X = x, Height = h, Multiplier = mult, Radius = mult >= 5 ? 1.75f : mult >= 3 ? 2.5f : 3.5f,
+            };
         }
 
         // -------------------------------------------------------------------- rider
@@ -385,6 +534,88 @@ namespace Snowbound.EditorTools
                 new CourseLayout.Ring { Z = z, X = x, Height = h, Radius = r, Multiplier = m };
             static CourseLayout.Snowflake F(float z, float x, float h) => new CourseLayout.Snowflake { Z = z, X = x, Height = h };
         }
+
+        // -------------------------------------------------------------------- roster (D5.2-D5.7)
+        /// <summary>
+        /// First-time roster, boards and World Circuit. After that the assets are the source of truth (tune them in the
+        /// Inspector); delete Resources/GameData.asset to regenerate. Rider and board assets are reused if present.
+        /// </summary>
+        static GameData CreateGameData()
+        {
+            var g = ScriptableObject.CreateInstance<GameData>();
+            g.Riders = new[]
+            {
+                //     id       colour                          spd edg trk tgh  skill aggr  tier  ubers / ignite uber
+                Rider("Kaito", new Color(0.55f, 0.25f, 0.95f), 6, 5, 6, 5, 0.5f, 0.3f, -1, "Thunder Lotus", "Board Helicopter", "Headspin Stall", "Kaito Kick"),
+                Rider("Mira", new Color(0.2f, 0.85f, 0.45f), 7, 6, 4, 5, 0.75f, 0.3f, -1, "Aurora Bloom", "Handstand Surf", "Mirage Spin", "Emerald Twist"),
+                Rider("Jax", new Color(1f, 0.8f, 0.1f), 5, 4, 5, 8, 0.6f, 0.6f, -1, "Big Rig Inferno", "Guitar Shred", "Jackhammer", "Crowd Surf"),
+                Rider("Sora", new Color(0.15f, 0.8f, 0.95f), 5, 8, 6, 3, 0.7f, 0.2f, -1, "Stratosphere", "Sky Walk", "Cloud Ballet", "Feather Drop"),
+                Rider("Rook", new Color(1f, 0.45f, 0.1f), 6, 4, 4, 8, 0.55f, 0.8f, -1, "Siege Breaker", "Wrecking Ball", "Castle Crush", "Iron Cartwheel"),
+                Rider("Nova", new Color(1f, 0.3f, 0.75f), 4, 5, 9, 4, 0.65f, 0.4f, -1, "Big Bang", "Supernova Spin", "Star Split", "Orbit Flip", "Comet Tail"),
+                Rider("Blaze", new Color(1f, 0.2f, 0.05f), 8, 5, 6, 5, 0.8f, 0.6f, 0, "Solar Flare", "Phoenix Flip", "Wildfire Method", "Ember Twirl"),
+                Rider("Frost", new Color(0.85f, 0.95f, 1f), 5, 9, 6, 4, 0.85f, 0.4f, 1, "Absolute Zero", "Glacier Slide", "Snow Angel", "Ice Sculpture"),
+                Rider("Volt", new Color(0.7f, 1f, 0.2f), 6, 5, 9, 4, 0.85f, 0.5f, 2, "Overload", "Lightning Rod", "Static Spin", "Circuit Breaker"),
+                Rider("Onyx", new Color(0.22f, 0.22f, 0.28f), 6, 5, 4, 9, 0.9f, 0.7f, 3, "Event Horizon", "Black Hole", "Obsidian Roll", "Eclipse"),
+            };
+            g.Boards = new[]
+            {
+                Board("standard", "Standard", new Color(0.1f, 0.85f, 0.95f), 0, 0, 0, 0, -1),
+                Board("iceblade", "Ice Blade", new Color(0.7f, 0.9f, 1f), 0, 2, -1, 0, 0),
+                Board("rocket", "Rocket", new Color(1f, 0.2f, 0.15f), 2, -1, 0, 0, 1),
+                Board("spindeck", "Spin Deck", new Color(0.6f, 0.3f, 1f), 0, 0, 2, -1, 2),
+                Board("tank", "Tank", new Color(0.45f, 0.5f, 0.3f), -1, 0, 0, 2, 3),
+            };
+            // Tier 1 runs the three greybox tracks; tiers 2-4 reuse them as placeholders until Phase 7 (D5.1).
+            string[] scenes = { Tracks[0].Scene, Tracks[1].Scene, Tracks[2].Scene };
+            g.Tiers = new[]
+            {
+                Tier("Summit Peaks", 1, scenes, false, "Summit Run", "Ridge Run", "Big Air Park"),
+                Tier("Glacier Cavern", 2, scenes, true, "Ice Shelf", "Crevasse Dash", "Frozen Falls Park"),
+                Tier("Neon Timberline", 3, scenes, true, "Pine Circuit", "Lumber Line", "Neon Park"),
+                Tier("Meltdown Caldera", 4, scenes, true, "Lava Chute", "Ash Run", "Caldera Park"),
+            };
+            return g;
+
+            static TierDef Tier(string name, int n, string[] scenes, bool placeholder, string race1, string race2, string showoff) => new TierDef
+            {
+                Name = name,
+                Tracks = new[]
+                {
+                    new TrackDef { Id = $"t{n}-1", Name = race1, Scene = scenes[0], Rules = GameMode.Race, Placeholder = placeholder },
+                    new TrackDef { Id = $"t{n}-2", Name = race2, Scene = scenes[1], Rules = GameMode.Race, Placeholder = placeholder },
+                    new TrackDef { Id = $"t{n}-3", Name = showoff, Scene = scenes[2], Rules = GameMode.Showoff, Placeholder = placeholder },
+                },
+            };
+        }
+
+        static RiderDef Rider(string id, Color color, int spd, int edg, int trk, int tgh, float skill, float aggression, int tier,
+            string ignite, params string[] ubers) =>
+            LoadOrCreate($"{RosterDir}/Rider_{id}.asset", () =>
+            {
+                var r = ScriptableObject.CreateInstance<RiderDef>();
+                r.Id = id;
+                r.DisplayName = id;
+                r.Color = color;
+                r.Speed = spd; r.Edging = edg; r.Trick = trk; r.Toughness = tgh;
+                r.Skill = skill;
+                r.Aggression = aggression;
+                r.ChallengerTier = tier;
+                r.UberNames = ubers;
+                r.IgniteUberName = ignite;
+                return r;
+            });
+
+        static BoardDef Board(string id, string name, Color color, int spd, int edg, int trk, int tgh, int tier) =>
+            LoadOrCreate($"{RosterDir}/Board_{id}.asset", () =>
+            {
+                var b = ScriptableObject.CreateInstance<BoardDef>();
+                b.Id = id;
+                b.DisplayName = name;
+                b.Color = color;
+                b.Speed = spd; b.Edging = edg; b.Trick = trk; b.Toughness = tgh;
+                b.RewardTier = tier;
+                return b;
+            });
 
         // -------------------------------------------------------------------- course pieces
         static float Kicker(string name, Transform course, Mesh wedge, Vector3 start, float width, float length, float angleDeg)

@@ -17,6 +17,6 @@ if ! grep -q "Greybox scene built" scene.log; then
   echo "Scene build failed (see scene.log)" >&2
   exit 1
 fi
-echo "Scene regenerated: Assets/Scenes/Greybox_Mountain.unity"
+echo "Scenes regenerated: FrontEnd + Greybox_Mountain, Greybox_Ridge, Greybox_Park"
 
 exec scripts/build.sh
