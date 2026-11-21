@@ -22,6 +22,8 @@ namespace Snowbound.EditorTools
         const string LayoutPath = "Assets/Settings/GreyboxCourse.asset";
         const string GameDataPath = "Assets/Resources/GameData.asset";
         const string RosterDir = "Assets/Settings/Roster";
+        const string ThemeDir = "Assets/Settings/Themes";
+        const string StylizedShader = "Snowbound/Stylized";
         public const string FrontEndPath = "Assets/Scenes/FrontEnd.unity";
 
         const float SlopeDeg = 14f;
@@ -30,6 +32,9 @@ namespace Snowbound.EditorTools
         const float HalfWidth = 45f;
 
         static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
+        static MountainTheme _summit;
+        static Material _sky;
+        static Mesh _pine;
 
         /// <summary>One generated track scene (D5.1). Kickers: size S / M / L, x and start z in the course frame.</summary>
         class TrackSpec
@@ -101,12 +106,10 @@ namespace Snowbound.EditorTools
         [MenuItem("Snowbound/Build Greybox Scene")]
         public static void Build()
         {
-            foreach (var d in new[] { MatDir, MeshDir, "Assets/Prefabs", "Assets/Scenes", "Assets/Resources", RosterDir })
+            foreach (var d in new[] { MatDir, MeshDir, "Assets/Prefabs", "Assets/Scenes", "Assets/Resources", RosterDir, ThemeDir })
                 if (!AssetDatabase.IsValidFolder(d)) AssetDatabase.CreateFolder(Path.GetDirectoryName(d), Path.GetFileName(d));
 
             Mats.Clear();
-            Mat("Snow", new Color(0.93f, 0.96f, 1f), 0.35f);
-            Mat("SnowShade", new Color(0.78f, 0.86f, 0.96f), 0.2f);
             Mat("Kicker", new Color(1f, 0.55f, 0.15f), 0.3f);
             Mat("KickerLip", new Color(1f, 0.2f, 0.1f), 0.3f);
             Mat("Rail", new Color(0.95f, 0.85f, 0.15f), 0.8f, 0.9f);
@@ -114,14 +117,11 @@ namespace Snowbound.EditorTools
             Mat("Gate", new Color(0.1f, 0.65f, 1f), 0.4f);
             Mat("GateAlt", new Color(1f, 0.15f, 0.35f), 0.4f);
             Mat("Trunk", new Color(0.35f, 0.24f, 0.16f), 0.1f);
-            Mat("Pine", new Color(0.12f, 0.36f, 0.3f), 0.1f);
             Mat("Finish", new Color(1f, 0.3f, 0.1f), 0.3f);
             Mat("Ring2", new Color(0.3f, 0.8f, 1f), 0.6f);
             Mat("Ring3", new Color(1f, 0.85f, 0.15f), 0.6f);
             Mat("Ring5", new Color(1f, 0.35f, 0.05f), 0.6f);
             Mat("Snowflake", new Color(1f, 0.82f, 0.25f), 0.9f, 0.8f);
-            Mat("Wall", new Color(0.62f, 0.72f, 0.86f), 0.1f);
-            Mat("Powder", new Color(1f, 1f, 1f), 0.05f);
             Mat("Ice", new Color(0.55f, 0.82f, 1f), 0.95f, 0.1f);
             Mat("RiderPlayer", new Color(0.95f, 0.18f, 0.2f), 0.4f);
             Mat("RiderKaito", new Color(0.55f, 0.25f, 0.95f), 0.4f);
@@ -135,6 +135,11 @@ namespace Snowbound.EditorTools
             board.EnableKeyword("_EMISSION");
             board.SetColor("_EmissionColor", Color.black);
             board.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            // Phase 7 art (D7.1): stylized snow, scenery and sky from the mountain theme.
+            _summit = LoadOrCreate($"{ThemeDir}/SummitPeaks.asset", () => ScriptableObject.CreateInstance<MountainTheme>());
+            ThemeMaterials(_summit);
+            _pine = PineMesh(_summit);
+
             var trail = LoadOrCreate($"{MatDir}/Trail.mat", () => new Material(Shader.Find("Sprites/Default")));
             trail.shader = Shader.Find("Sprites/Default");
             EditorUtility.SetDirty(trail);
@@ -182,18 +187,22 @@ namespace Snowbound.EditorTools
             var cam = Camera.main;
             var sun = Object.FindAnyObjectByType<Light>();
 
-            sun.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
-            sun.intensity = 1.6f;
-            sun.color = new Color(1f, 0.96f, 0.9f);
+            var theme = _summit;
+            sun.transform.rotation = Quaternion.Euler(theme.SunEuler);
+            sun.intensity = theme.SunIntensity;
+            sun.color = theme.SunColor;
             sun.shadows = LightShadows.Soft;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0035f;
-            RenderSettings.fogColor = new Color(0.75f, 0.84f, 0.95f);
+            RenderSettings.fogDensity = theme.FogDensity;
+            RenderSettings.fogColor = theme.FogColor;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.9f);
-            RenderSettings.ambientEquatorColor = new Color(0.7f, 0.76f, 0.85f);
-            RenderSettings.ambientGroundColor = new Color(0.5f, 0.52f, 0.6f);
+            RenderSettings.ambientSkyColor = theme.AmbientSky;
+            RenderSettings.ambientEquatorColor = theme.AmbientEquator;
+            RenderSettings.ambientGroundColor = theme.AmbientGround;
+            _sky.SetVector("_SunDir", -sun.transform.forward);
+            RenderSettings.skybox = _sky;
+            RenderSettings.sun = sun;
             Lightmapping.bakedGI = false;
             Lightmapping.realtimeGI = false;
 
@@ -215,10 +224,21 @@ namespace Snowbound.EditorTools
 
             // Start deck + slab + walls.
             Box("Slab", ct, new Vector3(0, -1f, SlabLength / 2f - 30f), new Vector3(HalfWidth * 2f, 2f, SlabLength), "Snow");
-            Box("WallL", ct, new Vector3(-HalfWidth - 1f, 1.5f, SlabLength / 2f - 30f), new Vector3(2f, 5f, SlabLength), "Wall");
-            Box("WallR", ct, new Vector3(HalfWidth + 1f, 1.5f, SlabLength / 2f - 30f), new Vector3(2f, 5f, SlabLength), "Wall");
-            Box("BackWall", ct, new Vector3(0, 2.5f, -31f), new Vector3(HalfWidth * 2f + 4f, 7f, 2f), "Wall");
-            Box("EndWall", ct, new Vector3(0, 3f, SlabLength - 29f), new Vector3(HalfWidth * 2f + 4f, 8f, 2f), "Wall");
+            // Walls stay as invisible colliders; the scenery banks are what the player sees (D7.1).
+            Box("WallL", ct, new Vector3(-HalfWidth - 1f, 1.5f, SlabLength / 2f - 30f), new Vector3(2f, 5f, SlabLength), null);
+            Box("WallR", ct, new Vector3(HalfWidth + 1f, 1.5f, SlabLength / 2f - 30f), new Vector3(2f, 5f, SlabLength), null);
+            Box("BackWall", ct, new Vector3(0, 2.5f, -31f), new Vector3(HalfWidth * 2f + 4f, 7f, 2f), null);
+            Box("EndWall", ct, new Vector3(0, 3f, SlabLength - 29f), new Vector3(HalfWidth * 2f + 4f, 8f, 2f), null);
+            var scenery = course.AddComponent<MountainScenery>();
+            scenery.Theme = theme;
+            scenery.Seed = spec.TreeSeed;
+            scenery.SlabStart = -30f;
+            scenery.SlabEnd = SlabLength - 30f;
+            scenery.HalfWidth = HalfWidth;
+            scenery.CourseLength = CourseLength;
+            scenery.TerrainMaterial = Mats["Terrain"];
+            scenery.PineMaterial = Mats["PineStylized"];
+            scenery.PeakMaterial = Mats["Peaks"];
             Box("StartLine", ct, new Vector3(0, 0.01f, 14f), new Vector3(HalfWidth * 2f, 0.02f, 0.6f), "Gate", collider: false);
 
             // Surfaces (GDD §1.2). Overlays sit 5 mm proud of the slab so the ground probe hits them first; the step is
@@ -293,7 +313,7 @@ namespace Snowbound.EditorTools
             gm.Rivals = rivals;
 
             // Camera.
-            cam.farClipPlane = 1500f;
+            cam.farClipPlane = 2600f; // distant peaks sit up to ~2 km out
             cam.nearClipPlane = 0.1f;
             cam.fieldOfView = 65f;
             cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
@@ -669,11 +689,13 @@ namespace Snowbound.EditorTools
             root.localPosition = pos;
             root.localRotation = Quaternion.Inverse(course.rotation); // stand upright in world space
             root.localScale = Vector3.one * scale;
+            root.gameObject.isStatic = true;
+            root.gameObject.AddComponent<MeshFilter>().sharedMesh = _pine;
+            root.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Mats["PineStylized"];
+            // The trunk keeps its collider (same size as the greybox one); the pine mesh is what shows.
             var trunk = Prim(PrimitiveType.Cylinder, "Trunk", root, new Vector3(0, 1f, 0), new Vector3(0.5f, 1f, 0.5f), "Trunk", keepCollider: true);
+            Object.DestroyImmediate(trunk.GetComponent<MeshRenderer>());
             trunk.isStatic = true;
-            for (int i = 0; i < 3; i++)
-                Prim(PrimitiveType.Cube, $"Pine{i}", root, new Vector3(0, 2.6f + i * 1.3f, 0), new Vector3(3f - i * 0.8f, 1.4f, 3f - i * 0.8f), "Pine",
-                    Quaternion.Euler(0, 45f * i, 0)).isStatic = true;
         }
 
         static GameObject Box(string name, Transform parent, Vector3 localPos, Vector3 scale, string mat, Quaternion? rot = null, bool collider = true)
@@ -702,6 +724,66 @@ namespace Snowbound.EditorTools
             go.GetComponent<Renderer>().sharedMaterial = Mats[mat];
             if (!keepCollider) Object.DestroyImmediate(go.GetComponent<Collider>());
             return go;
+        }
+
+        // -------------------------------------------------------------------- art (Phase 7)
+        /// <summary>Stylized materials and the sky for one mountain theme (D7.1, D7.4).</summary>
+        static void ThemeMaterials(MountainTheme t)
+        {
+            StyMat("Snow", t.Snow * 0.9f, t.SnowShade, m => { m.SetFloat("_GrainStrength", 0.1f); m.SetFloat("_GrainScale", 0.05f); m.SetFloat("_Sparkle", 0.8f); });
+            StyMat("Powder", Color.white, t.SnowShade, m => { m.SetFloat("_GrainStrength", 0.14f); m.SetFloat("_GrainScale", 0.35f); m.SetFloat("_Sparkle", 1.2f); m.SetFloat("_SparkleDensity", 9f); });
+            StyMat("Terrain", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_Sparkle", 0.5f); });
+            StyMat("PineStylized", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_RampSoftness", 0.35f); });
+            StyMat("Peaks", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_FogScale", 0.3f); m.SetFloat("_RimStrength", 0f); });
+
+            _sky = LoadOrCreate($"{MatDir}/Sky_{t.name}.mat", () => new Material(Shader.Find("Snowbound/Sky")));
+            _sky.shader = Shader.Find("Snowbound/Sky");
+            _sky.SetColor("_TopColor", t.SkyTop);
+            _sky.SetColor("_HorizonColor", t.SkyHorizon);
+            _sky.SetColor("_BottomColor", t.SkyBelow);
+            _sky.SetColor("_SunColor", t.SunColor);
+            _sky.SetColor("_CloudColor", t.CloudColor);
+            _sky.SetFloat("_CloudAmount", t.CloudAmount);
+            EditorUtility.SetDirty(_sky);
+        }
+
+        static Material StyMat(string name, Color color, Color shade, System.Action<Material> setup)
+        {
+            var shader = Shader.Find(StylizedShader);
+            var m = LoadOrCreate($"{MatDir}/{name}.mat", () => new Material(shader));
+            m.shader = shader;
+            m.SetColor("_BaseColor", color);
+            m.SetColor("_ShadeColor", shade);
+            m.enableInstancing = true;
+            m.SetFloat("_AmbientStrength", 0.6f);
+            setup(m);
+            EditorUtility.SetDirty(m);
+            Mats[name] = m;
+            return m;
+        }
+
+        /// <summary>The edge-tree pine (same generator as the scenery forest), saved as a mesh asset.</summary>
+        static Mesh PineMesh(MountainTheme theme)
+        {
+            var md = new MountainScenery.MeshData();
+            MountainScenery.AddPine(md, Matrix4x4.identity, theme, new System.Random(1));
+            var built = md.ToMesh("Pine");
+            string path = $"{MeshDir}/Pine.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = "Pine" };
+                AssetDatabase.CreateAsset(mesh, path);
+            }
+            mesh.Clear();
+            mesh.SetVertices(built.vertices);
+            mesh.SetColors(built.colors);
+            mesh.SetNormals(built.normals);
+            mesh.SetTriangles(built.triangles, 0);
+            mesh.RecalculateBounds();
+            Object.DestroyImmediate(built);
+            EditorUtility.SetDirty(mesh);
+            return mesh;
         }
 
         // -------------------------------------------------------------------- assets

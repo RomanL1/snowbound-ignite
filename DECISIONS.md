@@ -333,3 +333,18 @@ Implementation choices made without an explicit owner call. Change them here if 
   Gold. Resolves D5.8.
 - **D7.8 Exit criteria.** All 4 mountains × 3 tracks are real (no placeholder scenes), each passes the headless checks
   and a playtest, and riders have their final poses, ubers and outfits.
+
+### Phase 7 interpretations
+
+- **Scenery is generated on load, not saved.** `MountainScenery` (on the Course object) builds the banks, ridges,
+  forest and peaks from the track's seed and `MountainTheme` when the scene loads, so the repo carries no large mesh
+  assets. It has no colliders; the slab, invisible walls and edge-tree trunks stay the gameplay geometry. It skips
+  itself without a GPU, so headless checks run unchanged.
+- **Walls are invisible.** The side, back and end walls keep their colliders but lose their renderers; the snow berm
+  of the scenery shows where the run ends.
+- **Themes are assets.** `Assets/Settings/Themes/<Mountain>.asset` holds the sun, sky, fog, ambient and scenery
+  palette. The builder bakes lighting, fog and sky into the scenes; tune the asset, then rebuild the scenes.
+- **Linear vertex colours.** The palette is authored in sRGB like material colours and converted to linear before it
+  goes into the vertex colours.
+- **Track preview.** `TrackPreview` renders each track from four views headless (GPU, no window), the track-art
+  counterpart of `RiderPreview`.

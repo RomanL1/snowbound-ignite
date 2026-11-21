@@ -76,6 +76,21 @@ $UNITY -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.Ride
 Poses are built in `RiderPreview.Poses()` and applied through `RiderVisual.SnapPose`. When you add a pose state to
 `RiderVisual.PoseInput`, add a preview row for it.
 
+### Track preview (same exception)
+
+To check track art (Phase 7), render each track scene from four fixed views (start, beside a kicker, aerial, back
+from the finish). Scenery is generated on load, so the preview builds it in edit mode first.
+
+```bash
+# Every track scene in the build -> Builds/Preview/Tracks/<Scene>_<view>.png + <Scene>_sheet.png
+$UNITY -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.TrackPreview.Render -logFile "$PWD/preview.log"
+
+# Only some scenes
+$UNITY -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.TrackPreview.Render -scenes "Greybox_Ridge" -logFile "$PWD/preview.log"
+```
+
+`MountainScenery` skips itself without a GPU, so `-nographics` checks never exercise it; use the track preview for that.
+
 Unity refuses to open the project while the Editor already has it open. If that happens, ask the user to close the
 Editor rather than working around it.
 

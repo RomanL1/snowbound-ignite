@@ -181,7 +181,10 @@ boost colours, split gaps, radar order, sprites and surface sounds).
 
 ## Phase 7 — Content & art (open-ended, 6–10 weeks)
 
-- ⬜ **Mountain 1 — Summit Peaks** (2 races + 1 showoff, final greybox → art pass).
+- 🟡 **Mountain 1 — Summit Peaks** (2 races + 1 showoff, final greybox → art pass). *Scenery and mood done: stylized
+  toon-ramp shader, gradient sky with sun and clouds, bright-midday `MountainTheme`, faceted snow banks and rock ridges,
+  pine forest and distant peaks generated on load (visual only), pine edge trees. Still to do: kickers, rails, gates
+  and finish art; fire shaders (D6.9); the race shortcut (D7.5); playtest.*
 - ⬜ **Mountains 2–4** (Glacier Cavern, Neon Timberline, Meltdown Caldera). Each with its own surface mix, lighting, and ambient palette.
 - ⬜ **Rider art and animation.** Board pose states, tuck, carve lean, grab poses, uber animations (3–4 Tier-1 per rider).
 - ✅ **Roster.** Settled by D5.2: 6 starters + 4 rival challengers.
