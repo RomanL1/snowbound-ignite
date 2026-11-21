@@ -52,7 +52,7 @@ namespace Snowbound
             ApplyVolume(step);
         }
 
-        public static void ApplyVolume(int step) => AudioListener.volume = step / (float)VolumeSteps;
+        public static void ApplyVolume(int step) => AudioMix.SetGain(AudioMix.MasterParam, step / (float)VolumeSteps);
 
         // ---------------------------------------------------------------- audio mix (on top of master volume)
         public enum Channel { Music, Rider, Rivals }

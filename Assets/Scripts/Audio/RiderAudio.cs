@@ -4,6 +4,8 @@ namespace Snowbound
 {
     /// <summary>
     /// Rider sound: speed-driven wind/carve/grind/boost loops plus one-shots on board, trick and boost events.
+    /// The carve loop follows the surface underfoot (D6.1): packed snow, powder hush or ice scrape, crossfaded.
+    /// Mixer routing (D6.2): wind on Wind, board and grab sounds on Foley, everything else on SFX.
     /// The player hears itself in 2D and gets trick/combo/IGNITE cues; rivals are 3D and only make physical sounds.
     /// Read-only consumer: subscribes to events, never changes gameplay state.
     /// </summary>
@@ -17,7 +19,8 @@ namespace Snowbound
         BoostManager _boost;
         TrickSystem _tricks;
         RivalSystem _rival;
-        AudioSource _oneShot, _wind, _carve, _grind, _boostLoop;
+        AudioSource _oneShot, _foley, _wind, _carve, _powder, _ice, _grind, _boostLoop;
+        bool _grabbing;
 
         public bool IsPlayer { get; private set; }
 
@@ -29,16 +32,20 @@ namespace Snowbound
             _rival = GetComponent<RivalSystem>();
             IsPlayer = _rival != null && _rival.IsPlayer;
 
-            _oneShot = NewSource(null);
-            _wind = NewSource(SfxSynth.WindLoop);
-            _carve = NewSource(SfxSynth.CarveLoop);
-            _grind = NewSource(SfxSynth.GrindLoop);
-            _boostLoop = NewSource(SfxSynth.BoostLoop);
+            _oneShot = NewSource(null, AudioMix.Sfx);
+            _foley = NewSource(null, AudioMix.Foley);
+            _wind = NewSource(SfxSynth.WindLoop, AudioMix.Wind);
+            _carve = NewSource(SfxSynth.CarveLoop, AudioMix.Foley);
+            _powder = NewSource(SfxSynth.PowderLoop, AudioMix.Foley);
+            _ice = NewSource(SfxSynth.IceLoop, AudioMix.Foley);
+            _grind = NewSource(SfxSynth.GrindLoop, AudioMix.Foley);
+            _boostLoop = NewSource(SfxSynth.BoostLoop, AudioMix.Sfx);
         }
 
-        AudioSource NewSource(AudioClip loop)
+        AudioSource NewSource(AudioClip loop, UnityEngine.Audio.AudioMixerGroup group)
         {
             var s = gameObject.AddComponent<AudioSource>();
+            s.outputAudioMixerGroup = group;
             s.playOnAwake = false;
             s.spatialBlend = IsPlayer ? 0f : 1f;
             s.rolloffMode = AudioRolloffMode.Linear;
@@ -108,23 +115,26 @@ namespace Snowbound
                 _boost.OnIgnite -= HandleIgnite;
                 _boost.OnUberStateChanged -= HandleUberState;
             }
-            foreach (var s in new[] { _wind, _carve, _grind, _boostLoop }) if (s != null) s.volume = 0f;
+            foreach (var s in new[] { _wind, _carve, _powder, _ice, _grind, _boostLoop }) if (s != null) s.volume = 0f;
         }
 
         // Settings mix: own rider vs rivals (GameSettings audio page).
         float Gain => Volume * GameSettings.ChannelGain(IsPlayer ? GameSettings.Channel.Rider : GameSettings.Channel.Rivals);
 
         void Play(AudioClip clip, float volume = 1f) => _oneShot.PlayOneShot(clip, volume * Gain);
+        void PlayFoley(AudioClip clip, float volume = 1f) => _foley.PlayOneShot(clip, volume * Gain);
 
-        void HandlePop(float chargeMul) => Play(SfxSynth.Pop, Mathf.Lerp(0.6f, 1f, Mathf.InverseLerp(1f, 3f, chargeMul)));
+        void HandlePop(float chargeMul) => PlayFoley(SfxSynth.Pop, Mathf.Lerp(0.6f, 1f, Mathf.InverseLerp(1f, 3f, chargeMul)));
         void HandleLand(LandingInfo info)
         {
             float hard = Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(0.2f, 1.5f, info.AirTime));
-            Play(info.Clean ? SfxSynth.Land : SfxSynth.LandSloppy, hard);
+            PlayFoley(info.Clean ? SfxSynth.Land : SfxSynth.LandSloppy, hard);
+            if (info.Surface == SurfaceType.Powder) PlayFoley(SfxSynth.PowderLand, hard);
+            else if (info.Surface == SurfaceType.Ice) PlayFoley(SfxSynth.IceLand, hard);
         }
-        void HandleBail() => Play(SfxSynth.Bail);
-        void HandleHit(Vector3 _) => Play(SfxSynth.Hit);
-        void HandleGrindStart(Rail _) => Play(SfxSynth.RailClank, 0.8f);
+        void HandleBail() => PlayFoley(SfxSynth.Bail);
+        void HandleHit(Vector3 _) => PlayFoley(SfxSynth.Hit);
+        void HandleGrindStart(Rail _) => PlayFoley(SfxSynth.RailClank, 0.8f);
         void HandleShoveLanded(RivalSystem _) => Play(SfxSynth.Hit, 0.7f);
         void HandleTrick(string _, int __) => Play(SfxSynth.TrickChime, 0.6f);
         void HandleBanked(int _) => Play(SfxSynth.ComboBanked, 0.7f);
@@ -145,7 +155,15 @@ namespace Snowbound
 
             Fade(_wind, (0.05f + 0.55f * speed01 * speed01 + (airborne ? 0.15f : 0f)) * 0.6f, 0.7f + 0.8f * speed01);
             float carve = grounded ? speed01 * (0.35f + 0.65f * steer) + (_board.IsBraking ? 0.4f * speed01 : 0f) : 0f;
-            Fade(_carve, carve * 0.7f, 0.8f + 0.5f * speed01);
+            var surface = _board.Surface;
+            Fade(_carve, surface == SurfaceType.PackedSnow ? carve * 0.7f : 0f, 0.8f + 0.5f * speed01);
+            Fade(_powder, surface == SurfaceType.Powder ? (0.25f * speed01 + carve) * 0.6f : 0f, 0.85f + 0.3f * speed01);
+            Fade(_ice, surface == SurfaceType.Ice ? (0.3f * speed01 + carve) * 0.55f : 0f, 0.9f + 0.4f * speed01);
+
+            // Grab foley: a cloth/board rustle each time a grab starts in the air.
+            bool grab = airborne && _board.CurrentInput.GrabHeld;
+            if (grab && !_grabbing) PlayFoley(SfxSynth.GrabRustle, 0.7f);
+            _grabbing = grab;
             Fade(_grind, state == RiderState.Grinding ? 0.5f : 0f, 0.9f + 0.3f * speed01);
 
             bool ignite = _boost != null && _boost.IgniteActive;

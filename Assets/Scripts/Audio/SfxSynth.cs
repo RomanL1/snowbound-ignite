@@ -16,7 +16,7 @@ namespace Snowbound
         static readonly float[] Pentatonic = { 523.25f, 587.33f, 659.25f, 783.99f, 880f, 1046.5f };
 
         static AudioClip _pop, _land, _landSloppy, _bail, _hit, _clank, _chime, _bank, _lost, _ignite, _uberRise,
-            _uberState, _beep, _go, _finish, _wind, _carve, _grind, _boost;
+            _uberState, _beep, _go, _finish, _wind, _carve, _grind, _boost, _powder, _ice, _powderLand, _iceLand, _grab;
         static AudioClip[] _letters;
 
         // ---------------------------------------------------------------- one-shots
@@ -26,6 +26,9 @@ namespace Snowbound
         public static AudioClip Bail => _bail ??= Make("sfx_bail", 0.9f, Bail_);
         public static AudioClip Hit => _hit ??= Make("sfx_hit", 0.25f, Hit_);
         public static AudioClip RailClank => _clank ??= Make("sfx_clank", 0.45f, Clank_);
+        public static AudioClip PowderLand => _powderLand ??= Make("sfx_powder_land", 0.6f, PowderLand_);
+        public static AudioClip IceLand => _iceLand ??= Make("sfx_ice_land", 0.4f, IceLand_);
+        public static AudioClip GrabRustle => _grab ??= Make("sfx_grab", 0.3f, Grab_);
         public static AudioClip TrickChime => _chime ??= Make("sfx_chime", 0.4f, Notes(0.11f, 0.3f, 1046.5f, 1318.5f));
         public static AudioClip ComboBanked => _bank ??= Make("sfx_bank", 0.55f, Notes(0.07f, 0.3f, 659.25f, 783.99f, 1046.5f, 1318.5f));
         public static AudioClip ComboLost => _lost ??= Make("sfx_lost", 0.5f, Notes(0.14f, 0.3f, 392f, 311.13f));
@@ -47,6 +50,8 @@ namespace Snowbound
         // ---------------------------------------------------------------- loops (seamless)
         public static AudioClip WindLoop => _wind ??= MakeLoop("sfx_wind", 2f, Wind_);
         public static AudioClip CarveLoop => _carve ??= MakeLoop("sfx_carve", 2f, Carve_);
+        public static AudioClip PowderLoop => _powder ??= MakeLoop("sfx_powder", 2f, Powder_);
+        public static AudioClip IceLoop => _ice ??= MakeLoop("sfx_ice", 1f, Ice_);
         public static AudioClip GrindLoop => _grind ??= MakeLoop("sfx_grind", 1f, Grind_);
         public static AudioClip BoostLoop => _boost ??= MakeLoop("sfx_boost", 1f, Boost_);
 
@@ -122,16 +127,68 @@ namespace Snowbound
             return t => { float x = n(); return (hi.Run(x) - lo.Run(x)) * 1.1f * (0.85f + 0.15f * Mathf.Sin(Tau * 3f * t)); };
         }
 
+        // Rail grind: metal scrape and ring plus irregular clatter (edges knocking on the rail), D6.1.
         static Func<float, float> Grind_()
         {
             var n = Noise(); var lo = new OnePole(0.15f); var hi = new OnePole(0.6f);
+            // clatter hits at fixed, uneven times so the 1 s loop doesn't sound metronomic
+            float[] hits = { 0.07f, 0.19f, 0.26f, 0.44f, 0.58f, 0.63f, 0.81f, 0.92f };
             return t =>
             {
                 float x = n();
                 float scrape = (hi.Run(x) - lo.Run(x)) * 0.8f;
                 float ring = Mathf.Sin(Tau * 1310f * t) * 0.12f + Mathf.Sin(Tau * 2270f * t) * 0.06f;
-                return (scrape + ring) * (0.8f + 0.2f * Mathf.Sin(Tau * 22f * t));
+                float clatter = 0f;
+                float lt = t - Mathf.Floor(t);
+                foreach (float h in hits)
+                {
+                    float d = lt - h;
+                    if (d >= 0f && d < 0.05f) clatter += Mathf.Sin(Tau * 3150f * d) * Decay(d, 0.008f);
+                }
+                return (scrape + ring) * (0.8f + 0.2f * Mathf.Sin(Tau * 22f * t)) + clatter * 0.25f;
             };
+        }
+
+        // Powder: soft, low, breathy hush with slow swells (board planing through deep snow).
+        static Func<float, float> Powder_()
+        {
+            var n = Noise(); var lp = new OnePole(0.012f); var lp2 = new OnePole(0.05f);
+            return t => (lp.Run(n()) * 5f + lp2.Run(n()) * 0.6f) * (0.7f + 0.3f * Mathf.Sin(Tau * 1f * t));
+        }
+
+        // Blue ice: thin, high, gritty scrape with a resonant chatter (edge skipping over ice).
+        static Func<float, float> Ice_()
+        {
+            var n = Noise(); var lo = new OnePole(0.45f); var hi = new OnePole(0.95f);
+            return t =>
+            {
+                float x = n();
+                float hiss = (hi.Run(x) - lo.Run(x)) * 1.3f;
+                float chatter = 0.6f + 0.4f * Mathf.Abs(Mathf.Sin(Tau * 31f * t));
+                float squeal = Mathf.Sin(Tau * 3520f * t + 2f * Mathf.Sin(Tau * 5f * t)) * 0.05f;
+                return hiss * chatter + squeal;
+            };
+        }
+
+        // Powder landing: deep muffled whump with a long soft spray tail.
+        static Func<float, float> PowderLand_()
+        {
+            var n = Noise(); var lp = new OnePole(0.02f);
+            return t => Sweep(t, 70f, 35f, 0.25f) * Decay(t, 0.12f) * 0.6f + lp.Run(n()) * 3f * Decay(t, 0.22f);
+        }
+
+        // Ice landing: sharp crack and a skittering scrape.
+        static Func<float, float> IceLand_()
+        {
+            var n = Noise(); var lo = new OnePole(0.4f); var hi = new OnePole(0.9f);
+            return t => { float x = n(); return (hi.Run(x) - lo.Run(x)) * Decay(t, 0.09f) * 1.4f + Mathf.Sin(Tau * 2600f * t) * Decay(t, 0.02f) * 0.3f; };
+        }
+
+        // Grab: short cloth/glove rustle.
+        static Func<float, float> Grab_()
+        {
+            var n = Noise(); var lo = new OnePole(0.1f); var hi = new OnePole(0.5f);
+            return t => { float x = n(); return (hi.Run(x) - lo.Run(x)) * Attack(t * 0.1f) * Decay(t, 0.07f) * 1.2f; };
         }
 
         static Func<float, float> Boost_()
