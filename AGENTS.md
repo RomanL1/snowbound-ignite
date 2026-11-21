@@ -56,6 +56,22 @@ The player resolves a relative `-logFile` against `Builds/macOS/`, so pass an ab
 The headless run can't take screenshots (`-shot`), because it renders nothing. It is also silent: in batchmode
 `GameAudio` spawns no audio and mutes the listener, so sound can only be checked by the user in a windowed run.
 
+### Pose preview (the one exception to `-nographics`)
+
+To check rider poses and animation visually, render them headless and read the PNGs. This run needs the GPU, so it
+drops `-nographics` but still uses `-batchmode`: no window opens.
+
+```bash
+# Every RiderVisual pose from four angles (downhill, broadside, back 3/4, high 3/4) -> Builds/Preview/<Pose>.png + sheet.png
+$UNITY -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.RiderPreview.Render -logFile "$PWD/preview.log"
+
+# Only some poses (substring match), custom tile size
+$UNITY -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.RiderPreview.Render -poses "Heelgrab,Method" -size 512 -logFile "$PWD/preview.log"
+```
+
+Poses are built in `RiderPreview.Poses()` and applied through `RiderVisual.SnapPose`. When you add a pose state to
+`RiderVisual.PoseInput`, add a preview row for it.
+
 Unity refuses to open the project while the Editor already has it open. If that happens, ask the user to close the
 Editor rather than working around it.
 
