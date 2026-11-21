@@ -132,7 +132,7 @@ namespace Snowbound
             {
                 switch (mr.gameObject.name)
                 {
-                    case "Torso": case "Helmet": case "Arm": case "ArmL":
+                    case "Torso": case "Helmet": case "Arm": case "ArmL": case "ArmFore": case "ArmLFore":
                         mr.material.SetColor(BaseColor, def.Color);
                         break;
                     case "Board": case "NoseKick": case "TailKick":

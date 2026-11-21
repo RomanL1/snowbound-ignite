@@ -79,7 +79,9 @@ namespace Snowbound.EditorTools
             cam.farClipPlane = 50f;
 
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-            var rider = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            // A plain copy, not a prefab instance: RiderVisual reparents parts to build its rig, which a linked
+            // prefab instance refuses.
+            var rider = UnityEngine.Object.Instantiate(prefab);
             var visual = rider.GetComponentInChildren<RiderVisual>(true);
             // Trails and particles would only add noise to a still frame.
             foreach (var r in rider.GetComponentsInChildren<Renderer>(true))

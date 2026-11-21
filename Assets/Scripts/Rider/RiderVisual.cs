@@ -2,15 +2,20 @@ using UnityEngine;
 
 namespace Snowbound
 {
-    /// <summary>Procedural greybox "animation": crouch, tuck, brake slide, grabs, uber spin, shove, wipeout tumble.</summary>
+    /// <summary>
+    /// Procedural greybox animation: crouch, tuck, brake slide, grabs, uber spin, shove, wipeout tumble.
+    /// On first use it turns the prefab's block body into a small rig: the torso, head and goggles hang off a hip pivot,
+    /// and each arm and leg splits into two segments solved with two-bone IK. Feet stay on the board; hands go to the
+    /// board points or free offsets in <see cref="RiderPoses"/>.
+    /// </summary>
     public class RiderVisual : MonoBehaviour
     {
         public BoardController Board;
         public TrickSystem Tricks;
         public RivalSystem Rival;
-        public Transform Body;      // scaled for crouch / tuck
+        public Transform Body;      // body pivot: legs grow from it, the upper body hangs off its hips
         public Transform BoardMesh;
-        public Transform Arm;       // reaches for grabs / shoves
+        public Transform Arm;       // rear (right) arm; the front one is the sibling "ArmL"
 
         /// <summary>Everything the pose depends on. Gathered from the rider in play; built by hand for previews.</summary>
         public struct PoseInput
@@ -28,9 +33,28 @@ namespace Snowbound
             public float WipeoutSpin; // degrees
         }
 
-        Vector3 _bodyScale, _bodyPos, _armPos;
-        Quaternion _armRot;
+        // Rig dimensions in body space (metres).
+        const float HipHeight = 0.53f;
+        const float HipHalfWidth = 0.12f;
+        const float ShoulderHalfWidth = 0.3f;
+        const float ShoulderHeight = 0.62f; // above the hips
+        const float UpperArm = 0.3f, Forearm = 0.3f;
+        const float Thigh = 0.3f, Shin = 0.3f;
+        const float FootAlong = 0.15f;      // binding position, fraction of the board length from its centre
+        static readonly Vector2 ArmThick = new Vector2(0.12f, 0.12f), ForearmThick = new Vector2(0.1f, 0.1f);
+        static readonly Vector2 ThighThick = new Vector2(0.18f, 0.2f), ShinThick = new Vector2(0.15f, 0.17f);
+
+        Transform _upper, _armF, _foreF, _armR, _foreR, _thighF, _shinF, _thighR, _shinR;
+        Vector3 _boardPos;
+        Quaternion _boardRot;
         bool _init;
+
+        // Smoothed pose state.
+        float _hipDrop, _lift, _shift;
+        Quaternion _boardTilt = Quaternion.identity, _torso = Quaternion.identity;
+        Vector3 _handF, _handR;
+        bool _handsValid;
+
         float _uberSpin;
         Renderer[] _renderers;
         MaterialPropertyBlock _mpb;
@@ -44,11 +68,43 @@ namespace Snowbound
         {
             if (_init) return;
             _init = true;
+            _boardPos = BoardMesh.localPosition;
+            _boardRot = BoardMesh.localRotation;
+
+            _upper = new GameObject("Upper").transform;
+            _upper.SetParent(Body, false);
+            _upper.localPosition = new Vector3(0f, HipHeight, 0f);
+            foreach (string part in new[] { "Torso", "Head", "Helmet", "Goggles" })
+            {
+                var t = Body.Find(part);
+                if (t != null) t.SetParent(_upper, true);
+            }
+            // The capsule torso reached a quarter metre below the hips, into the lifted board in grabs. Hips to neck.
+            var torso = _upper.Find("Torso");
+            if (torso != null)
+            {
+                torso.localPosition = new Vector3(0f, 0.38f, 0f);
+                torso.localScale = new Vector3(torso.localScale.x, 0.4f, torso.localScale.z);
+            }
+
+            _armR = Arm;
+            _foreR = Clone(Arm, "ArmFore");
+            _armF = Body.Find("ArmL");
+            _foreF = Clone(_armF, "ArmLFore");
+            _thighF = Body.Find("LegL");
+            _shinF = Clone(_thighF, "ShinL");
+            _thighR = Body.Find("LegR");
+            _shinR = Clone(_thighR, "ShinR");
+
             _renderers = GetComponentsInChildren<Renderer>();
             _mpb = new MaterialPropertyBlock();
-            _bodyScale = Body.localScale;
-            _bodyPos = Body.localPosition;
-            if (Arm != null) { _armPos = Arm.localPosition; _armRot = Arm.localRotation; }
+        }
+
+        static Transform Clone(Transform src, string name)
+        {
+            var t = Instantiate(src, src.parent);
+            t.name = name;
+            return t;
         }
 
         void Update()
@@ -83,44 +139,131 @@ namespace Snowbound
             ApplyPose(p, -1f);
         }
 
+        /// <summary>Whole-rider rotation (lean, brake, uber spin, tumble) and the body pose for this input.</summary>
+        static (Quaternion rot, BodyPose pose) Target(PoseInput p)
+        {
+            var pose = BodyPose.Stand;
+            Quaternion rot = Quaternion.identity;
+            switch (p.State)
+            {
+                case RiderState.Grounded:
+                    if (p.Charging)
+                    {
+                        // Crouch deepens to a full tuck at the sweet spot, then eases up when held past it.
+                        float crouch = Mathf.Clamp01(p.JumpCharge - 0.4f * p.Overcharge);
+                        pose.HipDrop = 0.24f * crouch;
+                        pose.TorsoPitch = 25f * crouch;
+                        pose.Front = HandTarget.Free(-0.15f, -0.45f, -0.25f * crouch);
+                        pose.Rear = HandTarget.Free(0.15f, -0.45f, -0.25f * crouch);
+                    }
+                    else if (p.Tuck)
+                    {
+                        pose.HipDrop = 0.2f;
+                        pose.TorsoPitch = 35f;
+                        pose.Front = HandTarget.Free(0.05f, -0.3f, 0.3f);
+                        pose.Rear = HandTarget.Free(-0.05f, -0.3f, 0.3f);
+                    }
+                    if (p.Shove) pose.Rear = HandTarget.Free(0.58f, 0.02f, 0.05f);
+                    rot = p.Brake ? Quaternion.Euler(0f, 60f, -10f) : Quaternion.Euler(0f, 0f, -p.Lean * 18f);
+                    break;
+                case RiderState.Air:
+                    if (!RiderPoses.TryGrab(p.Grab, out pose))
+                    {
+                        pose = BodyPose.Stand;
+                        pose.HipDrop = 0.08f;
+                        pose.BoardLift = 0.05f;
+                        pose.Front = HandTarget.Free(-0.45f, -0.25f, 0.1f);
+                        pose.Rear = HandTarget.Free(0.45f, -0.25f, 0.1f);
+                    }
+                    if (p.Uber)
+                    {
+                        rot = Quaternion.Euler(0f, 0f, p.UberSpin) * Quaternion.Euler(p.UberSpin * 0.5f, 0f, 0f);
+                        pose.Front = HandTarget.Free(-0.55f, 0.15f, 0f);
+                        pose.Rear = HandTarget.Free(0.55f, 0.15f, 0f);
+                    }
+                    break;
+                case RiderState.Wipeout:
+                    rot = Quaternion.Euler(80f, p.WipeoutSpin, 0f);
+                    pose.HipDrop = 0.15f;
+                    pose.Front = HandTarget.Free(-0.3f, 0.45f, 0.1f);
+                    pose.Rear = HandTarget.Free(0.3f, 0.45f, 0.1f);
+                    break;
+            }
+            return (rot, pose);
+        }
+
         /// <summary>Blend toward the pose for <paramref name="p"/>; dt &lt; 0 snaps.</summary>
         void ApplyPose(PoseInput p, float dt)
         {
             float Blend(float rate) => dt < 0f ? 1f : 1f - Mathf.Exp(-rate * dt);
+            var (rot, pose) = Target(p);
+            float k = Blend(16f);
 
-            float squash = 1f;
-            Quaternion localRot = Quaternion.identity;
-            switch (p.State)
-            {
-                case RiderState.Grounded:
-                    // Crouch deepens to a full tuck at the sweet spot, then eases up when held past it.
-                    if (p.Charging) squash = 1f - 0.38f * p.JumpCharge + 0.15f * p.Overcharge;
-                    else squash = p.Tuck ? 0.7f : 1f;
-                    localRot = p.Brake ? Quaternion.Euler(0f, 60f, -10f) : Quaternion.Euler(0f, 0f, -p.Lean * 18f);
-                    break;
-                case RiderState.Air:
-                    if (p.Grab != null) squash = 0.65f;
-                    if (p.Uber) localRot = Quaternion.Euler(0f, 0f, p.UberSpin) * Quaternion.Euler(p.UberSpin * 0.5f, 0f, 0f);
-                    break;
-                case RiderState.Wipeout:
-                    localRot = Quaternion.Euler(80f, p.WipeoutSpin, 0f);
-                    squash = 0.8f;
-                    break;
-            }
+            transform.localRotation = Quaternion.Slerp(transform.localRotation, rot, Blend(14f));
 
-            transform.localRotation = Quaternion.Slerp(transform.localRotation, localRot, Blend(14f));
-            Vector3 target = new Vector3(_bodyScale.x, _bodyScale.y * squash, _bodyScale.z);
-            Body.localScale = Vector3.Lerp(Body.localScale, target, Blend(16f));
-            Body.localPosition = new Vector3(_bodyPos.x, _bodyPos.y * Mathf.Lerp(1f, squash, 0.8f), _bodyPos.z);
+            // Board: lifted, shifted toward the toe or heel side, tilted.
+            _lift = Mathf.Lerp(_lift, pose.BoardLift, k);
+            _shift = Mathf.Lerp(_shift, pose.BoardShift, k);
+            _boardTilt = Quaternion.Slerp(_boardTilt, Quaternion.Euler(pose.BoardEuler), k);
+            Vector3 toe = Body.localRotation * Vector3.forward;
+            BoardMesh.localPosition = _boardPos + Vector3.up * _lift + toe * _shift;
+            BoardMesh.localRotation = _boardRot * _boardTilt;
 
-            if (Arm != null)
-            {
-                bool grab = p.Grab != null && p.State == RiderState.Air;
-                Vector3 armPos = p.Shove ? _armPos + new Vector3(0.45f, 0.1f, 0f) : grab ? _armPos + new Vector3(0f, -0.55f, 0.15f) : _armPos;
-                Quaternion armRot = p.Shove ? Quaternion.Euler(0f, 0f, 90f) : grab ? Quaternion.Euler(30f, 0f, 0f) : _armRot;
-                Arm.localPosition = Vector3.Lerp(Arm.localPosition, armPos, Blend(20f));
-                Arm.localRotation = Quaternion.Slerp(Arm.localRotation, armRot, Blend(20f));
-            }
+            // Upper body pivots at the hips.
+            _hipDrop = Mathf.Lerp(_hipDrop, pose.HipDrop, k);
+            _torso = Quaternion.Slerp(_torso, Quaternion.Euler(pose.TorsoPitch, 0f, pose.TorsoRoll), k);
+            float hipY = HipHeight - _hipDrop;
+            _upper.localPosition = new Vector3(0f, hipY, 0f);
+            _upper.localRotation = _torso;
+
+            // Legs: hips to the bindings, knees toward the toes.
+            Vector3 footF = OnBoard(new Vector3(0f, 1f, FootAlong * 2f));
+            Vector3 footR = OnBoard(new Vector3(0f, 1f, -FootAlong * 2f));
+            Limb(_thighF, _shinF, new Vector3(-HipHalfWidth, hipY, 0f), footF, Vector3.forward, Thigh, Shin, ThighThick, ShinThick);
+            Limb(_thighR, _shinR, new Vector3(HipHalfWidth, hipY, 0f), footR, Vector3.forward, Thigh, Shin, ThighThick, ShinThick);
+
+            // Arms: shoulders to the hand targets, elbows out to the side and back.
+            Vector3 shoulderF = _upper.localPosition + _upper.localRotation * new Vector3(-ShoulderHalfWidth, ShoulderHeight, 0f);
+            Vector3 shoulderR = _upper.localPosition + _upper.localRotation * new Vector3(ShoulderHalfWidth, ShoulderHeight, 0f);
+            Vector3 handF = Hand(pose.Front, shoulderF), handR = Hand(pose.Rear, shoulderR);
+            float kh = Blend(20f);
+            _handF = _handsValid ? Vector3.Lerp(_handF, handF, kh) : handF;
+            _handR = _handsValid ? Vector3.Lerp(_handR, handR, kh) : handR;
+            _handsValid = true;
+            Limb(_armF, _foreF, shoulderF, _handF, new Vector3(-1f, 0f, -0.6f), UpperArm, Forearm, ArmThick, ForearmThick);
+            Limb(_armR, _foreR, shoulderR, _handR, new Vector3(1f, 0f, -0.6f), UpperArm, Forearm, ArmThick, ForearmThick);
+        }
+
+        /// <summary>Board point in half-extents (x across, y height, z along) to body space.</summary>
+        Vector3 OnBoard(Vector3 halfExtents) => Body.InverseTransformPoint(BoardMesh.TransformPoint(halfExtents * 0.5f));
+
+        Vector3 Hand(HandTarget t, Vector3 shoulder) => t.OnBoard ? OnBoard(t.Point) : shoulder + t.Point;
+
+        /// <summary>Two-bone IK in body space. Places both segment cubes; an out-of-reach target leaves the limb straight.</summary>
+        static void Limb(Transform upper, Transform lower, Vector3 root, Vector3 target, Vector3 hint, float a, float b, Vector2 thickA, Vector2 thickB)
+        {
+            Vector3 to = target - root;
+            float d = Mathf.Clamp(to.magnitude, 0.01f, a + b - 0.001f);
+            Vector3 n = to.normalized;
+            Vector3 bend = hint - n * Vector3.Dot(hint, n);
+            bend = bend.sqrMagnitude > 1e-6f ? bend.normalized : Vector3.Cross(n, Vector3.right).normalized;
+            float cos = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
+            Vector3 joint = root + n * (a * cos) + bend * (a * Mathf.Sqrt(1f - cos * cos));
+            Vector3 end = root + n * d;
+            Segment(upper, root, joint, bend, thickA);
+            Segment(lower, joint, end, bend, thickB);
+        }
+
+        static void Segment(Transform t, Vector3 from, Vector3 to, Vector3 bend, Vector2 thick)
+        {
+            Vector3 dir = to - from;
+            float len = dir.magnitude;
+            Vector3 up = dir / len;
+            Vector3 fwd = bend - up * Vector3.Dot(bend, up);
+            if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.Cross(up, Vector3.right);
+            t.localPosition = (from + to) * 0.5f;
+            t.localRotation = Quaternion.LookRotation(fwd, up);
+            t.localScale = new Vector3(thick.x, len, thick.y);
         }
 
         /// <summary>Ember pulse on the whole rider after an IGNITE aura knock (D3.17).</summary>
