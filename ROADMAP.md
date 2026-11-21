@@ -128,6 +128,8 @@ new gamepad layout (a grab + Square in Uber State always tries the uber once 2 m
 
 ## Phase 5 — Progression & roster (3–4 weeks)
 
+Decisions: `DECISIONS.md` D5.1–D5.11 plus the Phase 5 interpretations.
+
 - ⬜ **Save system.** JSON save file (replaces PlayerPrefs for grudge and progress). Versioned schema.
 - ⬜ **World Circuit.** 4 tiers (Summit Peaks, Glacier Cavern, Neon Timberline, Meltdown Caldera) × 3 tracks each (2 Race + 1 Showoff). Medal logic per GDD §5.1. Bronze unlocks next track; Gold across a tier unlocks boards, outfits, rivals.
 - ⬜ **Roster data.** Riders as ScriptableObjects: Speed, Edging, Trick, Toughness (1–10), signature Ignite Uber, board reference.
@@ -183,7 +185,7 @@ Settled decisions live in `DECISIONS.md` (Phase 1: D1.x, Phase 2: D2.x).
 1. ✅ **Base cruise / tuck speeds.** **Resolved: GDD values** (75 / 105 / 135 / 155 km/h) in `RiderTuning`; `ARCHITECTURE.md` updated.
 2. ✅ **Freshness decay.** **Resolved: GDD tiers** (100 / 60 / 30 / 10%, 4th+ floor) in `RiderTuning.FreshnessTiers`.
 3. ✅ **Boost scale.** **Resolved (D2.4):** 0..1 internally, HUD shows 0–100.
-4. **Roster size for v1.** Not in GDD. Drives Phase 5/7 scope. *Recommend 6 riders for v1.*
+4. ✅ **Roster size for v1.** **Resolved (D5.2):** 6 starting riders + one unlockable rival per tier Gold (10 max).
 5. **Audio middleware.** GDD mentions FMOD *or* AudioMixer. *Recommend Unity AudioMixer until ducking needs more than snapshots.*
 6. ✅ **Race size.** **Resolved (D3.14):** 6 riders, player + 5 AI.
 

@@ -110,9 +110,9 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **Trash talk.** Shown only for lines aimed at the player, one at a time, at most one line per AI every 10 s.
 - **Nemesis icon.** Red "NEMESIS" text tag over the rider until there's skull art (Phase 6).
 - **Player grudge.** Only AI hold grudges; shoving the player adds nothing to a player-side grudge.
-- **D3.13 Circuit stays Race → Showoff.** (2026-11-19.) The greybox World Circuit keeps two events instead of the
-  GDD's 2 races + 1 showoff per tier. Showoff stays solo (GDD §5.3); its countdown and HUD say "SOLO" so the empty
-  course is expected.
+- ~~**D3.13 Circuit stays Race → Showoff.** (2026-11-19.) The greybox World Circuit keeps two events instead of the
+  GDD's 2 races + 1 showoff per tier.~~ Superseded by D5.1. Showoff stays solo (GDD §5.3); its countdown and HUD say
+  "SOLO" so the empty course is expected.
 - **D3.14 Race size.** (2026-11-19.) Races run 6 riders: the player plus 5 AI (GDD §5.2). The greybox adds Sora
   (cyan, skilled, calm, wide right lane) and Rook (orange, aggressive, center lane, starts behind the player).
 
@@ -193,3 +193,37 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **Missed-gate reset.** The pending combo is kept. Rider respawns (stuck or out of bounds) put the rider at x = 0,
   which lies inside every greybox gate.
 - **Freeride HUD.** No run timer; the mode panel shows the marker keys.
+
+## Phase 5 (2026-11-20)
+
+- **D5.1 Tracks.** The greybox builder generates three Tier-1 (Summit Peaks) tracks: 2 Race + 1 Showoff, each with its
+  own kicker/rail layout and `CourseLayout`. Tiers 2–4 (Glacier Cavern, Neon Timberline, Meltdown Caldera) appear on
+  the tier map with placeholder tracks until Phase 7. Supersedes D3.13: the World Circuit follows the GDD's
+  2 races + 1 showoff per tier.
+- **D5.2 Roster.** 6 starting riders (the current Kaito, Mira, Jax, Sora, Rook plus one more), and one unlockable
+  rival challenger per tier Gold (10 riders at most). Resolves ROADMAP Open Decision 4.
+- **D5.3 Rider choice.** The player picks any unlocked rider and board. AI opponents come from the rest of the roster
+  (5 per race) and use the same stat math as the player.
+- **D5.4 Stat range.** Each 1–10 stat maps to a multiplier around the current tuning, about ±10% across the range
+  (stat 5 ≈ today's feel). All stat math lives in one place.
+- **D5.5 Boards.** Boards add or subtract stat points (e.g. Edging +2 / Trick −1); the sum is clamped to 1–10 before
+  the stat → multiplier mapping. One starter board, plus one board per tier Gold.
+- **D5.6 Per-rider ubers.** Each rider's data holds 3–4 Tier-1 uber names and one named signature Ignite Uber
+  (replacing the shared "Ignite Overdrive" of D2.6). Points stay 10,000 / 25,000; all riders keep the shared
+  placeholder animation until Phase 7 art.
+- **D5.7 Unlocks.** Bronze on a track unlocks the next track in the tier. The next tier opens when all three tracks of
+  the current tier have at least Bronze. Gold on all three pays the tier reward (board + rival challenger).
+- **D5.8 Outfits deferred.** No outfits in Phase 5; they arrive with rider art in Phase 7.
+- **D5.9 Rival challengers.** A tier Gold adds that tier's rival to the next tier's races as an AI opponent, with a
+  callout. Beating them in a race (finishing ahead) makes them playable.
+- **D5.10 Front end.** A new FrontEnd scene holds the tier map, track select, rider + board select and unlock
+  notifications, and loads the track scenes. The `Tab` mode cycle stays as a dev shortcut.
+- **D5.11 Save v2.** `save.json` moves to version 2 with grudges, per-track best medal / score / time, unlocks and the
+  selected rider and board. Version 1 files are discarded, not migrated (dev data only). Settings stay in PlayerPrefs.
+  Circuit points are derived from best medals.
+
+### Phase 5 interpretations
+
+- **Stat curve.** Multiplier = 1 + (stat − 5) × 0.02 (stat 1 = 0.92×, 10 = 1.10×). Toughness inverts where lower is
+  better (knockback taken, bail chance, wipeout time).
+- **Tier-4 rival.** Meltdown Caldera has no next tier, so its Gold rival becomes playable at once.
