@@ -21,9 +21,9 @@ namespace Snowbound.EditorTools
         static readonly (string name, Vector3 eye, Vector3 look)[] Views =
         {
             ("start", new Vector3(0f, 3.2f, -2f), new Vector3(0f, 0.5f, 25f)),      // rider-cam height behind the start
-            ("kicker", new Vector3(-14f, 4f, 960f), new Vector3(2f, 3f, 995f)),    // beside the big mid-course kicker
+            ("kicker", new Vector3(-6f, 3.5f, 940f), new Vector3(2f, 4f, 1000f)),   // approaching the big mid-course kicker
             ("aerial", new Vector3(-70f, 70f, 600f), new Vector3(0f, 0f, 760f)),   // high side view, backdrop in frame
-            ("finish", new Vector3(8f, 6f, 1555f), new Vector3(0f, 0f, 1440f)),    // looking back uphill from the finish
+            ("finish", new Vector3(5f, 4f, 1465f), new Vector3(0f, 6f, 1530f)),    // running into the finish arch
         };
 
         [MenuItem("Snowbound/Render Track Preview")]
@@ -51,6 +51,8 @@ namespace Snowbound.EditorTools
                 cam.aspect = (float)width / height;
                 // Scenery is generated on load in play mode; build it here too (it is never saved).
                 foreach (var sc in UnityEngine.Object.FindObjectsByType<MountainScenery>(FindObjectsSortMode.None)) sc.Build();
+                // Gates, rings and snowflakes are spawned per mode at runtime; show them all.
+                foreach (var cc in UnityEngine.Object.FindObjectsByType<CourseContent>(FindObjectsSortMode.None)) cc.SpawnAllForPreview();
 
                 var sheet = new Texture2D(width * 2, height * 2, TextureFormat.RGB24, false);
                 var shot = new Texture2D(width, height, TextureFormat.RGB24, false);

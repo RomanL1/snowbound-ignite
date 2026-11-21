@@ -19,6 +19,8 @@ Shader "Snowbound/Stylized"
         _Sparkle ("Sparkle", Range(0, 2)) = 0
         _SparkleDensity ("Sparkle Density", Float) = 6
         _Emission ("Emission", Color) = (0, 0, 0, 1)
+        _CheckerCount ("Checker Count (UV, 0 = off)", Vector) = (0, 0, 0, 0)
+        _CheckerColor ("Checker Color", Color) = (0.05, 0.05, 0.07, 1)
         _FogScale ("Fog Scale", Range(0, 1)) = 1
     }
 
@@ -40,6 +42,8 @@ Shader "Snowbound/Stylized"
             half _GrainStrength, _Sparkle;
             float _SparkleDensity;
             half4 _Emission;
+            float4 _CheckerCount;
+            half4 _CheckerColor;
             half _FogScale;
         CBUFFER_END
         ENDHLSL
@@ -64,6 +68,7 @@ Shader "Snowbound/Stylized"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 half4 color : COLOR;
+                float2 uv : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -74,6 +79,7 @@ Shader "Snowbound/Stylized"
                 float3 normalWS : TEXCOORD1;
                 half4 color : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
+                float2 uv : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -87,6 +93,7 @@ Shader "Snowbound/Stylized"
                 o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
+                o.uv = v.uv;
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -114,6 +121,11 @@ Shader "Snowbound/Stylized"
                 float3 v = GetWorldSpaceNormalizeViewDir(i.positionWS);
 
                 half3 albedo = _BaseColor.rgb * lerp(half3(1, 1, 1), i.color.rgb, _VertexColorWeight);
+                if (_CheckerCount.x > 0)
+                {
+                    float2 c = floor(i.uv * _CheckerCount.xy);
+                    if (fmod(c.x + c.y, 2.0) >= 1.0) albedo = _CheckerColor.rgb;
+                }
                 if (_GrainStrength > 0)
                 {
                     float2 uv = i.positionWS.xz * _GrainScale;

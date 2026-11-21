@@ -30,7 +30,8 @@ Assets/
     Camera/     ArcadeCamera
     UI/         HUDController, SettingsMenu (pause), FrontEndMenu (IMGUI greybox menus)
     FX/         IgniteFX, SurfaceFX (placeholder per-surface particles)
-    World/      MountainTheme, MountainScenery (banks, ridges, forest, distant peaks generated on scene load; visual only)
+    World/      MountainTheme, MountainScenery (banks, ridges, forest, distant peaks generated on scene load; visual only),
+                PropMeshes (procedural arches, rings, snowflakes, rail tubes, kicker shells)
     Audio/      SfxSynth (procedural placeholder clips), RiderAudio (per-rider loops + event one-shots),
                 GameAudio (self-spawning; attaches RiderAudio on scene load, countdown/finish cues)
     Net/        LanSession (UDP discovery/pairing/rounds, survives reloads), LanRaceLink (LAN 1v1: state sync, network shoves, finish)

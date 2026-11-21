@@ -25,7 +25,6 @@ namespace Snowbound
         public int SnowflakesCollected { get; private set; }
 
         const float SnowflakeRadius = 2f;
-        const int RingSegments = 16;
 
         readonly List<GameObject> _ringObjs = new List<GameObject>();
         readonly List<GameObject> _flakeObjs = new List<GameObject>();
@@ -73,6 +72,15 @@ namespace Snowbound
             foreach (var f in _flakeObjs) if (f != null && f.activeSelf) f.transform.Rotate(0f, spin, 0f, Space.Self);
         }
 
+        /// <summary>Spawns every gate, ring and snowflake regardless of mode, for the editor track preview.</summary>
+        public void SpawnAllForPreview()
+        {
+            if (Layout == null) return;
+            for (int i = 0; i < Layout.Gates.Length; i++) SpawnGate(transform, Layout.Gates[i], i);
+            foreach (var r in Layout.Rings) SpawnRing(transform, r).hideFlags = HideFlags.DontSave;
+            foreach (var f in Layout.Snowflakes) SpawnSnowflake(transform, f).hideFlags = HideFlags.DontSave;
+        }
+
         /// <summary>Forgets the last position, so a warp or reset doesn't sweep through everything in between.</summary>
         public void ResetSweep() => _hasPrev = false;
 
@@ -117,55 +125,32 @@ namespace Snowbound
             return Vector3.Distance(p, a + ab * t);
         }
 
-        // ------------------------------------------------------------------ visuals (runtime primitives, no colliders)
+        // ------------------------------------------------------------------ visuals (procedural props, no colliders; D7.1)
         void SpawnGate(Transform course, CourseLayout.Gate g, int index)
         {
-            var root = new GameObject($"Checkpoint_{index + 1}").transform;
-            root.SetParent(course, false);
-            root.localPosition = new Vector3(g.X, 0f, g.Z);
             var mat = index % 2 == 0 ? GateMaterial : GateAltMaterial;
-            const float h = 7f;
-            Piece(root, new Vector3(-g.Width / 2f, h / 2f, 0f), new Vector3(1f, h, 1f), Quaternion.identity, mat);
-            Piece(root, new Vector3(g.Width / 2f, h / 2f, 0f), new Vector3(1f, h, 1f), Quaternion.identity, mat);
-            Piece(root, new Vector3(0f, h, 0f), new Vector3(g.Width, 0.9f, 0.4f), Quaternion.identity, mat);
+            Piece($"Checkpoint_{index + 1}", course, new Vector3(g.X, 0f, g.Z), PropMeshes.Arch(g.Width / 2f, 7.5f, 0.55f), mat);
         }
 
         GameObject SpawnRing(Transform course, CourseLayout.Ring r)
         {
-            var root = new GameObject($"Ring_x{r.Multiplier}").transform;
-            root.SetParent(course, false);
-            root.localPosition = new Vector3(r.X, r.Height, r.Z);
             var mat = r.Multiplier >= 5 ? Ring5Material : r.Multiplier >= 3 ? Ring3Material : Ring2Material;
-            float seg = 2f * Mathf.PI * r.Radius / RingSegments;
-            for (int i = 0; i < RingSegments; i++)
-            {
-                float a = i * 360f / RingSegments;
-                Vector3 pos = Quaternion.Euler(0f, 0f, a) * new Vector3(r.Radius, 0f, 0f);
-                Piece(root, pos, new Vector3(0.35f, seg * 1.05f, 0.35f), Quaternion.Euler(0f, 0f, a), mat);
-            }
-            return root.gameObject;
+            return Piece($"Ring_x{r.Multiplier}", course, new Vector3(r.X, r.Height, r.Z), PropMeshes.Ring(r.Radius), mat);
         }
 
-        GameObject SpawnSnowflake(Transform course, CourseLayout.Snowflake f)
-        {
-            var root = new GameObject("GoldenSnowflake").transform;
-            root.SetParent(course, false);
-            root.localPosition = new Vector3(f.X, f.Height, f.Z);
-            Piece(root, Vector3.zero, Vector3.one * 1.1f, Quaternion.Euler(45f, 0f, 45f), SnowflakeMaterial);
-            Piece(root, Vector3.zero, new Vector3(0.25f, 2.2f, 0.25f), Quaternion.identity, SnowflakeMaterial);
-            Piece(root, Vector3.zero, new Vector3(2.2f, 0.25f, 0.25f), Quaternion.identity, SnowflakeMaterial);
-            return root.gameObject;
-        }
+        GameObject SpawnSnowflake(Transform course, CourseLayout.Snowflake f) =>
+            Piece("GoldenSnowflake", course, new Vector3(f.X, f.Height, f.Z), PropMeshes.Snowflake(), SnowflakeMaterial);
 
-        static void Piece(Transform parent, Vector3 pos, Vector3 scale, Quaternion rot, Material mat)
+        static GameObject Piece(string name, Transform parent, Vector3 pos, Mesh mesh, Material mat)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            DestroyImmediate(go.GetComponent<Collider>()); // decor only: never a physics obstacle
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
-            go.transform.localRotation = rot;
-            go.transform.localScale = scale;
-            if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (mat != null) mr.sharedMaterial = mat;
+            return go;
         }
 
         static void Dim(GameObject ring)

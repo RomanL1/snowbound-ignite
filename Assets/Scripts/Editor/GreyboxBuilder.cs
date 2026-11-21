@@ -34,7 +34,7 @@ namespace Snowbound.EditorTools
         static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
         static MountainTheme _summit;
         static Material _sky;
-        static Mesh _pine;
+        static Mesh _pine, _kickerShell, _railTube;
 
         /// <summary>One generated track scene (D5.1). Kickers: size S / M / L, x and start z in the course frame.</summary>
         class TrackSpec
@@ -110,18 +110,7 @@ namespace Snowbound.EditorTools
                 if (!AssetDatabase.IsValidFolder(d)) AssetDatabase.CreateFolder(Path.GetDirectoryName(d), Path.GetFileName(d));
 
             Mats.Clear();
-            Mat("Kicker", new Color(1f, 0.55f, 0.15f), 0.3f);
-            Mat("KickerLip", new Color(1f, 0.2f, 0.1f), 0.3f);
-            Mat("Rail", new Color(0.95f, 0.85f, 0.15f), 0.8f, 0.9f);
-            Mat("Post", new Color(0.25f, 0.27f, 0.32f), 0.4f);
-            Mat("Gate", new Color(0.1f, 0.65f, 1f), 0.4f);
-            Mat("GateAlt", new Color(1f, 0.15f, 0.35f), 0.4f);
             Mat("Trunk", new Color(0.35f, 0.24f, 0.16f), 0.1f);
-            Mat("Finish", new Color(1f, 0.3f, 0.1f), 0.3f);
-            Mat("Ring2", new Color(0.3f, 0.8f, 1f), 0.6f);
-            Mat("Ring3", new Color(1f, 0.85f, 0.15f), 0.6f);
-            Mat("Ring5", new Color(1f, 0.35f, 0.05f), 0.6f);
-            Mat("Snowflake", new Color(1f, 0.82f, 0.25f), 0.9f, 0.8f);
             Mat("Ice", new Color(0.55f, 0.82f, 1f), 0.95f, 0.1f);
             Mat("RiderPlayer", new Color(0.95f, 0.18f, 0.2f), 0.4f);
             Mat("RiderKaito", new Color(0.55f, 0.25f, 0.95f), 0.4f);
@@ -138,7 +127,10 @@ namespace Snowbound.EditorTools
             // Phase 7 art (D7.1): stylized snow, scenery and sky from the mountain theme.
             _summit = LoadOrCreate($"{ThemeDir}/SummitPeaks.asset", () => ScriptableObject.CreateInstance<MountainTheme>());
             ThemeMaterials(_summit);
+            PropMaterials();
             _pine = PineMesh(_summit);
+            _kickerShell = SaveMesh(PropMeshes.KickerShell(), "KickerShell");
+            _railTube = SaveMesh(PropMeshes.RailTube(), "RailTube");
 
             var trail = LoadOrCreate($"{MatDir}/Trail.mat", () => new Material(Shader.Find("Sprites/Default")));
             trail.shader = Shader.Find("Sprites/Default");
@@ -240,6 +232,7 @@ namespace Snowbound.EditorTools
             scenery.PineMaterial = Mats["PineStylized"];
             scenery.PeakMaterial = Mats["Peaks"];
             Box("StartLine", ct, new Vector3(0, 0.01f, 14f), new Vector3(HalfWidth * 2f, 0.02f, 0.6f), "Gate", collider: false);
+            MeshObj("StartArch", ct, new Vector3(0, 0, 14f), SaveMesh(PropMeshes.Arch(HalfWidth - 1f, 11f, 0.9f), "StartArch"), "Gate", Upright(course));
 
             // Surfaces (GDD §1.2). Overlays sit 5 mm proud of the slab so the ground probe hits them first; the step is
             // far below the board radius, so it never registers as a wall hit.
@@ -289,10 +282,10 @@ namespace Snowbound.EditorTools
             var finish = Box("FinishTrigger", ct, new Vector3(0, 5f, CourseLength), new Vector3(HalfWidth * 2f, 10f, 4f), null);
             finish.GetComponent<Collider>().isTrigger = true;
             finish.AddComponent<FinishLine>();
-            Box("FinishPostL", ct, new Vector3(-HalfWidth + 3f, 4f, CourseLength), new Vector3(1.2f, 8f, 1.2f), "Finish");
-            Box("FinishPostR", ct, new Vector3(HalfWidth - 3f, 4f, CourseLength), new Vector3(1.2f, 8f, 1.2f), "Finish");
-            Box("FinishBanner", ct, new Vector3(0, 8.5f, CourseLength), new Vector3(HalfWidth * 2f - 6f, 1.5f, 0.4f), "Finish", collider: false);
-            Box("FinishLine", ct, new Vector3(0, 0.01f, CourseLength), new Vector3(HalfWidth * 2f, 0.02f, 1f), "Finish", collider: false);
+            // Inflatable finish arch with a checkered banner hanging under its crown (D7.1).
+            var arch = MeshObj("FinishArch", ct, new Vector3(0, 0, CourseLength), SaveMesh(PropMeshes.Arch(HalfWidth - 1f, 17f, 1.5f), "FinishArch"), "Finish", Upright(course));
+            Box("FinishBanner", arch.transform, new Vector3(0, 13f, 0f), new Vector3(36f, 3f, 0.3f), "CheckerBanner", collider: false);
+            Box("FinishLine", ct, new Vector3(0, 0.01f, CourseLength), new Vector3(HalfWidth * 2f, 0.02f, 1f), "CheckerLine", collider: false);
 
             // Rider bodies. Who rides them comes from the roster at runtime (Session.CastRiders); the ids, colours and AI
             // values here are only the fallback without Resources/GameData.asset. Lanes stay with the body slot.
@@ -645,7 +638,7 @@ namespace Snowbound.EditorTools
             go.transform.SetParent(course, false);
             go.transform.localPosition = start;
             go.transform.localScale = new Vector3(width, h, length);
-            go.AddComponent<MeshFilter>().sharedMesh = wedge;
+            go.AddComponent<MeshFilter>().sharedMesh = _kickerShell; // same shape as the collider wedge, with edge stripes
             go.AddComponent<MeshRenderer>().sharedMaterial = Mats["Kicker"];
             var mc = go.AddComponent<MeshCollider>();
             mc.sharedMesh = wedge;
@@ -666,20 +659,22 @@ namespace Snowbound.EditorTools
         static void RailObj(string name, Transform course, Vector3 centre, float length)
         {
             var go = Box(name, course, centre, new Vector3(0.22f, 0.22f, length), "Rail", collider: false);
+            go.GetComponent<MeshFilter>().sharedMesh = _railTube; // round pipe, same 0.22 m section and length
             go.AddComponent<Rail>().TopOffset = 0.11f;
             int posts = Mathf.CeilToInt(length / 10f) + 1;
             for (int i = 0; i < posts; i++)
             {
                 float z = centre.z - length / 2f + i * (length / (posts - 1));
-                Box($"{name}_Post{i}", course, new Vector3(centre.x, centre.y / 2f, z), new Vector3(0.15f, centre.y, 0.15f), "Post", collider: false);
+                Prim(PrimitiveType.Cylinder, $"{name}_Post{i}", course, new Vector3(centre.x, centre.y / 2f, z), new Vector3(0.12f, centre.y / 2f, 0.12f), "Post").isStatic = true;
+                Box($"{name}_Foot{i}", course, new Vector3(centre.x, 0.04f, z), new Vector3(0.6f, 0.08f, 0.6f), "Post", collider: false);
             }
         }
 
         static void Gate(Transform course, Vector3 pos, string mat)
         {
-            Box("GatePoleA", course, pos + new Vector3(-2.5f, 1.2f, 0), new Vector3(0.12f, 2.4f, 0.12f), mat, collider: false);
-            Box("GatePoleB", course, pos + new Vector3(2.5f, 1.2f, 0), new Vector3(0.12f, 2.4f, 0.12f), mat, collider: false);
-            Box("GateFlag", course, pos + new Vector3(0, 2.1f, 0), new Vector3(5f, 0.6f, 0.05f), mat, collider: false);
+            Prim(PrimitiveType.Cylinder, "GatePoleA", course, pos + new Vector3(-2.5f, 1.3f, 0), new Vector3(0.1f, 1.3f, 0.1f), mat).isStatic = true;
+            Prim(PrimitiveType.Cylinder, "GatePoleB", course, pos + new Vector3(2.5f, 1.3f, 0), new Vector3(0.1f, 1.3f, 0.1f), mat).isStatic = true;
+            Box("GateFlag", course, pos + new Vector3(0, 2.05f, 0), new Vector3(5f, 0.9f, 0.05f), mat, collider: false);
         }
 
         static void Tree(Transform course, Vector3 pos, float scale)
@@ -697,6 +692,9 @@ namespace Snowbound.EditorTools
             Object.DestroyImmediate(trunk.GetComponent<MeshRenderer>());
             trunk.isStatic = true;
         }
+
+        /// <summary>Local rotation that stands a child of the tilted course upright in world space.</summary>
+        static Quaternion Upright(GameObject course) => Quaternion.Inverse(course.transform.rotation);
 
         static GameObject Box(string name, Transform parent, Vector3 localPos, Vector3 scale, string mat, Quaternion? rot = null, bool collider = true)
         {
@@ -747,6 +745,62 @@ namespace Snowbound.EditorTools
             EditorUtility.SetDirty(_sky);
         }
 
+        /// <summary>Course props (D7.1): stylized, with a little glow on what the player aims for.</summary>
+        static void PropMaterials()
+        {
+            static void Glow(Material m, float k) => m.SetColor("_Emission", m.GetColor("_BaseColor") * k);
+            Color shade = new Color(0.5f, 0.6f, 0.9f);
+            StyMat("Kicker", Color.white, shade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_GrainStrength", 0.06f); m.SetFloat("_GrainScale", 0.4f); });
+            StyMat("KickerLip", new Color(1f, 0.25f, 0.08f), shade, m => Glow(m, 0.35f));
+            StyMat("Rail", new Color(1f, 0.82f, 0.12f), shade, m => { m.SetFloat("_RimStrength", 0.45f); m.SetFloat("_RimPower", 2.5f); Glow(m, 0.1f); });
+            StyMat("Post", new Color(0.22f, 0.24f, 0.3f), shade, m => { });
+            StyMat("Gate", new Color(0.1f, 0.6f, 1f), shade, m => Glow(m, 0.15f));
+            StyMat("GateAlt", new Color(1f, 0.15f, 0.35f), shade, m => Glow(m, 0.15f));
+            StyMat("Finish", new Color(1f, 0.3f, 0.1f), shade, m => Glow(m, 0.15f));
+            StyMat("Ring2", new Color(0.3f, 0.8f, 1f), shade, m => Glow(m, 0.6f));
+            StyMat("Ring3", new Color(1f, 0.85f, 0.15f), shade, m => Glow(m, 0.6f));
+            StyMat("Ring5", new Color(1f, 0.35f, 0.05f), shade, m => Glow(m, 0.7f));
+            StyMat("Snowflake", new Color(1f, 0.82f, 0.25f), shade, m => { Glow(m, 0.5f); m.SetFloat("_RimStrength", 0.5f); });
+            StyMat("CheckerLine", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(90f, 2f, 0f, 0f)));
+            StyMat("CheckerBanner", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(24f, 2f, 0f, 0f)));
+        }
+
+        /// <summary>Saves a generated mesh as an asset (reusing the asset if it exists, so scene references hold).</summary>
+        static Mesh SaveMesh(Mesh built, string name)
+        {
+            const string dir = MeshDir + "/Props";
+            if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder(MeshDir, "Props");
+            string path = $"{dir}/{name}.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = name };
+                AssetDatabase.CreateAsset(mesh, path);
+            }
+            mesh.Clear();
+            mesh.indexFormat = built.indexFormat;
+            mesh.SetVertices(built.vertices);
+            mesh.SetColors(built.colors);
+            mesh.SetNormals(built.normals);
+            mesh.SetTriangles(built.triangles, 0);
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        static GameObject MeshObj(string name, Transform parent, Vector3 localPos, Mesh mesh, string mat, Quaternion? rot = null, Vector3? scale = null)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = rot ?? Quaternion.identity;
+            go.transform.localScale = scale ?? Vector3.one;
+            go.isStatic = true;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Mats[mat];
+            return go;
+        }
+
         static Material StyMat(string name, Color color, Color shade, System.Action<Material> setup)
         {
             var shader = Shader.Find(StylizedShader);
@@ -768,21 +822,8 @@ namespace Snowbound.EditorTools
             var md = new MountainScenery.MeshData();
             MountainScenery.AddPine(md, Matrix4x4.identity, theme, new System.Random(1));
             var built = md.ToMesh("Pine");
-            string path = $"{MeshDir}/Pine.asset";
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (mesh == null)
-            {
-                mesh = new Mesh { name = "Pine" };
-                AssetDatabase.CreateAsset(mesh, path);
-            }
-            mesh.Clear();
-            mesh.SetVertices(built.vertices);
-            mesh.SetColors(built.colors);
-            mesh.SetNormals(built.normals);
-            mesh.SetTriangles(built.triangles, 0);
-            mesh.RecalculateBounds();
+            var mesh = SaveMesh(built, "Pine");
             Object.DestroyImmediate(built);
-            EditorUtility.SetDirty(mesh);
             return mesh;
         }
 

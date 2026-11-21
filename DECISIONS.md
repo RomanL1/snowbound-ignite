@@ -348,3 +348,6 @@ Implementation choices made without an explicit owner call. Change them here if 
   goes into the vertex colours.
 - **Track preview.** `TrackPreview` renders each track from four views headless (GPU, no window), the track-art
   counterpart of `RiderPreview`.
+- **Props keep their colliders.** Kicker shells, rail pipes and arches only replace the look: kickers still collide
+  with the unit wedge, rails grind on the same segment, checkpoint arches span the same gate width (now 7.5 m tall)
+  and have no colliders. Kicker edges carry orange stripes so the take-off reads against white snow.
