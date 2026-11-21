@@ -157,7 +157,9 @@ the new tracks' gates and rings, Showoff medal thresholds on Big Air Park, and t
 
 ## Phase 6 — Presentation & audio (3–4 weeks)
 
-- 🟡 **Audio foundation.** Mixer with music, SFX, wind, and foley buses. *(Placeholder procedural SFX in `Scripts/Audio`: wind/carve/grind/boost loops, jump/land/bail/shove, trick/combo/IGNITE cues, countdown; master volume in the Esc menu. No mixer, music or real clips yet.)*
+Decisions: `DECISIONS.md` D6.1–D6.9 plus the Phase 6 interpretations.
+
+- 🟡 **Audio foundation.** Mixer with music, SFX, wind, and foley buses. *(Placeholder procedural SFX in `Scripts/Audio`: wind/carve/grind/boost loops, jump/land/bail/shove, trick/combo/IGNITE cues, countdown. `26cd059`: race and menu music, Audio page with master/music/rider/opponent levels. No mixer yet.)*
 - ⬜ **Dynamic ducking.** Launching >6 m above terrain applies low-pass to the breakbeat track; restores to 100% on landing.
 - ⬜ **Surface SFX/VFX.** Powder plume, ice scrape/sparks, rail clatter and grind sparks, per surface.
 - 🟡 **HUD.** Top-left position/score, top-right speed + vertical elevation radar with rival icons (red pulse on Nemesis), boost arc with cyan → gold → plasma-white color states, trick ticker with FRESH!/STALE badges and live multiplier. *(`33acb9d`: right-hand meter column with IGNITE arc, vertical boost bar, combo/uber timers. Radar and color states still to confirm.)*
@@ -200,7 +202,7 @@ Settled decisions live in `DECISIONS.md` (Phase 1: D1.x, Phase 2: D2.x).
 2. ✅ **Freshness decay.** **Resolved: GDD tiers** (100 / 60 / 30 / 10%, 4th+ floor) in `RiderTuning.FreshnessTiers`.
 3. ✅ **Boost scale.** **Resolved (D2.4):** 0..1 internally, HUD shows 0–100.
 4. ✅ **Roster size for v1.** **Resolved (D5.2):** 6 starting riders + one unlockable rival per tier Gold (10 max).
-5. **Audio middleware.** GDD mentions FMOD *or* AudioMixer. *Recommend Unity AudioMixer until ducking needs more than snapshots.*
+5. ✅ **Audio middleware.** **Resolved (D6.2):** Unity AudioMixer.
 6. ✅ **Race size.** **Resolved (D3.14):** 6 riders, player + 5 AI.
 
 ---

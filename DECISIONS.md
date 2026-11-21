@@ -267,3 +267,33 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **Audio page.** The pause menu's VOLUME row became AUDIO, a sub page with MASTER, MUSIC (on/off), MUSIC VOLUME,
   YOUR RIDER and OPPONENTS, each 0–100% in 10% steps, saved in PlayerPrefs. Defaults: master 80%, music 60%, your
   rider 100%, opponents 60% (rival board/snow sounds sit below the player's own). Countdown cues follow master only.
+
+## Phase 6 (2026-11-21)
+
+- **D6.1 Sound source.** Surface sounds (powder hush, ice scrape, rail clatter, grind) extend `SfxSynth`: generated in
+  code, no clip assets. Real recordings can replace recipes later.
+- **D6.2 Audio middleware.** Unity AudioMixer (resolves ROADMAP Open Decision 5). One mixer asset with Music, SFX, Wind
+  and Foley groups; the Audio page's master and music sliders drive mixer group volumes. YOUR RIDER / OPPONENTS stay
+  per-source gains, since both feed the same groups.
+- **D6.3 Air ducking.** An "Air" mixer snapshot puts a low-pass on the Music group; the rider's height above terrain
+  over 6 m blends into it, landing blends back to the default snapshot (music at 100%). Wind and grab foley stay
+  unfiltered.
+- **D6.4 Voice.** No voice in Phase 6. Announcer callouts and trash talk stay HUD text (D3.11) until real recordings
+  exist.
+- **D6.5 Boost gauge.** Moves to the GDD layout: curved arc at bottom-center, trick ticker directly above it. Colors:
+  cyan (0–99), blazing gold (100, uber ready / SUPERCHARGED), plasma white-blue (IGNITE). The right-hand column keeps
+  the IGNITE arc and combo/uber timers.
+- **D6.6 Radar.** The top-right "elevation radar" is a vertical course-progress strip: start at the top, finish at the
+  bottom, the player and every rival placed by course progress. The Nemesis icon pulses red.
+- **D6.7 Splits.** Race top-left shows `1st / 6` plus time gaps to the riders ahead and behind (`+1.4 / -0.8`),
+  estimated from course-distance gap ÷ current speed.
+- **D6.8 Nemesis skull.** A code-generated skull sprite, pulsing red, replaces the "NEMESIS" text tag over the rider
+  and marks the Nemesis on the radar. Swappable for art in Phase 7.
+- **D6.9 Fire visuals.** Greybox procedural only: particles plus animated color, scale and glow from code for the
+  IGNITE trail, lit letters, the flame bridge across the finished word and the SUPERCHARGED border. No custom shaders
+  or textures; real fire shaders wait for the Phase 7 art pass.
+
+### Phase 6 interpretations
+
+- **Height above terrain** for ducking is a downward raycast from the rider against the course, not height above the
+  takeoff point. Blend times and the low-pass cutoff are starting values to tune by ear (Phase 6 playtest).
