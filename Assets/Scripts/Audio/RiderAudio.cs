@@ -149,7 +149,7 @@ namespace Snowbound
             Fade(_grind, state == RiderState.Grinding ? 0.5f : 0f, 0.9f + 0.3f * speed01);
 
             bool ignite = _boost != null && _boost.IgniteActive;
-            bool boosting = _boost != null && (_boost.IsBoosting || ignite);
+            bool boosting = _boost != null && _boost.IsBoosting;
             Fade(_boostLoop, boosting ? (ignite ? 0.55f : 0.35f) : 0f, ignite ? 1.3f : 1f);
         }
 

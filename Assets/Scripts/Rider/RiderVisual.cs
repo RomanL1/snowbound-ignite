@@ -17,6 +17,10 @@ namespace Snowbound
         public Transform BoardMesh;
         public Transform Arm;       // rear (right) arm; the front one is the sibling "ArmL"
 
+        /// <summary>Hand anchors (children of <see cref="Body"/>), moved to the solved hand points each frame. Built in Awake.</summary>
+        public Transform HandFront { get; private set; }
+        public Transform HandRear { get; private set; }
+
         /// <summary>Everything the pose depends on. Gathered from the rider in play; built by hand for previews.</summary>
         public struct PoseInput
         {
@@ -95,6 +99,11 @@ namespace Snowbound
             _shinF = Clone(_thighF, "ShinL");
             _thighR = Body.Find("LegR");
             _shinR = Clone(_thighR, "ShinR");
+
+            HandFront = new GameObject("HandFront").transform;
+            HandFront.SetParent(Body, false);
+            HandRear = new GameObject("HandRear").transform;
+            HandRear.SetParent(Body, false);
 
             _renderers = GetComponentsInChildren<Renderer>();
             _mpb = new MaterialPropertyBlock();
@@ -230,6 +239,8 @@ namespace Snowbound
             _handF = _handsValid ? Vector3.Lerp(_handF, handF, kh) : handF;
             _handR = _handsValid ? Vector3.Lerp(_handR, handR, kh) : handR;
             _handsValid = true;
+            HandFront.localPosition = _handF;
+            HandRear.localPosition = _handR;
             Limb(_armF, _foreF, shoulderF, _handF, new Vector3(-1f, 0f, -0.6f), UpperArm, Forearm, ArmThick, ForearmThick);
             Limb(_armR, _foreR, shoulderR, _handR, new Vector3(1f, 0f, -0.6f), UpperArm, Forearm, ArmThick, ForearmThick);
         }

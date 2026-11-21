@@ -129,6 +129,10 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **D3.17 IGNITE aura.** (Playtest: not noticeable.) Range 4 m, heavy-shove push (10 m/s), 50% bail chance, 1 s
   cooldown per victim. Still no boost steal, no grudge and no Nemesis reward. The player sees an "IGNITE KNOCK" /
   "IGNITE KNOCKDOWN" callout, and the victim flashes ember for 0.5 s.
+- **D3.18 IGNITE look and boost.** (Playtest, 2026-11-21.) The IGNITE aura is shown as both hands glowing ember and
+  leaving fire trails, for as long as IGNITE lasts; the board no longer glows. It is drawn on every rider, so AI rivals
+  and the LAN partner show it too (the IGNITE flag rides in the LAN state packet). IGNITE no longer boosts by itself:
+  the 155 km/h cap, the board fire trail, the boost sound and the wide FOV need Boost held (the meter stays locked full).
 - **D3.7 kept.** A Nemesis that knocks the player down loses 10 grudge and can drop back to Annoyed, which hides the
   NEMESIS tag. Intended: the knockdown settled its grudge.
 

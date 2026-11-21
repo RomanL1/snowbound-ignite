@@ -345,7 +345,8 @@ namespace Snowbound
         float SpeedCap(bool boosting)
         {
             bool ignite = Boost != null && Boost.IgniteActive;
-            return ignite ? MaxIgniteSpeed : boosting ? MaxBoostSpeed : MaxSpeed;
+            // IGNITE raises the boost cap only: without Boost held an ignited rider rides at cruise cap (D3.18).
+            return boosting ? (ignite ? MaxIgniteSpeed : MaxBoostSpeed) : MaxSpeed;
         }
 
         void BlendSurface(SurfaceType type, float dt)

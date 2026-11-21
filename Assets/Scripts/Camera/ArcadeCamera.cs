@@ -82,7 +82,7 @@ namespace Snowbound
             float speed01 = Mathf.Clamp01(Target.Speed / Target.MaxBoostSpeed);
             bool boosting = Target.Boost != null && Target.Boost.IsBoosting;
             bool ignite = Target.Boost != null && Target.Boost.IgniteActive;
-            float fov = ignite ? IgniteFov : BaseFov + SpeedFov * speed01 + (boosting ? BoostFov : 0f);
+            float fov = ignite && boosting ? IgniteFov : BaseFov + SpeedFov * speed01 + (boosting ? BoostFov : 0f);
             _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, fov, 1f - Mathf.Exp(-FovSharpness * dt));
         }
 

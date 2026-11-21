@@ -178,7 +178,8 @@ namespace Snowbound
             w.Write((byte)b.State);
             w.Write(input.Move.x); w.Write(input.Move.y);
             w.Write(input.TrickMove.x); w.Write(input.TrickMove.y);
-            w.Write((byte)((input.JumpHeld ? 1 : 0) | (input.BoostHeld ? 2 : 0) | (input.GrabHeld ? 4 : 0) | (input.TweakHeld ? 8 : 0)));
+            w.Write((byte)((input.JumpHeld ? 1 : 0) | (input.BoostHeld ? 2 : 0) | (input.GrabHeld ? 4 : 0) | (input.TweakHeld ? 8 : 0)
+                | (Local.Boost != null && Local.Boost.IgniteActive ? 16 : 0)));
             w.Write(input.Press);
             w.Write((byte)input.Grab);
             w.Write(_uberCount);
@@ -201,6 +202,7 @@ namespace Snowbound
             input.BoostHeld = (flags & 2) != 0;
             input.GrabHeld = (flags & 4) != 0;
             input.TweakHeld = (flags & 8) != 0;
+            bool ignite = (flags & 16) != 0;
             input.Press = r.ReadSingle();
             input.Grab = (GrabKind)r.ReadByte();
             int uberCount = r.ReadInt32();
@@ -209,7 +211,12 @@ namespace Snowbound
             if (!Remote.gameObject.activeSelf) return;
 
             _remoteInput.Apply(input, uberCount);
-            if (Remote.Boost != null) Remote.Boost.Meter = meter;
+            if (Remote.Boost != null)
+            {
+                Remote.Boost.Meter = meter;
+                // The partner's IGNITE comes from its own letters; replicate it so its hand aura shows here.
+                if (ignite) Remote.Boost.ActivateIgnite();
+            }
             // LAN latency is a few ms: extrapolate one send interval's worth isn't needed, blend straight in.
             Remote.Board.NetCorrect(pos, vel, rot.normalized, state, CorrectBlend);
         }
