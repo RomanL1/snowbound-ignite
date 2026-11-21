@@ -13,102 +13,94 @@ MonoBehaviour:
   m_Name: RidgeCourse
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
   Gates:
-  - Z: 273
+  - Z: 485
     X: 3
     Width: 40
-  - Z: 465
-    X: 2
+  - Z: 650
+    X: -9
     Width: 40
-  - Z: 570
-    X: 9
+  - Z: 854
+    X: 9.5
     Width: 40
-  - Z: 726
-    X: -9.5
+  - Z: 1052
+    X: 0
     Width: 40
-  - Z: 880
-    X: 6
-    Width: 40
-  - Z: 1080
-    X: -4
-    Width: 40
-  - Z: 1181
+  - Z: 1234
     X: 7
     Width: 40
-  - Z: 1330
-    X: -3.5
+  - Z: 1381
+    X: -5
+    Width: 40
+  - Z: 1524
+    X: 8.5
     Width: 40
   Rings:
-  - Z: 382
+  - Z: 542
     X: -6
     Height: 13
     Radius: 3.5
     Multiplier: 2
-  - Z: 532
-    X: 6
-    Height: 13
-    Radius: 2.5
-    Multiplier: 3
-  - Z: 690
+  - Z: 840
     X: 0
     Height: 17.5
     Radius: 1.75
     Multiplier: 5
-  - Z: 842
-    X: -7
-    Height: 13
-    Radius: 3.5
-    Multiplier: 2
-  - Z: 992
+  - Z: 947
     X: 7
     Height: 13
     Radius: 2.5
     Multiplier: 3
-  - Z: 1150
-    X: -3
-    Height: 17.5
-    Radius: 2.5
-    Multiplier: 3
-  - Z: 1292
+  - Z: 1232
     X: 5
     Height: 13
     Radius: 3.5
     Multiplier: 2
-  - Z: 1450
+  - Z: 1320
+    X: -3
+    Height: 17.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1522
+    X: 5
+    Height: 13
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1610
     X: 0
     Height: 17.5
     Radius: 1.75
     Multiplier: 5
-  - Z: 466
+  - Z: 486
     X: 16
     Height: 6.5
     Radius: 3.5
     Multiplier: 2
-  - Z: 1081
-    X: -17
+  - Z: 1176
+    X: -12
     Height: 6.5
     Radius: 2.5
     Multiplier: 3
   Snowflakes:
-  - Z: 219
+  - Z: 364
     X: 0
     Height: 4
-  - Z: 420
+  - Z: 440
     X: 16
     Height: 2.6
-  - Z: 1030
-    X: -17
+  - Z: 1125
+    X: -12
     Height: 2.8000002
   - Z: 450
     X: 29
     Height: 1.5
   - Z: 750
-    X: -29
+    X: -25
     Height: 1.5
   - Z: 1050
-    X: 29
+    X: 19.9375
     Height: 1.5
   - Z: 1350
-    X: -29
+    X: -19
     Height: 1.5
   ShowoffBronze: 100000
   ShowoffSilver: 200000

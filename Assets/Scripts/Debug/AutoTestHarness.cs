@@ -47,7 +47,7 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress", "presentation" };
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress", "presentation", "course" };
         /// <summary>Need their own run: "-mode Showoff -checks showoff" / "-mode Freeride -checks freeride".</summary>
         static readonly string[] ModeChecks = { "lan", "showoff", "freeride" };
         bool? _pointsRule, _grudgeRule;
@@ -727,7 +727,61 @@ namespace Snowbound
             return ok;
         }
 
-        bool? _presentationRule;
+        bool? _presentationRule, _courseRule;
+
+        /// <summary>
+        /// Phase 7 curved courses (D7.9-D7.11): the course has a shape inside the pitch and width limits, course-local
+        /// coordinates round-trip, progress grows along the centreline, and gates and kickers sit where the rules put them.
+        /// The bot finishing the run (lap, gates) covers rideability.
+        /// </summary>
+        bool CourseHolds()
+        {
+            bool ok = true;
+            void Case(string name, bool hit)
+            {
+                ok &= hit;
+                Debug.Log($"[AUTOTEST] course '{name}'{(hit ? "" : "  MISMATCH")}");
+            }
+            var c = CourseInfo.Instance;
+            var shape = c != null ? c.Shape : null;
+            Case("course has a shape", shape != null);
+            if (shape == null) return false;
+
+            float minPitch = 90f, maxPitch = 0f, minHw = 999f, maxHw = 0f, worst = 0f;
+            bool monotone = true;
+            float prev = float.MinValue;
+            for (float z = 0f; z <= c.Length; z += 7f)
+            {
+                var n = shape.ValuesAt(z);
+                minPitch = Mathf.Min(minPitch, n.Pitch); maxPitch = Mathf.Max(maxPitch, n.Pitch);
+                minHw = Mathf.Min(minHw, n.HalfWidth); maxHw = Mathf.Max(maxHw, n.HalfWidth);
+                float hw = c.HalfWidthAt(z);
+                foreach (float x in new[] { -0.8f * hw, 0f, 0.8f * hw })
+                foreach (float y in new[] { 0f, 3f })
+                {
+                    var p = new Vector3(x, y, z);
+                    worst = Mathf.Max(worst, (c.ToLocal(c.ToWorld(p)) - p).magnitude);
+                }
+                float prog = c.Progress(c.ToWorld(new Vector3(0f, 0f, z)));
+                monotone &= prog > prev;
+                prev = prog;
+            }
+            Case($"pitch within 8-24 deg (got {minPitch:0}-{maxPitch:0})", minPitch >= 8f - 1e-3f && maxPitch <= 24f + 1e-3f);
+            Case($"width within 35-80 m (got {minHw * 2f:0}-{maxHw * 2f:0})", minHw >= 17.5f - 1e-3f && maxHw <= 40f + 1e-3f);
+            Case($"local round trip (worst {worst:0.000} m)", worst < 0.05f);
+            Case("progress grows along the centreline", monotone);
+            Case($"has bends (max curvature {shape.MaxCurvature():0.00} deg/m)", shape.MaxCurvature() > 0.1f);
+
+            var layout = CourseContent.Instance != null ? CourseContent.Instance.Layout : null;
+            bool gatesInside = true;
+            if (layout != null)
+                foreach (var g in layout.Gates) gatesInside &= Mathf.Abs(g.X) <= c.HalfWidthAt(g.Z) - 6f;
+            Case("checkpoint centres inside the run", gatesInside);
+            bool lipsInZones = true;
+            foreach (float lip in c.KickerLipsZ) lipsInZones &= shape.InFeatureZone(lip - 1f, lip + 1f);
+            Case("kicker lips in feature zones", lipsInZones);
+            return ok;
+        }
 
         /// <summary>
         /// Phase 6 (D6.2–D6.8): the mixer asset carries its groups and snapshots, the air-ducking rule, freshness
@@ -802,6 +856,7 @@ namespace Snowbound
                 case "stats": return (_statRule ??= StatRulesHold()) && _uberNameSeen && _uberNameOk;
                 case "progress": return _progressRule ??= ProgressionHolds();
                 case "presentation": return _presentationRule ??= PresentationHolds();
+                case "course": return _courseRule ??= CourseHolds();
                 case "showoff": return ShowoffHolds();
                 case "freeride": return FreerideHolds();
                 case "letters": return _letters >= TrickSystem.IgniteWord.Length && _letterBonusOk;

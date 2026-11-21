@@ -17,14 +17,21 @@ namespace Snowbound.EditorTools
     /// </summary>
     public static class TrackPreview
     {
-        /// <summary>Viewpoints in the course frame: camera position and look target (local x, y, z).</summary>
-        static readonly (string name, Vector3 eye, Vector3 look)[] Views =
+        /// <summary>
+        /// Viewpoints in the course frame (eye, look target: local x, y, z), derived from the course: behind the start, on
+        /// the approach to the middle kicker, a high overview, and running into the finish arch.
+        /// </summary>
+        static (string name, Vector3 eye, Vector3 look)[] Views(CourseInfo c)
         {
-            ("start", new Vector3(0f, 3.2f, -2f), new Vector3(0f, 0.5f, 25f)),      // rider-cam height behind the start
-            ("kicker", new Vector3(-6f, 3.5f, 940f), new Vector3(2f, 4f, 1000f)),   // approaching the big mid-course kicker
-            ("aerial", new Vector3(-70f, 70f, 600f), new Vector3(0f, 0f, 760f)),   // high side view, backdrop in frame
-            ("finish", new Vector3(5f, 4f, 1465f), new Vector3(0f, 6f, 1530f)),    // running into the finish arch
-        };
+            float lip = c.KickerLipsZ.Length > 0 ? c.KickerLipsZ[c.KickerLipsZ.Length / 2] : c.Length * 0.6f;
+            return new[]
+            {
+                ("start", new Vector3(0f, 3.2f, -2f), new Vector3(0f, 0.5f, 25f)),
+                ("kicker", new Vector3(-6f, 3.5f, lip - 45f), new Vector3(2f, 4f, lip + 15f)),
+                ("aerial", new Vector3(-160f, 180f, c.Length * 0.35f), new Vector3(0f, 0f, c.Length * 0.6f)),
+                ("finish", new Vector3(5f, 4f, c.Length - 70f), new Vector3(0f, 6f, c.Length)),
+            };
+        }
 
         [MenuItem("Snowbound/Render Track Preview")]
         public static void Render()
@@ -50,17 +57,19 @@ namespace Snowbound.EditorTools
                 foreach (var b in cam.GetComponents<MonoBehaviour>()) b.enabled = false;
                 cam.aspect = (float)width / height;
                 // Scenery is generated on load in play mode; build it here too (it is never saved).
+                foreach (var g in UnityEngine.Object.FindObjectsByType<CourseGround>(FindObjectsSortMode.None)) g.Build();
                 foreach (var sc in UnityEngine.Object.FindObjectsByType<MountainScenery>(FindObjectsSortMode.None)) sc.Build();
                 // Gates, rings and snowflakes are spawned per mode at runtime; show them all.
                 foreach (var cc in UnityEngine.Object.FindObjectsByType<CourseContent>(FindObjectsSortMode.None)) cc.SpawnAllForPreview();
 
                 var sheet = new Texture2D(width * 2, height * 2, TextureFormat.RGB24, false);
                 var shot = new Texture2D(width, height, TextureFormat.RGB24, false);
-                Place(cam, course.transform, Views[0]);
+                var views = Views(course);
+                Place(cam, course, views[0]);
                 RenderInto(cam, rt); // first frame can come out unlit while materials load
-                for (int i = 0; i < Views.Length; i++)
+                for (int i = 0; i < views.Length; i++)
                 {
-                    Place(cam, course.transform, Views[i]);
+                    Place(cam, course, views[i]);
                     RenderInto(cam, rt);
                     if (rt == null) { Debug.LogError("[PREVIEW] render texture destroyed during render"); break; }
                     RenderTexture.active = rt;
@@ -68,23 +77,23 @@ namespace Snowbound.EditorTools
                     sheet.ReadPixels(new Rect(0, 0, width, height), (i % 2) * width, (1 - i / 2) * height);
                     RenderTexture.active = null;
                     shot.Apply();
-                    string file = Path.Combine(outDir, $"{sceneName}_{Views[i].name}.png");
+                    string file = Path.Combine(outDir, $"{sceneName}_{views[i].name}.png");
                     File.WriteAllBytes(file, shot.EncodeToPNG());
                 }
                 sheet.Apply();
                 string sheetFile = Path.Combine(outDir, $"{sceneName}_sheet.png");
                 File.WriteAllBytes(sheetFile, sheet.EncodeToPNG());
-                Debug.Log($"[PREVIEW] {sceneName}: {string.Join(", ", Views.Select(v => v.name))} (left-right, top-bottom) -> {sheetFile}");
+                Debug.Log($"[PREVIEW] {sceneName}: {string.Join(", ", views.Select(v => v.name))} (left-right, top-bottom) -> {sheetFile}");
                 if (rt != null) rt.Release();
             }
             EditorSettings.asyncShaderCompilation = asyncShaders;
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
-        static void Place(Camera cam, Transform course, (string name, Vector3 eye, Vector3 look) v)
+        static void Place(Camera cam, CourseInfo course, (string name, Vector3 eye, Vector3 look) v)
         {
-            Vector3 eye = course.TransformPoint(v.eye);
-            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(course.TransformPoint(v.look) - eye, Vector3.up));
+            Vector3 eye = course.ToWorld(v.eye);
+            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(course.ToWorld(v.look) - eye, Vector3.up));
         }
 
         static void RenderInto(Camera cam, RenderTexture rt)

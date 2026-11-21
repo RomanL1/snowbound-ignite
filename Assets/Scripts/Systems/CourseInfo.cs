@@ -129,6 +129,42 @@ namespace Snowbound
             return new Vector3(l.x, l.y, z + l.z);
         }
 
+        /// <summary>
+        /// World point → (horizontal offset from the centreline, 0, distance along), ignoring height. For scenery laid out
+        /// on a map: points far off the run still find the stretch of course they sit beside.
+        /// </summary>
+        public Vector3 ToLocalFlat(Vector3 world)
+        {
+            var f = Frames;
+            int best = 0;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < f.Length; i += 2)
+            {
+                float dx = world.x - f[i].Position.x, dz = world.z - f[i].Position.z;
+                float d = dx * dx + dz * dz;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            float z = _from + best * _step;
+            for (int k = 0; k < 2; k++)
+            {
+                var fr = FrameAt(z);
+                Vector3 fwd = fr.Rotation * Vector3.forward;
+                fwd.y = 0f;
+                Vector3 rel = world - fr.Position;
+                rel.y = 0f;
+                z += Vector3.Dot(rel, fwd.normalized);
+            }
+            var ff = FrameAt(z);
+            Vector3 across = ff.Rotation * Vector3.right;
+            across.y = 0f;
+            Vector3 r2 = world - ff.Position;
+            r2.y = 0f;
+            return new Vector3(Vector3.Dot(r2, across.normalized), 0f, z);
+        }
+
+        /// <summary>Heading at distance z in degrees (+ = right), 0 for a straight course.</summary>
+        public float YawAt(float z) => Shape != null ? Shape.ValuesAt(z).Yaw : 0f;
+
         public Quaternion RotationAt(float z) => FrameAt(z).Rotation;
         public Vector3 DownhillAt(float z) => RotationAt(z) * Vector3.forward;
         public Vector3 AcrossAt(float z) => RotationAt(z) * Vector3.right;

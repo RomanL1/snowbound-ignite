@@ -9,9 +9,10 @@ using UnityEngine.Rendering.Universal;
 namespace Snowbound.EditorTools
 {
     /// <summary>
-    /// Deterministically generates the greybox tracks (Tier 1, D5.1), materials, rider prefab, roster data and the
-    /// FrontEnd scene.
-    /// Course frame: a parent tilted by <see cref="SlopeDeg"/>; local +Z downhill, slab top at local y = 0.
+    /// Deterministically generates the tracks (Tier 1, D5.1; curved since D7.9), materials, rider prefab, roster data
+    /// and the FrontEnd scene. Each track is a <see cref="CourseShape"/> built from segments: feature stretches (straight,
+    /// steady pitch: kickers and rails go only here) and flow stretches (bends, berms, pitch and width changes).
+    /// Props are placed through <see cref="CourseInfo"/>: local +Z along the centreline, X across, Y off the surface.
     /// </summary>
     public static class GreyboxBuilder
     {
@@ -19,80 +20,128 @@ namespace Snowbound.EditorTools
         const string MeshDir = "Assets/Meshes";
         const string PrefabPath = "Assets/Prefabs/Rider.prefab";
         const string TuningPath = "Assets/Settings/RiderTuning.asset";
-        const string LayoutPath = "Assets/Settings/GreyboxCourse.asset";
         const string GameDataPath = "Assets/Resources/GameData.asset";
         const string RosterDir = "Assets/Settings/Roster";
         const string ThemeDir = "Assets/Settings/Themes";
+        const string ShapeDir = "Assets/Settings/Shapes";
         const string StylizedShader = "Snowbound/Stylized";
         public const string FrontEndPath = "Assets/Scenes/FrontEnd.unity";
 
-        const float SlopeDeg = 14f;
-        const float CourseLength = 1520f;  // finish line
-        const float SlabLength = 1630f;
-        const float HalfWidth = 45f;
+        const float SlabStart = -30f;
+        const float SlabPastFinish = 100f;
 
         static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
         static MountainTheme _summit;
         static Material _sky;
         static Mesh _pine, _kickerShell, _railTube;
 
+        /// <summary>
+        /// One stretch of track. Feature: keeps heading, pitch and width (kickers/rails allowed). Flow: eases to a new
+        /// heading (+Turn, + = right), pitch and half-width; a berm banks by Bank at its middle (+ = right edge lower).
+        /// </summary>
+        struct Seg
+        {
+            public float Len, Turn, Pitch, HalfWidth, Bank;
+            public bool Feature;
+        }
+
+        static Seg Feature(float len) => new Seg { Len = len, Feature = true };
+        static Seg Flow(float len, float turn, float pitch, float halfWidth, float bank = 0f) =>
+            new Seg { Len = len, Turn = turn, Pitch = pitch, HalfWidth = halfWidth, Bank = bank };
+
         /// <summary>One generated track scene (D5.1). Kickers: size S / M / L, x and start z in the course frame.</summary>
         class TrackSpec
         {
             public string Scene, LayoutPath;
             public int TreeSeed = 7;
+            public float StartPitch = 14f, StartHalfWidth = 40f, Finish = 1520f;
+            public Seg[] Segs;
             public (string name, float x, float z, char size)[] Kickers;
             public (string name, float x, float y, float z, float length)[] Rails;
             public (string name, float z0, float z1, SurfaceType type, string mat)[] Surfaces;
-            /// <summary>Hand-made first-time layout; null = generated from the kickers and rails.</summary>
-            public System.Func<CourseLayout> Layout;
             public string ScenePath => $"Assets/Scenes/{Scene}.unity";
+            public float SlabEnd => Finish + SlabPastFinish;
         }
 
         static readonly TrackSpec[] Tracks =
         {
-            // t1-1 Summit Run: the original greybox course (D1.6, D1.9), unchanged.
+            // t1-1 Summit Run (Race): two straight kicker sections, a steep narrow chute, a left berm, ice into the big L.
             new TrackSpec
             {
-                Scene = "Greybox_Mountain", LayoutPath = LayoutPath, TreeSeed = 7, Layout = CreateGreyboxLayout,
+                Scene = "Greybox_Mountain", LayoutPath = "Assets/Settings/GreyboxCourse.asset", TreeSeed = 7,
+                StartPitch = 14f, StartHalfWidth = 40f, Finish = 1600f,
+                Segs = new[]
+                {
+                    Feature(200f),                     // start deck + slalom
+                    Feature(270f),                     // 200-470 kickers A
+                    Flow(170f, 35f, 19f, 26f),         // 470-640 right sweep into a steep chute
+                    Feature(260f),                     // 640-900 kickers B
+                    Flow(120f, -60f, 13f, 34f, -12f),  // 900-1020 banked left berm, flattening
+                    Feature(310f),                     // 1020-1330 ice into the big L
+                    Flow(110f, 30f, 17f, 40f),         // 1330-1440 right sweep, steeper
+                    Feature(300f),                     // 1440-1740 last L, finish
+                },
                 Kickers = new[]
                 {
-                    ("Kicker_S1", 0f, 220f, 'S'), ("Kicker_S2", 6f, 370f, 'S'), ("Kicker_M1", -4f, 520f, 'M'),
-                    ("Kicker_M2", 4f, 680f, 'M'), ("Kicker_M3", -3f, 830f, 'M'), ("Kicker_L", 2f, 980f, 'L'),
-                    ("Kicker_M4", -5f, 1130f, 'M'), ("Kicker_L2", 3f, 1280f, 'L'), ("Kicker_L3", 0f, 1430f, 'L'),
+                    ("Kicker_S1", 0f, 215f, 'S'), ("Kicker_S2", 6f, 335f, 'S'), ("Kicker_M1", -4f, 400f, 'M'),
+                    ("Kicker_M2", 4f, 660f, 'M'), ("Kicker_M3", -3f, 820f, 'M'), ("Kicker_L", 2f, 1150f, 'L'),
+                    ("Kicker_M4", -5f, 1265f, 'M'), ("Kicker_L2", 3f, 1460f, 'L'),
                 },
-                Rails = new[] { ("Rail_A", -18f, 1.0f, 295f, 50f), ("Rail_B", 16f, 1.2f, 755f, 70f) },
-                Surfaces = new[] { ("Powder_Open", 545f, 665f, SurfaceType.Powder, "Powder"), ("Ice_KickerL", 900f, 978f, SurfaceType.Ice, "Ice") },
+                Rails = new[] { ("Rail_A", -16f, 1.0f, 290f, 50f), ("Rail_B", 14f, 1.2f, 760f, 60f) },
+                Surfaces = new[] { ("Powder_Chute", 530f, 610f, SurfaceType.Powder, "Powder"), ("Ice_KickerL", 1080f, 1148f, SurfaceType.Ice, "Ice") },
             },
-            // t1-2 Ridge Run (Race): kickers swing side to side, ice before the first L, powder mid-course.
+            // t1-2 Ridge Run (Race): S-bends, a right berm, a steep narrow powder chute.
             new TrackSpec
             {
                 Scene = "Greybox_Ridge", LayoutPath = "Assets/Settings/RidgeCourse.asset", TreeSeed = 11,
+                StartPitch = 15f, StartHalfWidth = 38f, Finish = 1650f,
+                Segs = new[]
+                {
+                    Feature(190f),                     // 0-190 start
+                    Flow(140f, -30f, 15f, 36f),        // 190-330 left sweep
+                    Feature(230f),                     // 330-560 kickers A
+                    Flow(140f, 55f, 20f, 30f, 12f),    // 560-700 banked right berm, steeper
+                    Feature(260f),                     // 700-960 ice into L1
+                    Flow(120f, -40f, 22f, 24f),        // 960-1080 steep narrow chute (powder)
+                    Feature(270f),                     // 1080-1350 rail + kickers B
+                    Flow(110f, 15f, 16f, 40f),         // 1350-1460 open out
+                    Feature(300f),                     // 1460-1760 last kickers, finish
+                },
                 Kickers = new[]
                 {
-                    ("Kicker_S1", 0f, 200f, 'S'), ("Kicker_M1", -6f, 340f, 'M'), ("Kicker_M2", 6f, 490f, 'M'),
-                    ("Kicker_L1", 0f, 640f, 'L'), ("Kicker_M3", -7f, 800f, 'M'), ("Kicker_M4", 7f, 950f, 'M'),
-                    ("Kicker_L2", -3f, 1100f, 'L'), ("Kicker_M5", 5f, 1250f, 'M'), ("Kicker_L3", 0f, 1400f, 'L'),
+                    ("Kicker_S1", 0f, 345f, 'S'), ("Kicker_M1", -6f, 500f, 'M'), ("Kicker_L1", 0f, 790f, 'L'),
+                    ("Kicker_M2", 7f, 905f, 'M'), ("Kicker_M3", 5f, 1190f, 'M'), ("Kicker_L2", -3f, 1270f, 'L'),
+                    ("Kicker_M5", 5f, 1480f, 'M'), ("Kicker_L3", 0f, 1560f, 'L'),
                 },
-                Rails = new[] { ("Rail_A", 16f, 1.0f, 420f, 60f), ("Rail_B", -17f, 1.2f, 1030f, 70f) },
-                Surfaces = new[] { ("Ice_KickerL1", 560f, 638f, SurfaceType.Ice, "Ice"), ("Powder_Mid", 860f, 940f, SurfaceType.Powder, "Powder") },
+                Rails = new[] { ("Rail_A", 16f, 1.0f, 440f, 60f), ("Rail_B", -12f, 1.2f, 1125f, 70f) },
+                Surfaces = new[] { ("Ice_KickerL1", 730f, 788f, SurfaceType.Ice, "Ice"), ("Powder_Chute", 1000f, 1060f, SurfaceType.Powder, "Powder") },
             },
-            // t1-3 Big Air Park (Showoff): four L kickers and four rails, ice into the second L.
+            // t1-3 Big Air Park (Showoff): wide and gentle, four L kickers and four rails, one left berm.
             new TrackSpec
             {
                 Scene = "Greybox_Park", LayoutPath = "Assets/Settings/ParkCourse.asset", TreeSeed = 23,
+                StartPitch = 14f, StartHalfWidth = 40f, Finish = 1560f,
+                Segs = new[]
+                {
+                    Feature(180f),                     // 0-180 start
+                    Feature(340f),                     // 180-520 park A
+                    Flow(120f, 25f, 16f, 40f),         // 520-640 right sweep
+                    Feature(360f),                     // 640-1000 park B
+                    Flow(120f, -45f, 15f, 38f, -10f),  // 1000-1120 banked left berm (powder)
+                    Feature(540f),                     // 1120-1660 park C, finish
+                },
                 Kickers = new[]
                 {
-                    ("Kicker_S1", 0f, 200f, 'S'), ("Kicker_M1", -4f, 330f, 'M'), ("Kicker_L1", 3f, 470f, 'L'),
-                    ("Kicker_M2", -6f, 620f, 'M'), ("Kicker_L2", 0f, 760f, 'L'), ("Kicker_M3", 6f, 910f, 'M'),
-                    ("Kicker_L3", -2f, 1060f, 'L'), ("Kicker_M4", 4f, 1210f, 'M'), ("Kicker_L4", 0f, 1360f, 'L'),
+                    ("Kicker_S1", 0f, 200f, 'S'), ("Kicker_M1", -4f, 330f, 'M'), ("Kicker_L1", 3f, 420f, 'L'),
+                    ("Kicker_L2", 0f, 750f, 'L'), ("Kicker_M2", -6f, 860f, 'M'), ("Kicker_L3", -2f, 1140f, 'L'),
+                    ("Kicker_M3", 6f, 1240f, 'M'), ("Kicker_L4", 0f, 1400f, 'L'),
                 },
                 Rails = new[]
                 {
-                    ("Rail_A", -17f, 1.0f, 280f, 50f), ("Rail_B", 17f, 1.2f, 560f, 60f),
-                    ("Rail_C", -16f, 1.2f, 1000f, 70f), ("Rail_D", 16f, 1.0f, 1300f, 50f),
+                    ("Rail_A", -17f, 1.0f, 270f, 50f), ("Rail_B", 17f, 1.2f, 680f, 60f),
+                    ("Rail_C", -16f, 1.2f, 945f, 50f), ("Rail_D", 16f, 1.0f, 1330f, 50f),
                 },
-                Surfaces = new[] { ("Ice_KickerL2", 700f, 758f, SurfaceType.Ice, "Ice"), ("Powder_Park", 840f, 900f, SurfaceType.Powder, "Powder") },
+                Surfaces = new[] { ("Ice_KickerL2", 690f, 748f, SurfaceType.Ice, "Ice"), ("Powder_Berm", 1020f, 1080f, SurfaceType.Powder, "Powder") },
             },
         };
 
@@ -206,44 +255,47 @@ namespace Snowbound.EditorTools
                 vol.sharedProfile = profile;
             }
 
-            // Course frame.
+            // Course frame: an unrotated root; the shape carries heading, pitch, bank and width (D7.9-D7.11).
             var course = new GameObject("Course");
-            course.transform.rotation = Quaternion.Euler(SlopeDeg, 0f, 0f);
+            var shape = ShapeFor(spec);
             var info = course.AddComponent<CourseInfo>();
-            info.Length = CourseLength;
-            info.HalfWidth = HalfWidth;
+            info.Shape = shape;
+            info.Length = spec.Finish;
+            info.HalfWidth = spec.StartHalfWidth;
+            info.Rebuild();
             Transform ct = course.transform;
+            ValidateFeatures(spec, shape);
 
-            // Start deck + slab + walls.
-            Box("Slab", ct, new Vector3(0, -1f, SlabLength / 2f - 30f), new Vector3(HalfWidth * 2f, 2f, SlabLength), "Snow");
-            // Walls stay as invisible colliders; the scenery banks are what the player sees (D7.1).
-            Box("WallL", ct, new Vector3(-HalfWidth - 1f, 1.5f, SlabLength / 2f - 30f), new Vector3(2f, 5f, SlabLength), null);
-            Box("WallR", ct, new Vector3(HalfWidth + 1f, 1.5f, SlabLength / 2f - 30f), new Vector3(2f, 5f, SlabLength), null);
-            Box("BackWall", ct, new Vector3(0, 2.5f, -31f), new Vector3(HalfWidth * 2f + 4f, 7f, 2f), null);
-            Box("EndWall", ct, new Vector3(0, 3f, SlabLength - 29f), new Vector3(HalfWidth * 2f + 4f, 8f, 2f), null);
+            // Ground: slab ribbon, invisible walls and surface strips, generated on load from the shape.
+            var ground = course.AddComponent<CourseGround>();
+            ground.SlabStart = SlabStart;
+            ground.SlabEnd = spec.SlabEnd;
+            ground.SnowMaterial = Mats["Snow"];
+            var patches = new List<CourseGround.Patch>();
+            foreach (var p in spec.Surfaces) patches.Add(new CourseGround.Patch { Z0 = p.z0, Z1 = p.z1, Type = p.type, Material = Mats[p.mat] });
+            ground.Patches = patches.ToArray();
+            ground.Build();
+
             var scenery = course.AddComponent<MountainScenery>();
             scenery.Theme = theme;
             scenery.Seed = spec.TreeSeed;
-            scenery.SlabStart = -30f;
-            scenery.SlabEnd = SlabLength - 30f;
-            scenery.HalfWidth = HalfWidth;
-            scenery.CourseLength = CourseLength;
+            scenery.SlabStart = SlabStart;
+            scenery.SlabEnd = spec.SlabEnd;
+            scenery.CourseLength = spec.Finish;
             scenery.TerrainMaterial = Mats["Terrain"];
             scenery.PineMaterial = Mats["PineStylized"];
             scenery.PeakMaterial = Mats["Peaks"];
-            Box("StartLine", ct, new Vector3(0, 0.01f, 14f), new Vector3(HalfWidth * 2f, 0.02f, 0.6f), "Gate", collider: false);
-            MeshObj("StartArch", ct, new Vector3(0, 0, 14f), SaveMesh(PropMeshes.Arch(HalfWidth - 1f, 11f, 0.9f), "StartArch"), "Gate", Upright(course));
 
-            // Surfaces (GDD §1.2). Overlays sit 5 mm proud of the slab so the ground probe hits them first; the step is
-            // far below the board radius, so it never registers as a wall hit.
-            foreach (var s in spec.Surfaces) SurfacePatch(s.name, ct, s.z0, s.z1, s.type, s.mat);
+            float startHw = info.HalfWidthAt(14f);
+            Place(Box("StartLine", ct, Vector3.zero, new Vector3(startHw * 2f, 0.02f, 0.6f), "Gate", collider: false), info, new Vector3(0, 0.01f, 14f));
+            PlaceUpright(MeshObj("StartArch", ct, Vector3.zero, SaveMesh(PropMeshes.Arch(startHw - 1f, 11f, 0.9f), $"StartArch{startHw:0}"), "Gate"), info, 14f);
 
             // Carving section 1: slalom gates.
             for (int i = 0; i < 6; i++)
             {
                 float z = 45f + i * 28f;
                 float x = (i % 2 == 0 ? -1f : 1f) * 12f;
-                Gate(ct, new Vector3(x, 0, z), i % 2 == 0 ? "Gate" : "GateAlt");
+                Gate(ct, info, new Vector3(x, 0, z), i % 2 == 0 ? "Gate" : "GateAlt");
             }
 
             // Kickers.
@@ -251,13 +303,13 @@ namespace Snowbound.EditorTools
             foreach (var k in spec.Kickers)
             {
                 var (w, l, a) = KickerSize(k.size);
-                lips.Add(Kicker(k.name, ct, wedge, new Vector3(k.x, 0, k.z), w, l, a));
+                lips.Add(Kicker(k.name, ct, info, wedge, new Vector3(k.x, 0, k.z), w, l, a));
             }
             info.KickerLipsZ = lips.ToArray();
 
             // Mode content (D4.2-D4.4): data lives in the layout asset; CourseContent spawns it per mode at runtime.
             var content = course.AddComponent<CourseContent>();
-            content.Layout = LoadOrCreate(spec.LayoutPath, spec.Layout ?? (() => GeneratedLayout(spec)));
+            content.Layout = LoadOrCreate(spec.LayoutPath, () => GeneratedLayout(spec, info));
             content.GateMaterial = Mats["Gate"];
             content.GateAltMaterial = Mats["GateAlt"];
             content.Ring2Material = Mats["Ring2"];
@@ -266,37 +318,42 @@ namespace Snowbound.EditorTools
             content.SnowflakeMaterial = Mats["Snowflake"];
 
             // Rails.
-            foreach (var r in spec.Rails) RailObj(r.name, ct, new Vector3(r.x, r.y, r.z), r.length);
+            foreach (var r in spec.Rails) RailObj(r.name, ct, info, new Vector3(r.x, r.y, r.z), r.length);
 
-            // Trees line the edges.
+            // Trees line the edges where the run is wide enough for them (D7.11 chutes stay clear).
             var rnd = new System.Random(spec.TreeSeed);
             for (int i = 0; i < 110; i++)
             {
                 float side = i % 2 == 0 ? -1f : 1f;
-                float x = side * (30f + (float)rnd.NextDouble() * 12f);
-                float z = 20f + (float)rnd.NextDouble() * (CourseLength - 20f);
-                Tree(ct, new Vector3(x, 0, z), 0.8f + (float)rnd.NextDouble() * 0.8f);
+                float z = 20f + (float)rnd.NextDouble() * (spec.Finish - 20f);
+                float inset = 3f + (float)rnd.NextDouble() * 9f, scale = 0.8f + (float)rnd.NextDouble() * 0.8f;
+                float hw = info.HalfWidthAt(z);
+                if (hw < 30f) continue;
+                Tree(ct, info.ToWorld(new Vector3(side * (hw - inset), 0f, z)), scale);
             }
 
             // Finish.
-            var finish = Box("FinishTrigger", ct, new Vector3(0, 5f, CourseLength), new Vector3(HalfWidth * 2f, 10f, 4f), null);
+            float finHw = info.HalfWidthAt(spec.Finish);
+            var finish = Box("FinishTrigger", ct, Vector3.zero, new Vector3(finHw * 2f, 10f, 4f), null);
+            Place(finish, info, new Vector3(0, 5f, spec.Finish));
             finish.GetComponent<Collider>().isTrigger = true;
             finish.AddComponent<FinishLine>();
             // Inflatable finish arch with a checkered banner hanging under its crown (D7.1).
-            var arch = MeshObj("FinishArch", ct, new Vector3(0, 0, CourseLength), SaveMesh(PropMeshes.Arch(HalfWidth - 1f, 17f, 1.5f), "FinishArch"), "Finish", Upright(course));
+            var arch = MeshObj("FinishArch", ct, Vector3.zero, SaveMesh(PropMeshes.Arch(finHw - 1f, 17f, 1.5f), $"FinishArch{finHw:0}"), "Finish");
+            PlaceUpright(arch, info, spec.Finish);
             Box("FinishBanner", arch.transform, new Vector3(0, 13f, 0f), new Vector3(36f, 3f, 0.3f), "CheckerBanner", collider: false);
-            Box("FinishLine", ct, new Vector3(0, 0.01f, CourseLength), new Vector3(HalfWidth * 2f, 0.02f, 1f), "CheckerLine", collider: false);
+            Place(Box("FinishLine", ct, Vector3.zero, new Vector3(finHw * 2f, 0.02f, 1f), "CheckerLine", collider: false), info, new Vector3(0, 0.01f, spec.Finish));
 
             // Rider bodies. Who rides them comes from the roster at runtime (Session.CastRiders); the ids, colours and AI
             // values here are only the fallback without Resources/GameData.asset. Lanes stay with the body slot.
-            var player = SpawnRider(riderPrefab, ct, new Vector3(0, 0.5f, 10f), "Player", "You", "RiderPlayer", true);
+            var player = SpawnRider(riderPrefab, info, new Vector3(0, 0.5f, 10f), "Player", "You", "RiderPlayer", true);
             var rivals = new List<RivalSystem>
             {
-                SpawnRider(riderPrefab, ct, new Vector3(-5f, 0.5f, 8f), "Kaito", "Kaito", "RiderKaito", false, -12f, 0.5f),
-                SpawnRider(riderPrefab, ct, new Vector3(5f, 0.5f, 8f), "Mira", "Mira", "RiderMira", false, 10f, 0.75f),
-                SpawnRider(riderPrefab, ct, new Vector3(-10f, 0.5f, 6f), "Jax", "Jax", "RiderJax", false, -2f, 0.6f, 0.6f),
-                SpawnRider(riderPrefab, ct, new Vector3(10f, 0.5f, 6f), "Sora", "Sora", "RiderSora", false, 20f, 0.7f, 0.2f),
-                SpawnRider(riderPrefab, ct, new Vector3(0f, 0.5f, 4f), "Rook", "Rook", "RiderRook", false, 4f, 0.55f, 0.8f),
+                SpawnRider(riderPrefab, info, new Vector3(-5f, 0.5f, 8f), "Kaito", "Kaito", "RiderKaito", false, -12f, 0.5f),
+                SpawnRider(riderPrefab, info, new Vector3(5f, 0.5f, 8f), "Mira", "Mira", "RiderMira", false, 10f, 0.75f),
+                SpawnRider(riderPrefab, info, new Vector3(-10f, 0.5f, 6f), "Jax", "Jax", "RiderJax", false, -2f, 0.6f, 0.6f),
+                SpawnRider(riderPrefab, info, new Vector3(10f, 0.5f, 6f), "Sora", "Sora", "RiderSora", false, 20f, 0.7f, 0.2f),
+                SpawnRider(riderPrefab, info, new Vector3(0f, 0.5f, 4f), "Rook", "Rook", "RiderRook", false, 4f, 0.55f, 0.8f),
             };
 
             // Game loop.
@@ -313,8 +370,9 @@ namespace Snowbound.EditorTools
             cam.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             var arcade = cam.gameObject.AddComponent<ArcadeCamera>();
             arcade.Target = player.Board;
-            cam.transform.position = player.transform.position - ct.forward * 7.5f + Vector3.up * 2.8f;
-            cam.transform.LookAt(player.transform.position + ct.forward * 6f);
+            Vector3 down0 = info.DownhillAt(10f);
+            cam.transform.position = player.transform.position - down0 * 7.5f + Vector3.up * 2.8f;
+            cam.transform.LookAt(player.transform.position + down0 * 6f);
 
             // HUD.
             var hudGo = new GameObject("HUD", typeof(RectTransform), typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
@@ -337,7 +395,7 @@ namespace Snowbound.EditorTools
         /// pair of kickers, kept 15 m clear of rails; rings at the apex of a good pop (M lip+33 m / 13 m up, L lip+38 m /
         /// 17.5 m up, rails 16 m past the end / 6.5 m up; D4.3); snowflakes over S kickers, rails and the edges.
         /// </summary>
-        static CourseLayout GeneratedLayout(TrackSpec spec)
+        static CourseLayout GeneratedLayout(TrackSpec spec, CourseInfo course)
         {
             var l = ScriptableObject.CreateInstance<CourseLayout>();
             var gates = new List<CourseLayout.Gate>();
@@ -381,7 +439,11 @@ namespace Snowbound.EditorTools
                 flakes.Add(new CourseLayout.Snowflake { Z = r.z, X = r.x, Height = r.y + 1.6f });
             }
             for (int i = 0; i < 4; i++)
-                flakes.Add(new CourseLayout.Snowflake { Z = 450f + i * 300f, X = (i % 2 == 0 ? 1f : -1f) * 29f, Height = 1.5f });
+            {
+                float z = 450f + i * 300f;
+                float x = (i % 2 == 0 ? 1f : -1f) * Mathf.Min(29f, course.HalfWidthAt(z) - 5f); // inside narrow chutes too
+                flakes.Add(new CourseLayout.Snowflake { Z = z, X = x, Height = 1.5f });
+            }
 
             l.Gates = gates.ToArray();
             l.Rings = rings.ToArray();
@@ -479,13 +541,13 @@ namespace Snowbound.EditorTools
             return prefab;
         }
 
-        static RivalSystem SpawnRider(GameObject prefab, Transform course, Vector3 local, string id, string display, string matName,
+        static RivalSystem SpawnRider(GameObject prefab, CourseInfo course, Vector3 local, string id, string display, string matName,
             bool isPlayer, float lane = 0f, float skill = 0.6f, float aggression = 0.3f)
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             go.name = isPlayer ? "Player" : $"Rival_{id}";
-            go.transform.position = course.TransformPoint(local);
-            go.transform.rotation = Quaternion.LookRotation(course.forward, course.up);
+            go.transform.position = course.ToWorld(local);
+            go.transform.rotation = Quaternion.LookRotation(course.DownhillAt(local.z), course.UpAt(local.z));
 
             var rival = go.GetComponent<RivalSystem>();
             rival.RiderId = id;
@@ -513,39 +575,6 @@ namespace Snowbound.EditorTools
             rival.Board.InputSource = src;
             rival.Boost.InputSource = src;
             return rival;
-        }
-
-        /// <summary>
-        /// First-time content for the greybox course. After that the asset is the source of truth (tune it in the
-        /// Inspector); delete it to regenerate. Gates sit between kickers and clear of rails; rings sit at the apex of a good
-        /// pop off each M/L kicker and past each rail; snowflakes float over kickers, rails and the course edges.
-        /// </summary>
-        static CourseLayout CreateGreyboxLayout()
-        {
-            var l = ScriptableObject.CreateInstance<CourseLayout>();
-            l.Gates = new[]
-            {
-                G(345f, 0f), G(455f, 10f), G(610f, -10f), G(805f, 5f), G(920f, 0f), G(1065f, -8f), G(1215f, 8f), G(1365f, 0f),
-            };
-            // Rings sit at the apex of a good pop (bot data: M ~12 m at lip+33, L ~18 m at lip+38-41; rails need a
-            // charged ollie). Higher multiplier = smaller ring: x2 r3.5, x3 r2.5, x5 r1.75 (D4.3).
-            l.Rings = new[]
-            {
-                R(336f, -18f, 6.5f, 3.5f, 2), R(562f, -4f, 13.5f, 3.5f, 2), R(722f, 4f, 13.5f, 3.5f, 2), R(806f, 16f, 6f, 2.5f, 3),
-                R(872f, -3f, 12.5f, 2.5f, 3), R(1030f, 2f, 17.5f, 1.75f, 5), R(1172f, -5f, 12.5f, 2.5f, 3),
-                R(1330f, 3f, 17f, 2.5f, 3), R(1480f, 0f, 17.5f, 1.75f, 5),
-            };
-            l.Snowflakes = new[]
-            {
-                F(233f, 0f, 4f), F(295f, -18f, 2.6f), F(383f, 6f, 4f), F(470f, 28f, 1.5f), F(600f, -28f, 1.5f),
-                F(755f, 16f, 2.8f), F(1050f, 30f, 1.5f), F(1200f, -30f, 1.5f),
-            };
-            return l;
-
-            static CourseLayout.Gate G(float z, float x) => new CourseLayout.Gate { Z = z, X = x, Width = 40f };
-            static CourseLayout.Ring R(float z, float x, float h, float r, int m) =>
-                new CourseLayout.Ring { Z = z, X = x, Height = h, Radius = r, Multiplier = m };
-            static CourseLayout.Snowflake F(float z, float x, float h) => new CourseLayout.Snowflake { Z = z, X = x, Height = h };
         }
 
         // -------------------------------------------------------------------- roster (D5.2-D5.7)
@@ -631,58 +660,133 @@ namespace Snowbound.EditorTools
             });
 
         // -------------------------------------------------------------------- course pieces
-        static float Kicker(string name, Transform course, Mesh wedge, Vector3 start, float width, float length, float angleDeg)
+        // -------------------------------------------------------------------- shape (D7.9-D7.11)
+        /// <summary>Turns a track's segments into its shape asset (rewritten every build; the builder is its source).</summary>
+        static CourseShape ShapeFor(TrackSpec spec)
+        {
+            if (!AssetDatabase.IsValidFolder(ShapeDir)) AssetDatabase.CreateFolder("Assets/Settings", "Shapes");
+            var shape = LoadOrCreate($"{ShapeDir}/{spec.Scene}.asset", () => ScriptableObject.CreateInstance<CourseShape>());
+            var nodes = new List<CourseShape.Node>();
+            var zones = new List<CourseShape.Zone>();
+            float z = 0f, yaw = 0f, pitch = spec.StartPitch, hw = spec.StartHalfWidth;
+            nodes.Add(new CourseShape.Node { Z = 0f, Yaw = yaw, Pitch = pitch, HalfWidth = hw });
+            foreach (var seg in spec.Segs)
+            {
+                float z1 = z + seg.Len;
+                if (seg.Feature)
+                {
+                    nodes.Add(new CourseShape.Node { Z = z1, Yaw = yaw, Pitch = pitch, HalfWidth = hw });
+                    zones.Add(new CourseShape.Zone { Z0 = z + 5f, Z1 = z1 - 5f });
+                }
+                else
+                {
+                    if (Mathf.Abs(seg.Bank) > 0f)
+                        nodes.Add(new CourseShape.Node
+                        {
+                            Z = z + seg.Len * 0.5f, Yaw = yaw + seg.Turn * 0.5f, Pitch = (pitch + seg.Pitch) * 0.5f,
+                            Bank = seg.Bank, HalfWidth = (hw + seg.HalfWidth) * 0.5f,
+                        });
+                    yaw += seg.Turn;
+                    pitch = seg.Pitch;
+                    hw = seg.HalfWidth;
+                    nodes.Add(new CourseShape.Node { Z = z1, Yaw = yaw, Pitch = pitch, HalfWidth = hw });
+                }
+                z = z1;
+            }
+            shape.Nodes = nodes.ToArray();
+            shape.FeatureZones = zones.ToArray();
+            shape.From = -60f;
+            shape.To = spec.SlabEnd + 300f;
+            shape.Step = 2f;
+            EditorUtility.SetDirty(shape);
+            return shape;
+        }
+
+        /// <summary>Kickers (with landing), rails (with run-out) and ice must sit where the rules allow (Phase 7 interpretations).</summary>
+        static void ValidateFeatures(TrackSpec spec, CourseShape shape)
+        {
+            var errors = new List<string>();
+            foreach (var k in spec.Kickers)
+            {
+                float lip = k.z + KickerSize(k.size).length, landing = k.size == 'L' ? 50f : 40f;
+                if (!shape.InFeatureZone(k.z - 10f, lip + landing)) errors.Add($"{k.name} ({k.z:0}-{lip + landing:0}) outside a feature zone");
+            }
+            foreach (var r in spec.Rails)
+                if (!shape.InFeatureZone(r.z - r.length / 2f, r.z + r.length / 2f + 15f)) errors.Add($"{r.name} outside a feature zone");
+            foreach (var p in spec.Surfaces)
+                if (p.type == SurfaceType.Ice)
+                    for (float z = p.z0; z <= p.z1; z += 2f)
+                        if (Mathf.Abs(shape.ValuesAt(z).Bank) > 0.5f) { errors.Add($"{p.name}: ice on a berm"); break; }
+            if (errors.Count > 0) throw new System.Exception($"[Snowbound] {spec.Scene}: " + string.Join("; ", errors));
+        }
+
+        /// <summary>Puts an object at a course-local point, oriented with the course frame there (plus an optional local tilt).</summary>
+        static void Place(GameObject go, CourseInfo course, Vector3 local, Quaternion? tilt = null)
+        {
+            go.transform.SetPositionAndRotation(course.ToWorld(local), course.RotationAt(local.z) * (tilt ?? Quaternion.identity));
+        }
+
+        /// <summary>Stands an object upright (world up) on the centreline at distance z, facing downhill.</summary>
+        static void PlaceUpright(GameObject go, CourseInfo course, float z)
+        {
+            Vector3 down = course.DownhillAt(z);
+            go.transform.SetPositionAndRotation(course.ToWorld(new Vector3(0f, 0f, z)), Quaternion.LookRotation(new Vector3(down.x, 0f, down.z), Vector3.up));
+        }
+
+        // -------------------------------------------------------------------- course pieces
+        static float Kicker(string name, Transform parent, CourseInfo course, Mesh wedge, Vector3 start, float width, float length, float angleDeg)
         {
             float h = length * Mathf.Tan(angleDeg * Mathf.Deg2Rad);
             var go = new GameObject(name);
-            go.transform.SetParent(course, false);
-            go.transform.localPosition = start;
+            go.transform.SetParent(parent, false);
+            Place(go, course, start);
             go.transform.localScale = new Vector3(width, h, length);
+            go.isStatic = true;
             go.AddComponent<MeshFilter>().sharedMesh = _kickerShell; // same shape as the collider wedge, with edge stripes
             go.AddComponent<MeshRenderer>().sharedMaterial = Mats["Kicker"];
             var mc = go.AddComponent<MeshCollider>();
             mc.sharedMesh = wedge;
             mc.convex = true;
-            // Lip stripe.
-            Box($"{name}_Lip", course, start + new Vector3(0, h + 0.01f, length - 0.3f), new Vector3(width, 0.04f, 0.6f), "KickerLip",
-                rot: null, collider: false).transform.localRotation = Quaternion.Euler(-angleDeg, 0, 0);
+            // Lip stripe (the kicker sits in a feature zone, so the frame at its start holds over its length).
+            var lip = Box($"{name}_Lip", parent, Vector3.zero, new Vector3(width, 0.04f, 0.6f), "KickerLip", collider: false);
+            Vector3 lipPos = go.transform.TransformPoint(new Vector3(0f, 1f, 1f - 0.3f / length)) + go.transform.up * 0.01f;
+            lip.transform.SetPositionAndRotation(lipPos, go.transform.rotation * Quaternion.Euler(-angleDeg, 0, 0));
             return start.z + length;
         }
 
-        static void SurfacePatch(string name, Transform course, float z0, float z1, SurfaceType type, string mat)
+        static void RailObj(string name, Transform parent, CourseInfo course, Vector3 centre, float length)
         {
-            const float top = 0.005f, thick = 0.5f;
-            var go = Box(name, course, new Vector3(0, top - thick / 2f, (z0 + z1) / 2f), new Vector3(HalfWidth * 2f, thick, z1 - z0), mat);
-            go.AddComponent<Surface>().Type = type;
-        }
-
-        static void RailObj(string name, Transform course, Vector3 centre, float length)
-        {
-            var go = Box(name, course, centre, new Vector3(0.22f, 0.22f, length), "Rail", collider: false);
+            var go = Box(name, parent, Vector3.zero, new Vector3(0.22f, 0.22f, length), "Rail", collider: false);
+            Place(go, course, centre);
             go.GetComponent<MeshFilter>().sharedMesh = _railTube; // round pipe, same 0.22 m section and length
             go.AddComponent<Rail>().TopOffset = 0.11f;
             int posts = Mathf.CeilToInt(length / 10f) + 1;
             for (int i = 0; i < posts; i++)
             {
                 float z = centre.z - length / 2f + i * (length / (posts - 1));
-                Prim(PrimitiveType.Cylinder, $"{name}_Post{i}", course, new Vector3(centre.x, centre.y / 2f, z), new Vector3(0.12f, centre.y / 2f, 0.12f), "Post").isStatic = true;
-                Box($"{name}_Foot{i}", course, new Vector3(centre.x, 0.04f, z), new Vector3(0.6f, 0.08f, 0.6f), "Post", collider: false);
+                var post = Prim(PrimitiveType.Cylinder, $"{name}_Post{i}", parent, Vector3.zero, new Vector3(0.12f, centre.y / 2f, 0.12f), "Post");
+                post.isStatic = true;
+                Place(post, course, new Vector3(centre.x, centre.y / 2f, z));
+                Place(Box($"{name}_Foot{i}", parent, Vector3.zero, new Vector3(0.6f, 0.08f, 0.6f), "Post", collider: false), course, new Vector3(centre.x, 0.04f, z));
             }
         }
 
-        static void Gate(Transform course, Vector3 pos, string mat)
+        static void Gate(Transform parent, CourseInfo course, Vector3 pos, string mat)
         {
-            Prim(PrimitiveType.Cylinder, "GatePoleA", course, pos + new Vector3(-2.5f, 1.3f, 0), new Vector3(0.1f, 1.3f, 0.1f), mat).isStatic = true;
-            Prim(PrimitiveType.Cylinder, "GatePoleB", course, pos + new Vector3(2.5f, 1.3f, 0), new Vector3(0.1f, 1.3f, 0.1f), mat).isStatic = true;
-            Box("GateFlag", course, pos + new Vector3(0, 2.05f, 0), new Vector3(5f, 0.9f, 0.05f), mat, collider: false);
+            var a = Prim(PrimitiveType.Cylinder, "GatePoleA", parent, Vector3.zero, new Vector3(0.1f, 1.3f, 0.1f), mat);
+            var b = Prim(PrimitiveType.Cylinder, "GatePoleB", parent, Vector3.zero, new Vector3(0.1f, 1.3f, 0.1f), mat);
+            a.isStatic = b.isStatic = true;
+            Place(a, course, pos + new Vector3(-2.5f, 1.3f, 0));
+            Place(b, course, pos + new Vector3(2.5f, 1.3f, 0));
+            Place(Box("GateFlag", parent, Vector3.zero, new Vector3(5f, 0.9f, 0.05f), mat, collider: false), course, pos + new Vector3(0, 2.05f, 0));
         }
 
-        static void Tree(Transform course, Vector3 pos, float scale)
+        static void Tree(Transform parent, Vector3 worldPos, float scale)
         {
             var root = new GameObject("Tree").transform;
-            root.SetParent(course, false);
-            root.localPosition = pos;
-            root.localRotation = Quaternion.Inverse(course.rotation); // stand upright in world space
+            root.SetParent(parent, false);
+            root.position = worldPos;
+            root.rotation = Quaternion.identity; // upright in world space
             root.localScale = Vector3.one * scale;
             root.gameObject.isStatic = true;
             root.gameObject.AddComponent<MeshFilter>().sharedMesh = _pine;
@@ -692,9 +796,6 @@ namespace Snowbound.EditorTools
             Object.DestroyImmediate(trunk.GetComponent<MeshRenderer>());
             trunk.isStatic = true;
         }
-
-        /// <summary>Local rotation that stands a child of the tilted course upright in world space.</summary>
-        static Quaternion Upright(GameObject course) => Quaternion.Inverse(course.transform.rotation);
 
         static GameObject Box(string name, Transform parent, Vector3 localPos, Vector3 scale, string mat, Quaternion? rot = null, bool collider = true)
         {

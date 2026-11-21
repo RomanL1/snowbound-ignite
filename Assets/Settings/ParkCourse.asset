@@ -13,29 +13,26 @@ MonoBehaviour:
   m_Name: ParkCourse
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
   Gates:
-  - Z: 240
-    X: 4
+  - Z: 310
+    X: -3
     Width: 40
-  - Z: 404
+  - Z: 380
     X: -6.5
     Width: 40
-  - Z: 605
-    X: 4.5
+  - Z: 591
+    X: 7.5
     Width: 40
-  - Z: 694
+  - Z: 811
     X: -9
     Width: 40
-  - Z: 841
-    X: 9
+  - Z: 1004
+    X: -2
     Width: 40
-  - Z: 950
+  - Z: 1196
     X: -4
     Width: 40
-  - Z: 1141
-    X: 7
-    Width: 40
-  - Z: 1340
-    X: 2
+  - Z: 1370
+    X: 9
     Width: 40
   Rings:
   - Z: 372
@@ -43,57 +40,52 @@ MonoBehaviour:
     Height: 13
     Radius: 3.5
     Multiplier: 2
-  - Z: 520
+  - Z: 470
     X: 3
     Height: 17.5
     Radius: 1.75
     Multiplier: 5
-  - Z: 662
+  - Z: 800
+    X: 0
+    Height: 17.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 902
     X: -6
     Height: 13
     Radius: 2.5
     Multiplier: 3
-  - Z: 810
-    X: 0
-    Height: 17.5
-    Radius: 2.5
-    Multiplier: 3
-  - Z: 952
-    X: 6
-    Height: 13
-    Radius: 3.5
-    Multiplier: 2
-  - Z: 1110
+  - Z: 1190
     X: -2
     Height: 17.5
     Radius: 1.75
     Multiplier: 5
-  - Z: 1252
-    X: 4
+  - Z: 1282
+    X: 6
     Height: 13
-    Radius: 2.5
-    Multiplier: 3
-  - Z: 1410
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 1450
     X: 0
     Height: 17.5
     Radius: 2.5
     Multiplier: 3
-  - Z: 321
+  - Z: 311
     X: -17
     Height: 6.5
     Radius: 3.5
     Multiplier: 2
-  - Z: 606
+  - Z: 726
     X: 17
     Height: 6.5
     Radius: 2.5
     Multiplier: 3
-  - Z: 1051
+  - Z: 986
     X: -16
     Height: 6.5
     Radius: 3.5
     Multiplier: 2
-  - Z: 1341
+  - Z: 1371
     X: 16
     Height: 6.5
     Radius: 2.5
@@ -102,16 +94,16 @@ MonoBehaviour:
   - Z: 219
     X: 0
     Height: 4
-  - Z: 280
+  - Z: 270
     X: -17
     Height: 2.6
-  - Z: 560
+  - Z: 680
     X: 17
     Height: 2.8000002
-  - Z: 1000
+  - Z: 945
     X: -16
     Height: 2.8000002
-  - Z: 1300
+  - Z: 1330
     X: 16
     Height: 2.6
   - Z: 450

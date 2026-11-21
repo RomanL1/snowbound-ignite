@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de67a09d4698f4a0b808b27f2672abcf, type: 3}
+  m_Name: Greybox_Park
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseShape
+  Nodes:
+  - Z: 0
+    Yaw: 0
+    Pitch: 14
+    Bank: 0
+    HalfWidth: 40
+  - Z: 180
+    Yaw: 0
+    Pitch: 14
+    Bank: 0
+    HalfWidth: 40
+  - Z: 520
+    Yaw: 0
+    Pitch: 14
+    Bank: 0
+    HalfWidth: 40
+  - Z: 640
+    Yaw: 25
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 40
+  - Z: 1000
+    Yaw: 25
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 40
+  - Z: 1060
+    Yaw: 2.5
+    Pitch: 15.5
+    Bank: -10
+    HalfWidth: 39
+  - Z: 1120
+    Yaw: -20
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 38
+  - Z: 1660
+    Yaw: -20
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 38
+  FeatureZones:
+  - Z0: 5
+    Z1: 175
+  - Z0: 185
+    Z1: 515
+  - Z0: 645
+    Z1: 995
+  - Z0: 1125
+    Z1: 1655
+  From: -60
+  To: 1960
+  Step: 2

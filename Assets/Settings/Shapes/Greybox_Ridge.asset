@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de67a09d4698f4a0b808b27f2672abcf, type: 3}
+  m_Name: Greybox_Ridge
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseShape
+  Nodes:
+  - Z: 0
+    Yaw: 0
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 38
+  - Z: 190
+    Yaw: 0
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 38
+  - Z: 330
+    Yaw: -30
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 36
+  - Z: 560
+    Yaw: -30
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 36
+  - Z: 630
+    Yaw: -2.5
+    Pitch: 17.5
+    Bank: 12
+    HalfWidth: 33
+  - Z: 700
+    Yaw: 25
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 30
+  - Z: 960
+    Yaw: 25
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 30
+  - Z: 1080
+    Yaw: -15
+    Pitch: 22
+    Bank: 0
+    HalfWidth: 24
+  - Z: 1350
+    Yaw: -15
+    Pitch: 22
+    Bank: 0
+    HalfWidth: 24
+  - Z: 1460
+    Yaw: 0
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 40
+  - Z: 1760
+    Yaw: 0
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 40
+  FeatureZones:
+  - Z0: 5
+    Z1: 185
+  - Z0: 335
+    Z1: 555
+  - Z0: 705
+    Z1: 955
+  - Z0: 1085
+    Z1: 1345
+  - Z0: 1465
+    Z1: 1755
+  From: -60
+  To: 2050
+  Step: 2

@@ -13,100 +13,92 @@ MonoBehaviour:
   m_Name: GreyboxCourse
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
   Gates:
-  - Z: 345
-    X: 0
+  - Z: 250
+    X: 9
     Width: 40
-  - Z: 455
-    X: 10
+  - Z: 370
+    X: -5
     Width: 40
-  - Z: 610
-    X: -10
+  - Z: 534
+    X: 6
     Width: 40
   - Z: 805
+    X: 0
+    Width: 40
+  - Z: 990
+    X: 5.5
+    Width: 40
+  - Z: 1214
+    X: -7.5
+    Width: 40
+  - Z: 1367
     X: 5
     Width: 40
-  - Z: 920
-    X: 0
-    Width: 40
-  - Z: 1065
-    X: -8
-    Width: 40
-  - Z: 1215
-    X: 8
-    Width: 40
-  - Z: 1365
-    X: 0
-    Width: 40
   Rings:
-  - Z: 336
-    X: -18
-    Height: 6.5
-    Radius: 3.5
-    Multiplier: 2
-  - Z: 562
+  - Z: 442
     X: -4
-    Height: 13.5
+    Height: 13
     Radius: 3.5
     Multiplier: 2
-  - Z: 722
+  - Z: 702
     X: 4
-    Height: 13.5
+    Height: 13
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 862
+    X: -3
+    Height: 13
     Radius: 3.5
     Multiplier: 2
-  - Z: 806
-    X: 16
-    Height: 6
-    Radius: 2.5
-    Multiplier: 3
-  - Z: 872
-    X: -3
-    Height: 12.5
-    Radius: 2.5
-    Multiplier: 3
-  - Z: 1030
+  - Z: 1200
     X: 2
     Height: 17.5
     Radius: 1.75
     Multiplier: 5
-  - Z: 1172
+  - Z: 1307
     X: -5
-    Height: 12.5
+    Height: 13
     Radius: 2.5
     Multiplier: 3
-  - Z: 1330
+  - Z: 1510
     X: 3
-    Height: 17
+    Height: 17.5
     Radius: 2.5
     Multiplier: 3
-  - Z: 1480
-    X: 0
-    Height: 17.5
-    Radius: 1.75
-    Multiplier: 5
+  - Z: 331
+    X: -16
+    Height: 6.5
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 806
+    X: 14
+    Height: 6.5
+    Radius: 2.5
+    Multiplier: 3
   Snowflakes:
-  - Z: 233
+  - Z: 234
     X: 0
     Height: 4
-  - Z: 295
-    X: -18
-    Height: 2.6
-  - Z: 383
+  - Z: 354
     X: 6
     Height: 4
-  - Z: 470
-    X: 28
+  - Z: 290
+    X: -16
+    Height: 2.6
+  - Z: 760
+    X: 14
+    Height: 2.8000002
+  - Z: 450
+    X: 29
     Height: 1.5
-  - Z: 600
-    X: -28
+  - Z: 750
+    X: -21
     Height: 1.5
-  - Z: 755
-    X: 16
-    Height: 2.8
   - Z: 1050
-    X: 30
+    X: 29
     Height: 1.5
-  - Z: 1200
-    X: -30
+  - Z: 1350
+    X: -29
     Height: 1.5
   ShowoffBronze: 100000
   ShowoffSilver: 200000
