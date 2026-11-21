@@ -251,3 +251,15 @@ Implementation choices made without an explicit owner call. Change them here if 
   which gains MAIN MENU. Finishing a circuit event returns to the tier map (any unlock notices first). Harness and LAN
   command lines skip the front end (`-track t1-2` picks the track, `-rider` / `-board` the loadout; default: first
   starter on Standard).
+
+## Audio mix (2026-11-21)
+
+- **Music.** `Carve the Ridge` and `Frozen Starting Gate` (`Assets/Resources/Music/`, streamed) play during runs in
+  every mode: shuffled once per launch, then back to back, looping. Race music keeps going across restarts. Any clip
+  dropped into that folder joins the playlist.
+- **Menu music.** The front end loops `Summit Breath` (`Assets/Resources/MenuMusic/`); it crossfades with the race
+  playlist on scene changes.
+- **Pause.** The pause menu silences everything, music included; music resumes where it stopped.
+- **Audio page.** The pause menu's VOLUME row became AUDIO, a sub page with MASTER, MUSIC (on/off), MUSIC VOLUME,
+  YOUR RIDER and OPPONENTS, each 0–100% in 10% steps, saved in PlayerPrefs. Defaults: master 80%, music 60%, your
+  rider 100%, opponents 60% (rival board/snow sounds sit below the player's own). Countdown cues follow master only.

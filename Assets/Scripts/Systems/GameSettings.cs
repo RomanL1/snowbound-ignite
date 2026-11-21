@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 namespace Snowbound
 {
     /// <summary>
-    /// Player-facing settings (vsync, frame cap, graphics quality, volume), persisted in PlayerPrefs.
+    /// Player-facing settings (vsync, frame cap, graphics quality, audio mix), persisted in PlayerPrefs.
     /// FramePacing applies them at startup; SettingsMenu edits them at runtime.
     /// </summary>
     public static class GameSettings
@@ -53,6 +53,43 @@ namespace Snowbound
         }
 
         public static void ApplyVolume(int step) => AudioListener.volume = step / (float)VolumeSteps;
+
+        // ---------------------------------------------------------------- audio mix (on top of master volume)
+        public enum Channel { Music, Rider, Rivals }
+
+        const string KeyMusicOn = "settings.musicOn";
+        static readonly string[] ChannelKeys = { "settings.vol.music", "settings.vol.rider", "settings.vol.rivals" };
+        // Rivals sit below the player's own board so their carve/wind doesn't mask it.
+        static readonly int[] ChannelDefaults = { 6, 10, 6 };
+        static readonly float[] ChannelCache = { -1f, -1f, -1f };
+
+        public static bool MusicOn => PlayerPrefs.GetInt(KeyMusicOn, 1) == 1;
+
+        public static void SetMusicOn(bool on)
+        {
+            PlayerPrefs.SetInt(KeyMusicOn, on ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Channel volume in steps of 0..<see cref="VolumeSteps"/>.</summary>
+        public static int ChannelVolume(Channel c) =>
+            Mathf.Clamp(PlayerPrefs.GetInt(ChannelKeys[(int)c], ChannelDefaults[(int)c]), 0, VolumeSteps);
+
+        /// <summary>Channel volume as a 0..1 gain. Cached: audio code reads it every frame.</summary>
+        public static float ChannelGain(Channel c)
+        {
+            int i = (int)c;
+            if (ChannelCache[i] < 0f) ChannelCache[i] = ChannelVolume(c) / (float)VolumeSteps;
+            return ChannelCache[i];
+        }
+
+        public static void SetChannelVolume(Channel c, int step)
+        {
+            step = Mathf.Clamp(step, 0, VolumeSteps);
+            PlayerPrefs.SetInt(ChannelKeys[(int)c], step);
+            PlayerPrefs.Save();
+            ChannelCache[(int)c] = step / (float)VolumeSteps;
+        }
 
         public static void SetVSync(bool on)
         {

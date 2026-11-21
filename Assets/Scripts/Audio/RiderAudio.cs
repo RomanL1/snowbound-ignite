@@ -111,7 +111,10 @@ namespace Snowbound
             foreach (var s in new[] { _wind, _carve, _grind, _boostLoop }) if (s != null) s.volume = 0f;
         }
 
-        void Play(AudioClip clip, float volume = 1f) => _oneShot.PlayOneShot(clip, volume * Volume);
+        // Settings mix: own rider vs rivals (GameSettings audio page).
+        float Gain => Volume * GameSettings.ChannelGain(IsPlayer ? GameSettings.Channel.Rider : GameSettings.Channel.Rivals);
+
+        void Play(AudioClip clip, float volume = 1f) => _oneShot.PlayOneShot(clip, volume * Gain);
 
         void HandlePop(float chargeMul) => Play(SfxSynth.Pop, Mathf.Lerp(0.6f, 1f, Mathf.InverseLerp(1f, 3f, chargeMul)));
         void HandleLand(LandingInfo info)
@@ -152,7 +155,7 @@ namespace Snowbound
 
         void Fade(AudioSource s, float volume, float pitch)
         {
-            s.volume = Mathf.MoveTowards(s.volume, volume * Volume, LoopFade * Time.deltaTime);
+            s.volume = Mathf.MoveTowards(s.volume, volume * Gain, LoopFade * Time.deltaTime);
             s.pitch = Mathf.Lerp(s.pitch, pitch, 1f - Mathf.Exp(-6f * Time.deltaTime));
         }
     }

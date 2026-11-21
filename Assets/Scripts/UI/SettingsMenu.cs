@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Snowbound
 {
     /// <summary>
-    /// Esc pause menu: vsync, frame cap, graphics quality, volume, controls (keymap page), resume, quit. Spawns itself after the first scene load and
+    /// Esc pause menu: vsync, frame cap, graphics quality, audio (mix page), controls (keymap page), resume, quit. Spawns itself after the first scene load and
     /// survives scene reloads. Pauses time and disables player input while open.
     /// Keyboard: Up/Down (or W/S) select, Left/Right (or A/D) change, Enter activates, Esc closes. Mouse works too.
     /// </summary>
@@ -19,15 +19,31 @@ namespace Snowbound
         static readonly Color Row = new Color(1f, 1f, 1f, 0.06f);
         static readonly Color RowSelected = new Color(1f, 0.45f, 0.1f, 0.35f);
 
-        enum Item { VSync, FpsCap, Quality, Volume, Controls, ResetRivalries, Resume, Restart, NextMode, MainMenu, Quit }
-        static readonly Item[] Items = (Item[])Enum.GetValues(typeof(Item));
+        enum Item
+        {
+            VSync, FpsCap, Quality, Audio, Controls, ResetRivalries, Resume, Restart, NextMode, MainMenu, Quit,
+            // audio page
+            Volume, Music, MusicVolume, RiderVolume, RivalVolume, Back,
+        }
+
+        static readonly Item[] MainItems =
+        {
+            Item.VSync, Item.FpsCap, Item.Quality, Item.Audio, Item.Controls, Item.ResetRivalries, Item.Resume,
+            Item.Restart, Item.NextMode, Item.MainMenu, Item.Quit,
+        };
+        static readonly Item[] AudioItems =
+            { Item.Volume, Item.Music, Item.MusicVolume, Item.RiderVolume, Item.RivalVolume, Item.Back };
+
+        static bool IsValue(Item i) => i is Item.VSync or Item.FpsCap or Item.Quality or Item.Volume or Item.Music
+            or Item.MusicVolume or Item.RiderVolume or Item.RivalVolume;
 
         public static bool IsOpen { get; private set; }
 
         Font _font;
-        GameObject _panel, _mainBox, _controlsBox;
-        Image[] _rowBg;
-        Text[] _rowValue;
+        GameObject _panel, _mainBox, _audioBox, _controlsBox;
+        readonly System.Collections.Generic.Dictionary<Item, Image> _rowBg = new();
+        readonly System.Collections.Generic.Dictionary<Item, Text> _rowValue = new();
+        Item[] _items = MainItems; // rows of the page shown
         int _selected;
         InputAction _toggle, _up, _down, _left, _right, _submit, _back;
         PlayerInputSource[] _pausedInputs = Array.Empty<PlayerInputSource>();
@@ -81,8 +97,7 @@ namespace Snowbound
             _pausedInputs = FindObjectsByType<PlayerInputSource>(FindObjectsInactive.Exclude);
             foreach (var p in _pausedInputs) p.enabled = false;
             foreach (var a in NavActions()) a.Enable();
-            _selected = 0;
-            ShowControls(false);
+            ShowPage(MainItems);
             _panel.SetActive(true);
             Refresh();
         }
@@ -102,10 +117,12 @@ namespace Snowbound
         void Update()
         {
             bool controlsShown = IsOpen && _controlsBox.activeSelf;
+            bool subPage = IsOpen && _audioBox.activeSelf;
             // Front end: Esc is "back" there; the pause menu only opens from its main screen.
             if (_toggle.WasPressedThisFrame() && !(!IsOpen && FrontEndMenu.Active && !FrontEndMenu.AtMain))
             {
                 if (controlsShown) ShowControls(false);
+                else if (subPage) ShowPage(MainItems, Item.Audio);
                 else if (IsOpen) Close();
                 else Open();
                 return;
@@ -116,24 +133,42 @@ namespace Snowbound
                 if (_back.WasPressedThisFrame() || _submit.WasPressedThisFrame()) ShowControls(false);
                 return;
             }
-            if (_back.WasPressedThisFrame()) { Close(); return; }
+            if (_back.WasPressedThisFrame())
+            {
+                if (subPage) ShowPage(MainItems, Item.Audio);
+                else Close();
+                return;
+            }
             if (_up.WasPressedThisFrame()) Select(_selected - 1);
             if (_down.WasPressedThisFrame()) Select(_selected + 1);
-            if (_left.WasPressedThisFrame()) Change(Items[_selected], -1);
-            if (_right.WasPressedThisFrame()) Change(Items[_selected], +1);
-            if (_submit.WasPressedThisFrame()) Activate(Items[_selected]);
+            if (_left.WasPressedThisFrame()) Change(_items[_selected], -1);
+            if (_right.WasPressedThisFrame()) Change(_items[_selected], +1);
+            if (_submit.WasPressedThisFrame()) Activate(_items[_selected]);
         }
 
         void ShowControls(bool show)
         {
             _controlsBox.SetActive(show);
             _mainBox.SetActive(!show);
+            _audioBox.SetActive(false);
+            _items = MainItems;
             Deselect();
+        }
+
+        void ShowPage(Item[] items, Item select = Item.VSync)
+        {
+            _items = items;
+            _controlsBox.SetActive(false);
+            _mainBox.SetActive(items == MainItems);
+            _audioBox.SetActive(items == AudioItems);
+            _selected = Mathf.Max(0, Array.IndexOf(items, select));
+            Deselect();
+            Refresh();
         }
 
         void Select(int i)
         {
-            _selected = (i + Items.Length) % Items.Length;
+            _selected = (i + _items.Length) % _items.Length;
             Refresh();
         }
 
@@ -159,14 +194,27 @@ namespace Snowbound
                 case Item.Volume:
                     GameSettings.SetVolume(GameSettings.Volume + dir);
                     break;
+                case Item.Music:
+                    GameSettings.SetMusicOn(!GameSettings.MusicOn);
+                    break;
+                case Item.MusicVolume: Step(GameSettings.Channel.Music, dir); break;
+                case Item.RiderVolume: Step(GameSettings.Channel.Rider, dir); break;
+                case Item.RivalVolume: Step(GameSettings.Channel.Rivals, dir); break;
             }
             Refresh();
         }
+
+        static void Step(GameSettings.Channel c, int dir) =>
+            GameSettings.SetChannelVolume(c, GameSettings.ChannelVolume(c) + dir);
+
+        static string Percent(int step) => step == 0 ? "MUTE" : $"{step * 100 / GameSettings.VolumeSteps}%";
 
         void Activate(Item item)
         {
             switch (item)
             {
+                case Item.Audio: ShowPage(AudioItems, Item.Volume); break;
+                case Item.Back: ShowPage(MainItems, Item.Audio); break;
                 case Item.Controls: ShowControls(true); break;
                 case Item.ResetRivalries: GrudgeStore.Reset(); break; // D3.9
                 case Item.Resume: Close(); break;
@@ -186,19 +234,25 @@ namespace Snowbound
 
         void Refresh()
         {
-            for (int i = 0; i < Items.Length; i++)
+            for (int i = 0; i < _items.Length; i++)
             {
-                _rowBg[i].color = i == _selected ? RowSelected : Row;
-                if (_rowValue[i] == null) continue;
-                _rowValue[i].text = Items[i] switch
+                var item = _items[i];
+                _rowBg[item].color = i == _selected ? RowSelected : Row;
+                if (!_rowValue.TryGetValue(item, out var value)) continue;
+                value.text = item switch
                 {
                     Item.VSync => GameSettings.VSync ? "ON" : "OFF",
                     Item.FpsCap => GameSettings.VSync ? $"{GameSettings.FpsCap}  (VSYNC ON)" : GameSettings.FpsCap.ToString(),
                     Item.Quality => GameSettings.QualityName(GameSettings.Quality),
-                    Item.Volume => GameSettings.Volume == 0 ? "MUTE" : $"{GameSettings.Volume * 100 / GameSettings.VolumeSteps}%",
+                    Item.Volume => Percent(GameSettings.Volume),
+                    Item.Music => GameSettings.MusicOn ? "ON" : "OFF",
+                    Item.MusicVolume => Percent(GameSettings.ChannelVolume(GameSettings.Channel.Music)),
+                    Item.RiderVolume => Percent(GameSettings.ChannelVolume(GameSettings.Channel.Rider)),
+                    Item.RivalVolume => Percent(GameSettings.ChannelVolume(GameSettings.Channel.Rivals)),
                     _ => "",
                 };
-                _rowValue[i].color = Items[i] == Item.FpsCap && GameSettings.VSync ? new Color(1, 1, 1, 0.45f) : Color.white;
+                bool dimmed = (item == Item.FpsCap && GameSettings.VSync) || (item == Item.MusicVolume && !GameSettings.MusicOn);
+                value.color = dimmed ? new Color(1, 1, 1, 0.45f) : Color.white;
             }
         }
 
@@ -228,34 +282,48 @@ namespace Snowbound
             Stretch(dim.rectTransform);
             _panel = dim.gameObject;
 
+            _mainBox = BuildPage(dim.rectTransform, "PAUSED", MainItems,
+                "UP/DOWN select · LEFT/RIGHT change · ENTER confirm · ESC resume");
+            _audioBox = BuildPage(dim.rectTransform, "AUDIO", AudioItems,
+                "UP/DOWN select · LEFT/RIGHT change · ESC / B back");
+            _audioBox.SetActive(false);
+
+            BuildControls(dim.rectTransform);
+        }
+
+        GameObject BuildPage(RectTransform parent, string heading, Item[] items, string hintText)
+        {
             const float rowH = 60f, gap = 8f, width = 760f;
-            float height = 150f + Items.Length * (rowH + gap) + 70f;
-            var box = NewImage("Panel", dim.rectTransform, Panel);
-            _mainBox = box.gameObject;
+            float height = 150f + items.Length * (rowH + gap) + 70f;
+            var box = NewImage(heading, parent, Panel);
             Place(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height));
 
-            var title = NewText("Title", box.rectTransform, "PAUSED", 64, TextAnchor.MiddleCenter, Ember);
+            var title = NewText("Title", box.rectTransform, heading, 64, TextAnchor.MiddleCenter, Ember);
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(width, 90));
 
-            _rowBg = new Image[Items.Length];
-            _rowValue = new Text[Items.Length];
-            for (int i = 0; i < Items.Length; i++)
+            for (int i = 0; i < items.Length; i++)
             {
-                var item = Items[i];
+                var item = items[i];
                 int index = i;
                 float y = -150f - i * (rowH + gap) - rowH / 2f;
                 var bg = NewImage(item.ToString(), box.rectTransform, Row);
                 bg.raycastTarget = true;
                 Place(bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(width - 80f, rowH));
-                _rowBg[i] = bg;
+                _rowBg[item] = bg;
 
-                bool isValue = item is Item.VSync or Item.FpsCap or Item.Quality or Item.Volume;
+                bool isValue = IsValue(item);
                 string label = item switch
                 {
                     Item.VSync => "VSYNC",
                     Item.FpsCap => "FRAME CAP",
                     Item.Quality => "GRAPHICS",
-                    Item.Volume => "VOLUME",
+                    Item.Audio => "AUDIO",
+                    Item.Volume => "MASTER",
+                    Item.Music => "MUSIC",
+                    Item.MusicVolume => "MUSIC VOLUME",
+                    Item.RiderVolume => "YOUR RIDER",
+                    Item.RivalVolume => "OPPONENTS",
+                    Item.Back => "BACK",
                     Item.Controls => "CONTROLS",
                     Item.ResetRivalries => "RESET RIVALRIES",
                     Item.Resume => "RESUME",
@@ -273,17 +341,15 @@ namespace Snowbound
                 rowButton.onClick.AddListener(() => { Select(index); Activate(item); Deselect(); });
 
                 if (!isValue) continue;
-                _rowValue[i] = NewText("Value", bg.rectTransform, "", 34, TextAnchor.MiddleCenter, Color.white);
-                Place(_rowValue[i].rectTransform, new Vector2(1f, 0.5f), new Vector2(-190, 0), new Vector2(260, rowH));
+                _rowValue[item] = NewText("Value", bg.rectTransform, "", 34, TextAnchor.MiddleCenter, Color.white);
+                Place(_rowValue[item].rectTransform, new Vector2(1f, 0.5f), new Vector2(-190, 0), new Vector2(260, rowH));
                 ArrowButton(bg.rectTransform, "<", new Vector2(-340, 0), () => { Select(index); Change(item, -1); });
                 ArrowButton(bg.rectTransform, ">", new Vector2(-40, 0), () => { Select(index); Change(item, +1); });
             }
 
-            var hint = NewText("Hint", box.rectTransform, "UP/DOWN select · LEFT/RIGHT change · ENTER confirm · ESC resume", 22,
-                TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
+            var hint = NewText("Hint", box.rectTransform, hintText, 22, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(width, 40));
-
-            BuildControls(dim.rectTransform);
+            return box.gameObject;
         }
 
         // Keymap page. Keep in sync with PlayerInputSource bindings.
