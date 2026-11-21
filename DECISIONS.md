@@ -333,6 +333,15 @@ Implementation choices made without an explicit owner call. Change them here if 
   Gold. Resolves D5.8.
 - **D7.8 Exit criteria.** All 4 mountains × 3 tracks are real (no placeholder scenes), each passes the headless checks
   and a playtest, and riders have their final poses, ubers and outfits.
+- **D7.9 Curved courses.** (2026-11-22.) Courses bend: long sweeping turns (radius ≥ 150 m, ≤ 60° per bend) plus
+  1–2 tighter banked berms per race track (radius ≥ 60 m), where the slope tilts into the turn.
+- **D7.10 Steepness changes speed.** Pitch varies from 8° to 24° along a course. Physics decides: the existing drag
+  model already makes steep pitches faster and flats slower. The GDD speeds (75 / 105 / 135 / 155 km/h) hold at the
+  15° reference pitch (`RiderTuning.ReferenceSlopeDeg`).
+- **D7.11 Width varies.** The run is 35–80 m wide, as data along the course: narrow chutes for shove fights, wide
+  bowls around kicker sections.
+- **D7.12 Rollout.** One spline course system for every track; a straight course is a spline with no bends. All three
+  Summit Peaks tracks are rebuilt curved and their layouts re-placed.
 
 ### Phase 7 interpretations
 
@@ -351,3 +360,11 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **Props keep their colliders.** Kicker shells, rail pipes and arches only replace the look: kickers still collide
   with the unit wedge, rails grind on the same segment, checkpoint arches span the same gate width (now 7.5 m tall)
   and have no colliders. Kicker edges carry orange stripes so the take-off reads against white snow.
+- **Course coordinates on a spline (D7.9).** Course-local stays (x, y, z) but along the centreline: z = distance along
+  it, x = across (+ right, measured on the possibly banked surface), y = along the surface normal. `CourseLayout` gate,
+  ring and snowflake numbers keep that meaning, so the data format is unchanged.
+- **Feature zones.** Kickers and rails sit only on stretches that are straight and hold their pitch within 1° over
+  the feature plus its landing; the shape generator marks these zones. Bends and berms carry gates, powder and the
+  odd snowflake, never a kicker or rail.
+- **No ice on berms.** Blue ice grip (55%) while tucked at IGNITE speed gives about a 90 m turning radius, wider than a
+  berm. Ice patches stay on straights or sweeping bends.

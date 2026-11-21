@@ -181,6 +181,24 @@ boost colours, split gaps, radar order, sprites and surface sounds).
 
 ## Phase 7 — Content & art (open-ended, 6–10 weeks)
 
+- ⬜ **Curved courses** (D7.9–D7.12). Order matters: each step keeps every headless check green.
+  1. **Course shape data.** A `CourseShape` asset: control points along the run (distance, bend, pitch, bank, width),
+     sampled into frames every 2 m (position, downhill, across, up, half-width). Shapes are generated from a seed plus
+     hand-placed berms and feature zones.
+  2. **Spline `CourseInfo`.** `ToLocal`/`ToWorld` along the centreline, `FrameAt(z)`, `HalfWidthAt(z)`,
+     `DirectionToLocal(dir, at)`; `Downhill` becomes `DownhillAt(z)`. A straight shape must reproduce today's numbers
+     (regression run before anything bends).
+  3. **Callers.** Gate resets and respawn (frame at the spot), out-of-bounds by local width, AI steering relative to the
+     local frame with look-ahead and a curvature feed-forward, the harness bot, Freeride and LAN spawns, board heading
+     fallback, ring orientation, kicker-lip and rail lookups by distance.
+  4. **Builder.** Slab as a ribbon mesh with a mesh collider, walls along both edges, surface patches as ribbon strips,
+     kickers/rails/slalom gates placed with `FrameAt` inside feature zones, start and finish arches on the frame.
+  5. **Scenery.** Banks and forest follow the ribbon; peaks stay put.
+  6. **Summit Peaks shapes.** Author Summit Run, Ridge Run and Big Air Park curved; re-place gates, rings and
+     snowflakes from frames; check ring apexes with the bot.
+  7. **Checks.** New `course` check: `ToLocal(ToWorld(p)) ≈ p`, progress never decreases along the centreline, the bot
+     finishes every track through every gate without a wall stall; per-track runs with `-track`. Then a playtest for
+     feel: camera on berms, speed on steep pitches, AI on bends.
 - 🟡 **Mountain 1 — Summit Peaks** (2 races + 1 showoff, final greybox → art pass). *Scenery and mood done: stylized
   toon-ramp shader, gradient sky with sun and clouds, bright-midday `MountainTheme`, faceted snow banks and rock ridges,
   pine forest and distant peaks generated on load (visual only), pine edge trees. Props done: snow kicker shells with
