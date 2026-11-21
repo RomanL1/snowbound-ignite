@@ -28,7 +28,7 @@ namespace Snowbound
             if (board == null) return;
             var course = CourseInfo.Instance;
             if (HasMarker) board.Teleport(_pos + Vector3.up * 0.3f, _heading, _speed);
-            else if (course != null) board.Teleport(course.ToWorld(new Vector3(0f, 1f, 12f)), course.Downhill, 0f);
+            else if (course != null) board.Teleport(course.ToWorld(new Vector3(0f, 1f, 12f)), course.DownhillAt(12f), 0f);
             CourseContent.Instance?.ResetSweep();
         }
 

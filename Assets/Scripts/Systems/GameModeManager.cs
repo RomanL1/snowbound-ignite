@@ -363,13 +363,13 @@ namespace Snowbound
                 if (!g.Moved && g.Reset <= half)
                 {
                     g.Moved = true;
-                    r.Board.Teleport(spot, course.Downhill, 0f); // frozen: position only, under the black fade
+                    r.Board.Teleport(spot, course.DownhillAt(gate.Z - 4f), 0f); // frozen: position only, under the black fade
                 }
                 if (g.Reset <= 0f)
                 {
                     g.Reset = 0f;
                     r.Board.SetFrozen(false);
-                    r.Board.Teleport(spot, course.Downhill, T.GateResetSpeed);
+                    r.Board.Teleport(spot, course.DownhillAt(gate.Z - 4f), T.GateResetSpeed);
                     g.PrevZ = gate.Z - 4f;
                     if (r == Player) CourseContent.Instance?.ResetSweep();
                 }
@@ -419,7 +419,7 @@ namespace Snowbound
             if (r == null || course == null || r.Board.IsFrozen) return;
             Vector3 local = course.ToLocal(r.transform.position);
 
-            bool outOfBounds = local.y < -15f || Mathf.Abs(local.x) > course.HalfWidth + 10f;
+            bool outOfBounds = local.y < -15f || Mathf.Abs(local.x) > course.HalfWidthAt(local.z) + 10f;
             bool finished = _finishers.Contains(r) && r != Player;
             bool slow = !finished && r.Board.Speed < 1.5f && r.Board.State != RiderState.Wipeout;
             _stuckTime.TryGetValue(r, out float stuck);
@@ -429,10 +429,11 @@ namespace Snowbound
 
             _stuckTime[r] = 0f;
             var rb = r.GetComponent<Rigidbody>();
-            Vector3 spawn = course.ToWorld(new Vector3(0f, 2f, Mathf.Clamp(local.z + 5f, 5f, course.Length - 5f)));
+            float spawnZ = Mathf.Clamp(local.z + 5f, 5f, course.Length - 5f);
+            Vector3 spawn = course.ToWorld(new Vector3(0f, 2f, spawnZ));
             rb.position = spawn;
             r.transform.position = spawn; // keep transform in sync until the next physics step (frames can outpace it)
-            rb.linearVelocity = course.Downhill * 10f;
+            rb.linearVelocity = course.DownhillAt(spawnZ) * 10f;
             Debug.Log($"[Snowbound] respawn {r.RiderId} (outOfBounds={outOfBounds}, stuck={!outOfBounds}) at local x={local.x:0.0} z={local.z:0.0} lastHit='{r.Board.LastCollider}'");
             if (r.IsPlayer) OnMessage?.Invoke("RESPAWN", 1f);
         }

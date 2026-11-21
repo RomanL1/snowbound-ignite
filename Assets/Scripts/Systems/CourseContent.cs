@@ -47,14 +47,14 @@ namespace Snowbound
             _tricks = _player != null ? _player.GetComponent<TrickSystem>() : null;
 
             if (game.ActiveRules == GameMode.Race)
-                for (int i = 0; i < Layout.Gates.Length; i++) SpawnGate(course.transform, Layout.Gates[i], i);
+                for (int i = 0; i < Layout.Gates.Length; i++) SpawnGate(course, Layout.Gates[i], i);
 
             _showoff = game.ActiveRules == GameMode.Showoff;
             _ringUsed = new bool[Layout.Rings.Length];
             _flakeUsed = new bool[Layout.Snowflakes.Length];
             if (!_showoff) return;
-            foreach (var r in Layout.Rings) _ringObjs.Add(SpawnRing(course.transform, r));
-            foreach (var f in Layout.Snowflakes) _flakeObjs.Add(SpawnSnowflake(course.transform, f));
+            foreach (var r in Layout.Rings) _ringObjs.Add(SpawnRing(course, r));
+            foreach (var f in Layout.Snowflakes) _flakeObjs.Add(SpawnSnowflake(course, f));
         }
 
         void FixedUpdate()
@@ -75,10 +75,12 @@ namespace Snowbound
         /// <summary>Spawns every gate, ring and snowflake regardless of mode, for the editor track preview.</summary>
         public void SpawnAllForPreview()
         {
-            if (Layout == null) return;
-            for (int i = 0; i < Layout.Gates.Length; i++) SpawnGate(transform, Layout.Gates[i], i);
-            foreach (var r in Layout.Rings) SpawnRing(transform, r).hideFlags = HideFlags.DontSave;
-            foreach (var f in Layout.Snowflakes) SpawnSnowflake(transform, f).hideFlags = HideFlags.DontSave;
+            var course = GetComponent<CourseInfo>();
+            if (Layout == null || course == null) return;
+            course.Rebuild();
+            for (int i = 0; i < Layout.Gates.Length; i++) SpawnGate(course, Layout.Gates[i], i);
+            foreach (var r in Layout.Rings) SpawnRing(course, r).hideFlags = HideFlags.DontSave;
+            foreach (var f in Layout.Snowflakes) SpawnSnowflake(course, f).hideFlags = HideFlags.DontSave;
         }
 
         /// <summary>Forgets the last position, so a warp or reset doesn't sweep through everything in between.</summary>
@@ -126,26 +128,27 @@ namespace Snowbound
         }
 
         // ------------------------------------------------------------------ visuals (procedural props, no colliders; D7.1)
-        void SpawnGate(Transform course, CourseLayout.Gate g, int index)
+        void SpawnGate(CourseInfo course, CourseLayout.Gate g, int index)
         {
             var mat = index % 2 == 0 ? GateMaterial : GateAltMaterial;
             Piece($"Checkpoint_{index + 1}", course, new Vector3(g.X, 0f, g.Z), PropMeshes.Arch(g.Width / 2f, 7.5f, 0.55f), mat);
         }
 
-        GameObject SpawnRing(Transform course, CourseLayout.Ring r)
+        GameObject SpawnRing(CourseInfo course, CourseLayout.Ring r)
         {
             var mat = r.Multiplier >= 5 ? Ring5Material : r.Multiplier >= 3 ? Ring3Material : Ring2Material;
             return Piece($"Ring_x{r.Multiplier}", course, new Vector3(r.X, r.Height, r.Z), PropMeshes.Ring(r.Radius), mat);
         }
 
-        GameObject SpawnSnowflake(Transform course, CourseLayout.Snowflake f) =>
+        GameObject SpawnSnowflake(CourseInfo course, CourseLayout.Snowflake f) =>
             Piece("GoldenSnowflake", course, new Vector3(f.X, f.Height, f.Z), PropMeshes.Snowflake(), SnowflakeMaterial);
 
-        static GameObject Piece(string name, Transform parent, Vector3 pos, Mesh mesh, Material mat)
+        /// <summary>Places a prop at a course-local point, facing down the course frame there (D7.9).</summary>
+        static GameObject Piece(string name, CourseInfo course, Vector3 local, Mesh mesh, Material mat)
         {
             var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = pos;
+            go.transform.SetParent(course.transform, true);
+            go.transform.SetPositionAndRotation(course.ToWorld(local), course.RotationAt(local.z));
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

@@ -524,7 +524,7 @@ namespace Snowbound
             _rb.linearVelocity = v;
 
             if (_wipeoutTimer > 0f) return;
-            _heading = Flat(v.sqrMagnitude > 1f ? v : (CourseInfo.Instance ? CourseInfo.Instance.Downhill : _heading), _heading);
+            _heading = Flat(v.sqrMagnitude > 1f ? v : (CourseInfo.Instance ? CourseInfo.Instance.DownhillAt(_rb.position) : _heading), _heading);
             if (Probe(Vector3.down, 0.4f, out var hit))
             {
                 _groundNormal = hit.normal;

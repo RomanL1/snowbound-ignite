@@ -305,7 +305,7 @@ namespace Snowbound
             _gateStaged = true;
             _stagedGate = 2;
             Vector3 off = new Vector3(g.X + g.Width * 0.5f + 8f, local.y + 0.5f, local.z);
-            _board.Teleport(course.ToWorld(off), course.Downhill, _board.Speed);
+            _board.Teleport(course.ToWorld(off), course.DownhillAt(off.z), _board.Speed);
             Debug.Log($"[AUTOTEST] staged gate miss: moved to x={off.x:0.0}, {ahead:0} m before checkpoint 3");
         }
 
@@ -422,7 +422,7 @@ namespace Snowbound
             Vector3 spawn = course.ToWorld(new Vector3(0f, 2f, 5f));
             rb.position = spawn;
             _board.transform.position = spawn;
-            rb.linearVelocity = course.Downhill * 10f;
+            rb.linearVelocity = course.DownhillAt(5f) * 10f;
             _laps++;
             Debug.Log($"[AUTOTEST] loop {_laps} back to start at t={Time.timeSinceLevelLoad:0.0}");
         }
@@ -843,7 +843,10 @@ namespace Snowbound
                         if (local.z > a.z - 80f && local.z < b.z) targetX = a.x;
                     }
                     if (GameModeManager.Instance != null) targetX = GameModeManager.Instance.SteerIntoGate(Board.GetComponent<RivalSystem>(), local.z, targetX);
-                    Vector3 h = course.transform.InverseTransformDirection(Board.Heading);
+                    float look = local.z + Mathf.Clamp(Board.Speed * 0.5f, 4f, 25f);
+                    Vector3 h = course.DirectionToLocal(Board.Heading, look);
+                    float half = Mathf.Max(0f, course.HalfWidthAt(look) - 6f);
+                    targetX = Mathf.Clamp(targetX, -half, half);
                     float yaw = Mathf.Atan2(h.x, h.z) * Mathf.Rad2Deg;
                     float desired = Mathf.Clamp((targetX - local.x) * 2.5f, -30f, 30f);
                     s.Move.x = Mathf.Clamp((desired - yaw) / 20f, -1f, 1f);
@@ -905,7 +908,8 @@ namespace Snowbound
         float TimeToLand()
         {
             // Course slope, not the last ground normal (that is the kicker face right after takeoff).
-            Vector3 n = CourseInfo.Instance != null ? CourseInfo.Instance.transform.up : Vector3.up;
+            var ci = CourseInfo.Instance;
+            Vector3 n = ci != null ? ci.UpAt(ci.Progress(transform.position)) : Vector3.up;
             float g = Board.AirGravity * n.y;       // gravity component into the slope
             float vn = Vector3.Dot(Board.Velocity, n);                  // speed away from the slope
             float h = Board.HeightAboveGround * n.y;                    // height along the slope normal

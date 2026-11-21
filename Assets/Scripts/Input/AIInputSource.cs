@@ -82,8 +82,11 @@ namespace Snowbound
 
             if (Board.State == RiderState.Grounded)
             {
-                // Steer toward the target lane using heading vs course downhill.
-                Vector3 headingLocal = course.transform.InverseTransformDirection(Board.Heading);
+                // Steer toward the target lane using heading vs the course a little ahead (turns in early on bends, D7.9).
+                float look = local.z + Mathf.Clamp(Board.Speed * 0.5f, 4f, 25f);
+                Vector3 headingLocal = course.DirectionToLocal(Board.Heading, look);
+                float half = Mathf.Max(0f, course.HalfWidthAt(look) - 6f);
+                targetX = Mathf.Clamp(targetX, -half, half);
                 if (GameModeManager.Instance != null) targetX = GameModeManager.Instance.SteerIntoGate(Self, local.z, targetX);
                 float desiredYaw = Mathf.Clamp((targetX - local.x) * 3f, -35f, 35f);
                 float yaw = Mathf.Atan2(headingLocal.x, headingLocal.z) * Mathf.Rad2Deg;
