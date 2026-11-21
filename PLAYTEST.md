@@ -64,7 +64,45 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
 
 - *(Phase 6)* Air ducking: more than 6 m up, the music gets muffled and the wind gets louder. On landing, the sound
   snaps back.
+  - Big Air Park is the best place to hear it. Small Summit Run hops should never trigger it.
+  - The music is cut to 650 Hz in the air. Is that too muffled, or not enough? Note what you'd want.
+  - The muffling fades in over 0.35 s and comes back in 0.12 s. Does the beat "drop back in" on landing, or does it
+    click or feel abrupt?
+  - The music stays muffled for the whole jump once it starts, even below 6 m. Does that feel right, or should it lift
+    as you come down?
+  - Grinding a rail straight off a jump brings the music back too. Check that it's not jarring.
+- *(Phase 6)* Volumes after the mixer change: on the AUDIO page, MASTER, MUSIC on/off and MUSIC VOLUME still work, and
+  0% is truly silent. YOUR RIDER and OPPONENTS still balance as before.
+- *(Phase 6)* Menu music still crossfades into race music, and pausing still silences everything.
 - *(Phase 6)* Surface sounds: powder hush, ice scrape, rail clatter and grab rustle. Landing bursts and grind sparks.
+  - On Summit Run, powder runs from 450 to 600 m and ice from 690 to 768 m. Each should sound clearly different from
+    packed snow, and the switch shouldn't pop.
+  - Landings: powder adds a deep whump and ice a sharp crack. Big landings throw bigger bursts, and powder bursts are
+    double size.
+  - The rail clatter loops every 1 s. Can you hear it repeat?
+  - The grab rustle plays once per grab. Is it audible under the wind?
+  - Rivals make the same surface sounds in 3D. Check they don't drown out your own.
 - *(Phase 6)* The HUD reads well at 1080p and on a 14" MacBook Pro. Check the boost arc colours, the FRESH!/STALE
   badges, the position and time gaps, the radar and the Nemesis skull.
+  - Boost arc colours: cyan, then gold with a flickering amber-white border when SUPERCHARGED, then plasma white-blue
+    in IGNITE. Can you tell the three states apart at speed?
+  - The arc fills from the left, over the top, to the right.
+  - The ticker shows the combo's last 4 tricks, then the live trick, then score and ×multiplier. Check it doesn't run
+    into the centre callouts during a long combo, and that it clears when the combo banks or is lost.
+  - Badges: FRESH! on a trick's first use, nothing on the second (60%), STALE from the third (30%) on. Is a STALE
+    warning on the third use too early?
+  - Race panel: `1ST / 6` plus ahead and behind gaps in seconds (`--` when nobody is there). Compare the gaps with how
+    far rivals look. They're estimated from your current speed, so they jump while you brake or stop.
+  - Radar strip on the right edge: start at the top, finish at the bottom, white dot for you and coloured dots for the
+    rivals. Is it readable at a glance? Does it work in Showoff and Freeride, where you ride alone?
+  - Nemesis skull: it pulses red over the rider and shrinks with distance. The name shows within 40 m. It also replaces
+    the rider's dot on the radar.
+  - The ESC hint moved to top-centre. Check it doesn't clash with anything.
+  - Layout at other window sizes and aspect ratios: the arc, the letter arc and the radar overlap nothing.
 - *(Phase 6)* Ignite visuals: the fire trail and embers, the flames on lit letters and the flame bridge in IGNITE.
+  - In IGNITE the fire trail now burns the whole time, wider while boosting. Before, it only showed while boosting. Is
+    that too busy?
+  - Each lit letter has a flickering flame behind it, shifting between orange and cyan. Check the letters stay
+    readable.
+  - The flame bridge sits behind all six letters once IGNITE starts.
+  - Frame rate with six riders in IGNITE: embers on everyone plus the trails. Note your fps if it drops.
