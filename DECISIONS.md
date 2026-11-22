@@ -368,3 +368,6 @@ Implementation choices made without an explicit owner call. Change them here if 
   odd snowflake, never a kicker or rail.
 - **No ice on berms.** Blue ice grip (55%) while tucked at IGNITE speed gives about a 90 m turning radius, wider than a
   berm. Ice patches stay on straights or sweeping bends.
+- **Closed run ends.** (Playtest 2026-11-22: riders fell through a gap past the finish.) Course walls are thick box
+  colliders reaching 10 m below the surface; the end caps overlap the slab's last metre. The `course` check rays the
+  whole slab for ground and the run-out for the end wall.

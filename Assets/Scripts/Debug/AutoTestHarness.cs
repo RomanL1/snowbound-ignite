@@ -780,6 +780,30 @@ namespace Snowbound
             bool lipsInZones = true;
             foreach (float lip in c.KickerLipsZ) lipsInZones &= shape.InFeatureZone(lip - 1f, lip + 1f);
             Case("kicker lips in feature zones", lipsInZones);
+
+            // The run must be closed: solid ground to the last metre of slab, and an end wall right behind it.
+            var ground = c.GetComponent<CourseGround>();
+            Case("course has generated ground", ground != null);
+            if (ground == null) return false;
+            bool solid = true;
+            for (float z = ground.SlabStart + 0.6f; z <= ground.SlabEnd - 0.6f; z += 3f)
+                foreach (float x in new[] { -0.95f, 0f, 0.95f })
+                {
+                    Vector3 from = c.ToWorld(new Vector3(x * c.HalfWidthAt(z), 3f, z));
+                    solid &= Physics.Raycast(from, -c.UpAt(z), 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                }
+            Case("ground under the whole slab", solid);
+            float end = ground.SlabEnd;
+            bool closed = true;
+            foreach (float y in new[] { 0.3f, 2f })
+            foreach (float x in new[] { -0.9f, 0f, 0.9f })
+            {
+                Vector3 from = c.ToWorld(new Vector3(x * c.HalfWidthAt(end - 8f), y, end - 8f));
+                bool hit = Physics.Raycast(from, c.DownhillAt(end - 8f), out var h, 12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                if (!hit || h.collider.name != "EndWall") Debug.Log($"[AUTOTEST] end probe x={x} y={y}: {(hit ? h.collider.name + $" at {h.distance:0.0} m" : "nothing")}");
+                closed &= hit;
+            }
+            Case("end of the run is closed (no gap past the finish)", closed);
             return ok;
         }
 

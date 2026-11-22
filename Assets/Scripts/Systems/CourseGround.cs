@@ -30,6 +30,7 @@ namespace Snowbound
         const float Step = 2f;          // rows along the course
         const int Across = 8;           // columns across (banked surfaces stay flat across, but walls need edges)
         const float WallHeight = 6f;
+        const float WallDepth = 10f;    // walls reach well below the slab, so nothing slips under an edge
         const float PatchLift = 0.005f; // proud of the slab, so the ground probe hits it first
 
         readonly List<UnityEngine.Object> _owned = new List<UnityEngine.Object>();
@@ -47,10 +48,7 @@ namespace Snowbound
             course.Rebuild();
 
             Spawn("Slab", Ribbon(course, SlabStart, SlabEnd, 0f), SnowMaterial, true, null);
-            Spawn("WallL", Wall(course, -1f), null, true, null);
-            Spawn("WallR", Wall(course, 1f), null, true, null);
-            Spawn("BackWall", EndCap(course, SlabStart - 1f), null, true, null);
-            Spawn("EndWall", EndCap(course, SlabEnd + 1f), null, true, null);
+            Walls(course);
             for (int i = 0; i < Patches.Length; i++)
             {
                 var p = Patches[i];
@@ -98,37 +96,40 @@ namespace Snowbound
             return MakeMesh("Ribbon", v, uv, t);
         }
 
-        /// <summary>A two-sided vertical strip along one edge (-1 left, +1 right), from below the slab to above it.</summary>
-        Mesh Wall(CourseInfo course, float side)
+        /// <summary>
+        /// Invisible walls as thick boxes laid along the frames: both edges in short overlapping pieces, and a cap at each
+        /// end that overlaps the slab's last metre, so there is no slot to drop through (thin mesh walls let riders slip
+        /// past the end, playtest 2026-11-22). Boxes reach <see cref="WallDepth"/> below the surface.
+        /// </summary>
+        void Walls(CourseInfo course)
         {
-            var v = new List<Vector3>();
-            var t = new List<int>();
-            int rows = Mathf.CeilToInt((SlabEnd - SlabStart) / Step);
-            for (int r = 0; r <= rows; r++)
-            {
-                float z = Mathf.Lerp(SlabStart, SlabEnd, (float)r / rows);
-                float x = side * (course.HalfWidthAt(z) + 0.5f);
-                v.Add(Local(course.ToWorld(new Vector3(x, -1f, z))));
-                v.Add(Local(course.ToWorld(new Vector3(x, WallHeight, z))));
-            }
-            for (int r = 0; r < rows; r++)
-            {
-                int a = r * 2, b = a + 1, c = a + 2, d = a + 3;
-                t.AddRange(new[] { a, b, d, a, d, c, a, d, b, a, c, d }); // both faces
-            }
-            return MakeMesh("Wall", v, null, t);
+            const float piece = 8f, thick = 2f;
+            float height = WallHeight + WallDepth;
+            var root = new GameObject("Walls") { hideFlags = HideFlags.DontSave };
+            root.transform.SetParent(transform, false);
+            _owned.Add(root);
+            for (int side = -1; side <= 1; side += 2)
+                for (float z = SlabStart; z < SlabEnd; z += piece)
+                {
+                    float zc = Mathf.Min(z + piece * 0.5f, SlabEnd);
+                    float x = side * (course.HalfWidthAt(zc) + 0.5f + thick * 0.5f);
+                    Box(root.transform, side < 0 ? "WallL" : "WallR", course, new Vector3(x, (WallHeight - WallDepth) * 0.5f, zc),
+                        new Vector3(thick, height, piece + 1f));
+                }
+            float hwStart = course.HalfWidthAt(SlabStart) + 4f, hwEnd = course.HalfWidthAt(SlabEnd) + 4f;
+            Box(root.transform, "BackWall", course, new Vector3(0f, (WallHeight - WallDepth) * 0.5f, SlabStart + 1f - thick * 0.5f - 0.5f),
+                new Vector3(hwStart * 2f, height + 2f, thick + 1f));
+            Box(root.transform, "EndWall", course, new Vector3(0f, (WallHeight - WallDepth) * 0.5f, SlabEnd - 1f + thick * 0.5f + 0.5f),
+                new Vector3(hwEnd * 2f, height + 2f, thick + 1f));
         }
 
-        Mesh EndCap(CourseInfo course, float z)
+        static void Box(Transform parent, string name, CourseInfo course, Vector3 local, Vector3 size)
         {
-            float hw = course.HalfWidthAt(z) + 1f;
-            var v = new List<Vector3>
-            {
-                Local(course.ToWorld(new Vector3(-hw, -1f, z))), Local(course.ToWorld(new Vector3(-hw, WallHeight + 2f, z))),
-                Local(course.ToWorld(new Vector3(hw, -1f, z))), Local(course.ToWorld(new Vector3(hw, WallHeight + 2f, z))),
-            };
-            var t = new List<int> { 0, 1, 3, 0, 3, 2, 0, 3, 1, 0, 2, 3 };
-            return MakeMesh("EndCap", v, null, t);
+            var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(parent, true);
+            go.transform.SetPositionAndRotation(course.ToWorld(local), course.RotationAt(local.z));
+            go.layer = parent.gameObject.layer;
+            go.AddComponent<BoxCollider>().size = size;
         }
 
         Vector3 Local(Vector3 world) => transform.InverseTransformPoint(world);

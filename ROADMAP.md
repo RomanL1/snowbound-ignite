@@ -181,7 +181,7 @@ boost colours, split gaps, radar order, sprites and surface sounds).
 
 ## Phase 7 — Content & art (open-ended, 6–10 weeks)
 
-- 🟡 **Curved courses** (D7.9–D7.12). *Steps 1–7 in place: `CourseShape`, spline `CourseInfo`, `CourseGround`, curved scenery, three curved Summit tracks, `course` check (16/16 on t1-1, t1-2, t1-3). Open: Ridge Run riders run past the end wall after finishing and the bot stalls once at `Kicker_L3`; Showoff/Freeride/LAN not re-run on curves; playtest.* Order matters: each step keeps every headless check green.
+- 🟡 **Curved courses** (D7.9–D7.12). *Steps 1–7 in place: `CourseShape`, spline `CourseInfo`, `CourseGround`, curved scenery, three curved Summit tracks, `course` check (16/16 on t1-1, t1-2, t1-3). End-of-run gap fixed (box walls overlap the slab end; checked by `course`). Showoff and Freeride pass on curves. Open: LAN not re-run on curves; playtest.* Order matters: each step keeps every headless check green.
   1. **Course shape data.** A `CourseShape` asset: control points along the run (distance, bend, pitch, bank, width),
      sampled into frames every 2 m (position, downhill, across, up, half-width). Shapes are generated from a seed plus
      hand-placed berms and feature zones.
