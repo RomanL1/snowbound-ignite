@@ -18,9 +18,19 @@ MonoBehaviour:
     Pitch: 15
     Bank: 0
     HalfWidth: 38
-  - Z: 180
+  - Z: 70
     Yaw: 0
     Pitch: 15
+    Bank: 0
+    HalfWidth: 38
+  - Z: 100
+    Yaw: 0
+    Pitch: 19
+    Bank: 0
+    HalfWidth: 38
+  - Z: 180
+    Yaw: 0
+    Pitch: 19
     Bank: 0
     HalfWidth: 38
   - Z: 330
@@ -33,14 +43,19 @@ MonoBehaviour:
     Pitch: 18
     Bank: 0
     HalfWidth: 32
+  - Z: 600
+    Yaw: -45
+    Pitch: 24
+    Bank: 0
+    HalfWidth: 30
   - Z: 700
     Yaw: 10
-    Pitch: 23
+    Pitch: 24
     Bank: 0
     HalfWidth: 24
   - Z: 960
     Yaw: 10
-    Pitch: 23
+    Pitch: 24
     Bank: 0
     HalfWidth: 24
   - Z: 1080
@@ -65,6 +80,8 @@ MonoBehaviour:
     HalfWidth: 34
   FeatureZones:
   - Z0: 5
+    Z1: 65
+  - Z0: 105
     Z1: 175
   - Z0: 335
     Z1: 555

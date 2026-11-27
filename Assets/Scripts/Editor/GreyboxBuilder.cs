@@ -165,23 +165,29 @@ namespace Snowbound.EditorTools
                 StartPitch = 14f, StartHalfWidth = 40f, Finish = 1520f,
                 Segs = new[]
                 {
-                    Feature(200f),                      // 0-200 start deck
-                    Flow(180f, -25f, 17f, 34f),         // 200-380 left sweep
+                    Feature(90f),                       // 0-90 start deck
+                    Flow(30f, 0f, 18f, 40f),            // 90-120 pitch step
+                    Feature(80f),                       // 120-200 start kicker
+                    Flow(50f, 0f, 20f, 38f),            // 200-250 steeper shelf
+                    Flow(130f, -25f, 20f, 34f),         // 250-380 left sweep
                     Feature(260f),                      // 380-640 kickers A
-                    Flow(160f, 35f, 20f, 30f, 10f),     // 640-800 right berm into the cave
+                    Flow(40f, 0f, 23f, 34f),            // 640-680 drop into the cave
+                    Flow(120f, 35f, 18f, 30f, 10f),     // 680-800 right berm inside the cave
                     Feature(280f),                      // 800-1080 ice shelf
-                    Flow(140f, -40f, 22f, 26f, -8f),    // 1080-1220 left berm
-                    Feature(300f),                      // 1220-1520 frozen lake, finish
+                    Flow(40f, 0f, 22f, 28f),            // 1080-1120 pitch step
+                    Flow(100f, -40f, 22f, 26f, -8f),    // 1120-1220 left berm
+                    Flow(50f, 0f, 9f, 26f),             // 1220-1270 flatten onto the lake
+                    Feature(250f),                      // 1270-1520 frozen lake, finish
                 },
                 Kickers = new[]
                 {
-                    ("Kicker_M1", -6f, 120f, 'M'), ("Kicker_L1", 2f, 420f, 'L'), ("Kicker_M2", 6f, 540f, 'M'),
-                    ("Kicker_L2", 0f, 900f, 'L'), ("Kicker_M3", -5f, 1000f, 'M'), ("Kicker_L3", 4f, 1280f, 'L'),
+                    ("Kicker_M1", -6f, 140f, 'M'), ("Kicker_L1", 2f, 420f, 'L'), ("Kicker_M2", 6f, 540f, 'M'),
+                    ("Kicker_L2", 0f, 900f, 'L'), ("Kicker_M3", -5f, 1000f, 'M'), ("Kicker_L3", 4f, 1290f, 'L'),
                 },
                 Rails = new[]
                 {
                     ("Rail_A", -14f, 1.0f, 480f, 60f), ("Rail_B", 14f, 1.2f, 880f, 60f),
-                    ("Rail_C", -12f, 1.0f, 1260f, 60f),
+                    ("Rail_C", -12f, 1.0f, 1310f, 60f),
                 },
                 Surfaces = new[]
                 {
@@ -201,10 +207,13 @@ namespace Snowbound.EditorTools
                 StartPitch = 15f, StartHalfWidth = 38f, Finish = 1700f,
                 Segs = new[]
                 {
-                    Feature(180f),                      // 0-180 start
+                    Feature(70f),                       // 0-70 start
+                    Flow(30f, 0f, 19f, 38f),            // 70-100 pitch step
+                    Feature(80f),                       // 100-180 start kicker
                     Flow(150f, -45f, 18f, 32f),         // 180-330 left sweep
                     Feature(230f),                      // 330-560 kickers A
-                    Flow(140f, 55f, 23f, 24f),          // 560-700 narrow right chute
+                    Flow(40f, 0f, 24f, 30f),            // 560-600 drop into the chute
+                    Flow(100f, 55f, 24f, 24f),          // 600-700 narrow right chute
                     Feature(260f),                      // 700-960 ice and kickers B
                     Flow(120f, -35f, 24f, 26f),         // 960-1080 steep headwall (cave)
                     Feature(260f),                      // 1080-1340 kickers C
@@ -213,7 +222,7 @@ namespace Snowbound.EditorTools
                 },
                 Kickers = new[]
                 {
-                    ("Kicker_M1", -4f, 90f, 'M'), ("Kicker_M2", 5f, 380f, 'M'), ("Kicker_L1", -2f, 490f, 'L'),
+                    ("Kicker_M1", -4f, 120f, 'M'), ("Kicker_M2", 5f, 380f, 'M'), ("Kicker_L1", -2f, 490f, 'L'),
                     ("Kicker_M3", 0f, 760f, 'M'), ("Kicker_S1", 6f, 880f, 'S'), ("Kicker_L2", 3f, 1120f, 'L'),
                     ("Kicker_M4", -6f, 1230f, 'M'), ("Kicker_L3", 0f, 1500f, 'L'),
                 },
@@ -241,22 +250,28 @@ namespace Snowbound.EditorTools
                 StartPitch = 13f, StartHalfWidth = 40f, Finish = 1640f,
                 Segs = new[]
                 {
-                    Feature(180f),                      // 0-180 start
-                    Feature(360f),                      // 180-540 park A
+                    Feature(90f),                       // 0-90 start
+                    Flow(40f, 0f, 17f, 40f),            // 90-130 pitch step
+                    Feature(410f),                      // 130-540 park A
                     Flow(120f, 30f, 16f, 38f),          // 540-660 right sweep
-                    Feature(380f),                      // 660-1040 park B (cave)
-                    Flow(120f, -40f, 15f, 36f, -10f),   // 1040-1160 banked left berm
-                    Feature(480f),                      // 1160-1640 park C, finish
+                    Flow(30f, 0f, 11f, 38f),            // 660-690 flatten into the cave
+                    Feature(130f),                      // 690-820 cave kicker
+                    Flow(40f, 0f, 16f, 38f),            // 820-860 pitch step
+                    Feature(180f),                      // 860-1040 park B
+                    Flow(40f, 0f, 20f, 36f),            // 1040-1080 steeper berm entry
+                    Flow(80f, -40f, 20f, 36f, -10f),    // 1080-1160 banked left berm
+                    Flow(40f, 0f, 10f, 36f),            // 1160-1200 flatten into park C
+                    Feature(440f),                      // 1200-1640 park C, finish
                 },
                 Kickers = new[]
                 {
                     ("Kicker_S1", 0f, 240f, 'S'), ("Kicker_M1", -5f, 370f, 'M'), ("Kicker_L1", 3f, 470f, 'L'),
-                    ("Kicker_L2", 0f, 760f, 'L'), ("Kicker_M2", -6f, 900f, 'M'), ("Kicker_L3", 4f, 1200f, 'L'),
+                    ("Kicker_L2", 0f, 750f, 'L'), ("Kicker_M2", -6f, 900f, 'M'), ("Kicker_L3", 4f, 1220f, 'L'),
                     ("Kicker_M3", -2f, 1350f, 'M'), ("Kicker_L4", 0f, 1500f, 'L'),
                 },
                 Rails = new[]
                 {
-                    ("Rail_A", -18f, 1.0f, 300f, 50f), ("Rail_B", 16f, 1.2f, 700f, 60f),
+                    ("Rail_A", -18f, 1.0f, 300f, 50f), ("Rail_B", 16f, 1.2f, 730f, 60f),
                     ("Rail_C", -16f, 1.2f, 980f, 50f), ("Rail_D", 17f, 1.0f, 1300f, 50f),
                     ("Rail_E", -16f, 1.0f, 1450f, 50f),
                 },
