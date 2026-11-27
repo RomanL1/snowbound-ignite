@@ -35,7 +35,7 @@ Material:
     - _CloudColor: {r: 1, g: 1, b: 1, a: 1}
     - _HorizonColor: {r: 0.78, g: 0.88, b: 1, a: 1}
     - _SunColor: {r: 1, g: 0.97, b: 0.9, a: 1}
-    - _SunDir: {r: 0.30783075, g: 0.78801084, b: -0.5331784, a: 0}
+    - _SunDir: {r: 0.30783072, g: 0.7880108, b: -0.53317845, a: 0}
     - _TopColor: {r: 0.18, g: 0.42, b: 0.88, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

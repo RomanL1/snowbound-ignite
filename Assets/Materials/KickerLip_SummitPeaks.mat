@@ -40,7 +40,7 @@ Material:
     - _BaseColor: {r: 1, g: 0.25, b: 0.08, a: 1}
     - _CheckerColor: {r: 0.049999982, g: 0.049999982, b: 0.06999998, a: 1}
     - _CheckerCount: {r: 0, g: 0, b: 0, a: 0}
-    - _Emission: {r: 0.35, g: 0.08749999, b: 0.027999986, a: 0.35}
+    - _Emission: {r: 0.35, g: 0.08749999, b: 0.027999992, a: 0.35}
     - _RimColor: {r: 0.8, g: 0.9, b: 1, a: 1}
     - _ShadeColor: {r: 0.405, g: 0.465, b: 0.66499996, a: 1}
   m_BuildTextureStacks: []
