@@ -70,6 +70,14 @@ The display font (`Assets/Resources/Fonts/SnowboundDisplay.ttf`) is generated fr
 `scripts/font/build_display_font.py`, rebuild it with `python3 scripts/font/build_display_font.py` (needs `fonttools`,
 `skia-pathops` and `Pillow`; see `scripts/font/README.md`) and commit the TTF.
 
+The board deck atlases (`Assets/Resources/Textures/Boards/<id>_atlas.png`) are generated. After changing
+`scripts/art/build_board_textures.py`, rebuild them with `python3 scripts/art/build_board_textures.py` (needs `Pillow`;
+see `scripts/art/README.md`) and commit the PNGs and `.meta` files.
+
+The rider outfit textures (`Assets/Resources/Textures/Riders/*.png`) are generated. After changing
+`scripts/art/build_rider_textures.py`, rebuild them with `python3 scripts/art/build_rider_textures.py` (needs `Pillow`)
+and commit the PNGs and `.meta` files.
+
 The headless run can't take screenshots (`-shot`), because it renders nothing. It is also silent: in batchmode
 `GameAudio` spawns no audio and mutes the listener, so sound can only be checked by the user in a windowed run.
 
@@ -84,6 +92,9 @@ $UNITY -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.Ride
 
 # Only some poses (substring match), custom tile size
 $UNITY -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.RiderPreview.Render -poses "Heelgrab,Method" -size 512 -logFile "$PWD/preview.log"
+
+# Outfit art: -rider picks the identity colour, -outfit picks team / neon / gold
+$UNITY -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.RiderPreview.Render -rider Mira -outfit neon -poses "Idle,Brake" -logFile "$PWD/preview.log"
 ```
 
 Poses are built in `RiderPreview.Poses()` and applied through `RiderVisual.SnapPose`. When you add a pose state to

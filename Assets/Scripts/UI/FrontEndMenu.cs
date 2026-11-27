@@ -30,7 +30,7 @@ namespace Snowbound
         }
         Screen _screenValue = Screen.Main;
         Screen _afterNotice = Screen.Main;
-        int _main, _tier, _track, _rider, _board;
+        int _main, _tier, _track, _rider, _board, _outfit;
         GameMode _startMode = GameMode.WorldCircuit;
         TrackDef _startTrack;
         int _startTier;
@@ -54,6 +54,7 @@ namespace Snowbound
             _screen = Progression.Pending.Count > 0 ? Screen.Notice : _afterNotice;
             var me = _g != null ? Session.PlayerRider(_g, S) : null;
             _rider = me != null ? Array.IndexOf(_g.Riders, me) : 0;
+            _outfit = _g != null ? OutfitIndex(Outfits.Selected(_g, S)) : 0;
         }
 
         void OnDestroy() => Active = false;
@@ -111,6 +112,11 @@ namespace Snowbound
                     if (down) _rider = (_rider + 1) % _g.Riders.Length;
                     if (left) _board = NextOwnedBoard(-1);
                     if (right) _board = NextOwnedBoard(1);
+                    if (Outfits.All.Length > 0)
+                    {
+                        if (Pressed(k?.qKey, pad?.leftShoulder)) _outfit = (_outfit + Outfits.All.Length - 1) % Outfits.All.Length;
+                        if (Pressed(k?.eKey, pad?.rightShoulder)) _outfit = (_outfit + 1) % Outfits.All.Length;
+                    }
                     if (ok && Progression.RiderPlayable(_g, S, _g.Riders[_rider])) Launch();
                     if (back) _screen = _startMode == GameMode.WorldCircuit ? Screen.Circuit : Screen.Main;
                     break;
@@ -176,6 +182,7 @@ namespace Snowbound
             _startTier = tier;
             var b = Session.PlayerBoard(_g, S);
             _board = Mathf.Max(0, Array.IndexOf(_g.Boards, b));
+            _outfit = OutfitIndex(Outfits.Selected(_g, S));
             _screen = Screen.Rider;
         }
 
@@ -194,6 +201,8 @@ namespace Snowbound
         {
             S.SelectedRider = _g.Riders[_rider].Id;
             S.SelectedBoard = _g.Boards.Length > 0 ? _g.Boards[_board].Id : "";
+            var fit = CurrentOutfit;
+            S.SelectedOutfit = fit != null && Outfits.Owned(_g, S, fit) ? fit.Id : "";
             SaveGame.Save();
             Active = false;
             Session.Start(_startTrack, _startTier, _startMode);
@@ -223,7 +232,7 @@ namespace Snowbound
         {
             Screen.Main => "UP / DOWN select    ENTER / CROSS choose",
             Screen.Circuit => "ARROWS pick a track    ENTER choose    ESC / CIRCLE back",
-            Screen.Rider => "UP / DOWN rider    LEFT / RIGHT board    ENTER ride    ESC / CIRCLE back",
+            Screen.Rider => "UP / DOWN rider    LEFT / RIGHT board    Q / E outfit    ENTER ride    ESC / CIRCLE back",
             _ => "ENTER / CROSS continue",
         };
 
@@ -273,6 +282,7 @@ namespace Snowbound
         {
             var parts = new List<string>();
             foreach (var b in _g.Boards) if (b != null && b.RewardTier == t) parts.Add($"BOARD {b.DisplayName.ToUpper()}");
+            foreach (var o in Outfits.All) if (o != null && o.RewardTier == t) parts.Add($"OUTFIT {o.DisplayName.ToUpper()}");
             foreach (var r in _g.Riders) if (r != null && r.ChallengerTier == t) parts.Add($"RIVAL {r.DisplayName.ToUpper()}");
             return parts.Count > 0 ? string.Join(" + ", parts) : "-";
         }
@@ -300,14 +310,39 @@ namespace Snowbound
             float x = 820 * u, y = 210 * u;
             GUI.Label(new Rect(x, y, 900 * u, 50 * u), $"BOARD  <  {(board != null ? board.DisplayName.ToUpper() : "-")}  >", _item);
             if (board != null) GUI.Label(new Rect(x, y + 48 * u, 900 * u, 30 * u), BoardDelta(board), _small);
+
+            var fit = CurrentOutfit;
+            if (fit != null)
+            {
+                bool owned = Outfits.Owned(_g, S, fit);
+                GUI.Label(new Rect(x, y + 96 * u, 960 * u, 50 * u), $"OUTFIT  <  {fit.DisplayName.ToUpper()}  >", _item);
+                GUI.Label(new Rect(x, y + 144 * u, 960 * u, 30 * u),
+                    owned ? "EQUIPPED" : $"LOCKED - GOLD TIER {fit.RewardTier + 1}", _small);
+                FitSwatch(x + 500 * u, y + 102 * u, u, RiderOutfit.JacketColor(sel, fit));
+                FitSwatch(x + 548 * u, y + 102 * u, u, fit.Pants);
+                FitSwatch(x + 596 * u, y + 102 * u, u, RiderOutfit.HelmetColor(sel, fit));
+                if (fit.Scarf) FitSwatch(x + 644 * u, y + 102 * u, u, fit.ScarfColor);
+            }
+
             var stats = RiderStats.From(sel, board, RiderTuning.OrDefault(null));
             var p = stats.Points;
-            StatBar(x, y + 110 * u, u, "SPEED", sel.Speed, p.Speed);
-            StatBar(x, y + 170 * u, u, "EDGING", sel.Edging, p.Edging);
-            StatBar(x, y + 230 * u, u, "TRICK", sel.Trick, p.Trick);
-            StatBar(x, y + 290 * u, u, "TOUGHNESS", sel.Toughness, p.Toughness);
-            GUI.Label(new Rect(x, y + 370 * u, 960 * u, 30 * u), "UBERS: " + string.Join(", ", sel.UberNames), _small);
-            GUI.Label(new Rect(x, y + 404 * u, 960 * u, 30 * u), "IGNITE UBER: " + sel.IgniteUberName, _small);
+            StatBar(x, y + 200 * u, u, "SPEED", sel.Speed, p.Speed);
+            StatBar(x, y + 260 * u, u, "EDGING", sel.Edging, p.Edging);
+            StatBar(x, y + 320 * u, u, "TRICK", sel.Trick, p.Trick);
+            StatBar(x, y + 380 * u, u, "TOUGHNESS", sel.Toughness, p.Toughness);
+            GUI.Label(new Rect(x, y + 460 * u, 960 * u, 30 * u), "UBERS: " + string.Join(", ", sel.UberNames), _small);
+            GUI.Label(new Rect(x, y + 494 * u, 960 * u, 30 * u), "IGNITE UBER: " + sel.IgniteUberName, _small);
+        }
+
+        OutfitDef CurrentOutfit => Outfits.All.Length == 0 ? null : Outfits.All[Mathf.Clamp(_outfit, 0, Outfits.All.Length - 1)];
+
+        static int OutfitIndex(OutfitDef o) =>
+            o == null || Outfits.All.Length == 0 ? 0 : Mathf.Max(0, Array.IndexOf(Outfits.All, o));
+
+        void FitSwatch(float x, float y, float u, Color c)
+        {
+            Fill(new Rect(x, y, 36 * u, 36 * u), c);
+            Fill(new Rect(x, y, 36 * u, 2 * u), new Color(1f, 1f, 1f, 0.5f));
         }
 
         static string BoardDelta(BoardDef b)

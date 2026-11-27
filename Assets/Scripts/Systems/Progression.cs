@@ -123,6 +123,9 @@ namespace Snowbound
             }
             foreach (var b in g.Boards)
                 if (b != null && !b.IsStarter && BoardOwned(g, s, b)) set.Add($"BOARD UNLOCKED: {b.DisplayName.ToUpper()}");
+            foreach (var o in Outfits.All)
+                if (o != null && o.RewardTier >= 0 && Outfits.Owned(g, s, o))
+                    set.Add($"OUTFIT UNLOCKED: {o.DisplayName.ToUpper()}");
             foreach (var r in g.Riders)
             {
                 if (r == null || r.IsStarter) continue;

@@ -21,6 +21,9 @@ namespace Snowbound
         public Transform HandFront { get; private set; }
         public Transform HandRear { get; private set; }
 
+        /// <summary>The scarf accessory (inactive until an outfit turns it on). Built in <see cref="Init"/>.</summary>
+        public Transform Scarf { get; private set; }
+
         /// <summary>Everything the pose depends on. Gathered from the rider in play; built by hand for previews.</summary>
         public struct PoseInput
         {
@@ -68,17 +71,21 @@ namespace Snowbound
 
         void Awake() => Init();
 
+        /// <summary>Builds the rig now if it has not run yet (Session.Cast can beat Awake's order).</summary>
+        public void EnsureReady() => Init();
+
         void Init()
         {
             if (_init) return;
             _init = true;
             _boardPos = BoardMesh.localPosition;
             _boardRot = BoardMesh.localRotation;
+            BoardArt.Apply(BoardMesh);
 
             _upper = new GameObject("Upper").transform;
             _upper.SetParent(Body, false);
             _upper.localPosition = new Vector3(0f, HipHeight, 0f);
-            foreach (string part in new[] { "Torso", "Head", "Helmet", "Goggles" })
+            foreach (string part in new[] { "Torso", "Head", "Helmet", "Goggles", "Scarf" })
             {
                 var t = Body.Find(part);
                 if (t != null) t.SetParent(_upper, true);
@@ -105,8 +112,48 @@ namespace Snowbound
             HandRear = new GameObject("HandRear").transform;
             HandRear.SetParent(Body, false);
 
+            Scarf = EnsureScarf();
+            if (Scarf != null) Scarf.gameObject.SetActive(false);
+
             _renderers = GetComponentsInChildren<Renderer>();
             _mpb = new MaterialPropertyBlock();
+
+            // The pose preview never runs Session.Cast, so give it the free outfit in edit mode.
+            if (!Application.isPlaying) RiderOutfit.ApplyDefault(this);
+        }
+
+        /// <summary>The prefab may carry a scarf (builder) or we build the neck gaiter here.</summary>
+        Transform EnsureScarf()
+        {
+            var existing = _upper.Find("Scarf");
+            if (existing != null) return existing;
+
+            var scarf = new GameObject("Scarf").transform;
+            scarf.SetParent(_upper, false);
+            scarf.localPosition = new Vector3(0f, 0.77f, 0f);
+            var torso = _upper.Find("Torso");
+            var mat = torso != null && torso.TryGetComponent<MeshRenderer>(out var mr) ? mr.sharedMaterial : null;
+            AddPart(PrimitiveType.Cylinder, "ScarfCollar", scarf, Vector3.zero, new Vector3(0.26f, 0.05f, 0.26f), mat);
+            AddPart(PrimitiveType.Cube, "ScarfTail", scarf, new Vector3(0f, -0.08f, -0.13f), new Vector3(0.10f, 0.16f, 0.04f), mat, Quaternion.Euler(15f, 0f, 0f));
+            return scarf;
+        }
+
+        static void AddPart(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat, Quaternion? rot = null)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = rot ?? Quaternion.identity;
+            go.transform.localScale = scale;
+            var col = go.GetComponent<Collider>();
+            if (col != null)
+            {
+                col.enabled = false;
+                if (Application.isPlaying) Object.Destroy(col);
+                else Object.DestroyImmediate(col);
+            }
+            if (mat != null) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
         }
 
         static Transform Clone(Transform src, string name)
@@ -246,7 +293,12 @@ namespace Snowbound
         }
 
         /// <summary>Board point in half-extents (x across, y height, z along) to body space.</summary>
-        Vector3 OnBoard(Vector3 halfExtents) => Body.InverseTransformPoint(BoardMesh.TransformPoint(halfExtents * 0.5f));
+        Vector3 OnBoard(Vector3 halfExtents)
+        {
+            var p = halfExtents * 0.5f;
+            p.y += BoardArt.TipHeight(p.z); // hands follow the raised nose/tail (D7.16)
+            return Body.InverseTransformPoint(BoardMesh.TransformPoint(p));
+        }
 
         Vector3 Hand(HandTarget t, Vector3 shoulder) => t.OnBoard ? OnBoard(t.Point) : shoulder + t.Point;
 

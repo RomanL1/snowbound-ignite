@@ -13,7 +13,8 @@ namespace Snowbound.EditorTools
     /// Renders the rider prefab in every <see cref="RiderVisual"/> pose from four angles, so poses can be checked
     /// without a window. Needs a GPU, so run batchmode WITHOUT -nographics:
     ///   Unity -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.RiderPreview.Render -logFile preview.log
-    /// Optional: -poses "Double Heelgrab,Melon" (substring match), -out Builds/Preview, -size 384.
+    /// Optional: -poses "Double Heelgrab,Melon" (substring match), -out Builds/Preview, -size 384,
+    /// -rider Kaito, -outfit neon (team / neon / gold).
     /// Writes one PNG per pose (downhill | broadside | back three-quarter | high three-quarter) plus sheet.png with all rows.
     /// </summary>
     public static class RiderPreview
@@ -83,6 +84,13 @@ namespace Snowbound.EditorTools
             // prefab instance refuses.
             var rider = UnityEngine.Object.Instantiate(prefab);
             var visual = rider.GetComponentInChildren<RiderVisual>(true);
+            // The preview never runs Session.Cast: pick the outfit/rider colour here so the art can be checked.
+            var game = GameData.Instance;
+            string riderId = Arg("-rider");
+            var def = game != null ? game.Rider(riderId) : null;
+            if (def == null && game != null && game.Riders.Length > 0) def = game.Riders[0];
+            var outfit = Outfits.Find(Arg("-outfit")) ?? Outfits.Default;
+            RiderOutfit.Apply(rider.GetComponent<RivalSystem>(), def, outfit);
             // Trails and particles would only add noise to a still frame.
             foreach (var r in rider.GetComponentsInChildren<Renderer>(true))
                 if (r is TrailRenderer || r is ParticleSystemRenderer || r is LineRenderer) r.enabled = false;

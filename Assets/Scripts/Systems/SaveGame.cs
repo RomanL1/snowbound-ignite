@@ -34,6 +34,7 @@ namespace Snowbound
         public List<string> BeatenChallengers = new List<string>();
         public string SelectedRider = "";
         public string SelectedBoard = "";
+        public string SelectedOutfit = "";
 
         public TrackRecord Record(string id)
         {
@@ -127,6 +128,7 @@ namespace Snowbound
                 d.Grudges ??= new List<GrudgeEntry>();
                 d.Tracks ??= new List<TrackRecord>();
                 d.BeatenChallengers ??= new List<string>();
+                d.SelectedOutfit ??= "";
                 return d;
             }
             catch (Exception e)

@@ -24,6 +24,8 @@ namespace Snowbound.EditorTools
         const string RosterDir = "Assets/Settings/Roster";
         const string ThemeDir = "Assets/Settings/Themes";
         const string ShapeDir = "Assets/Settings/Shapes";
+        const string TextureDir = "Assets/Resources/Textures/Boards";
+        const string OutfitDir = "Assets/Resources/Outfits";
         const string StylizedShader = "Snowbound/Stylized";
         public const string FrontEndPath = "Assets/Scenes/FrontEnd.unity";
 
@@ -53,6 +55,8 @@ namespace Snowbound.EditorTools
         class TrackSpec
         {
             public string Scene, LayoutPath;
+            public string Tier = "Summit Peaks";
+            public string Theme = "SummitPeaks";
             public int TreeSeed = 7;
             public float StartPitch = 14f, StartHalfWidth = 40f, Finish = 1520f;
             public Seg[] Segs;
@@ -60,6 +64,7 @@ namespace Snowbound.EditorTools
             public (string name, float x, float y, float z, float length)[] Rails;
             public (string name, float z0, float z1, SurfaceType type, string mat)[] Surfaces;
             public ShortcutSpec[] Shortcuts = new ShortcutSpec[0];
+            public (float z0, float z1, float height)[] Caves = new (float, float, float)[0];
             public string ScenePath => $"Assets/Scenes/{Scene}.unity";
             public float SlabEnd => Finish + SlabPastFinish;
         }
@@ -152,6 +157,119 @@ namespace Snowbound.EditorTools
                 },
                 Surfaces = new[] { ("Ice_KickerL2", 690f, 748f, SurfaceType.Ice, "Ice"), ("Powder_Berm", 1020f, 1080f, SurfaceType.Powder, "Powder") },
             },
+            // t2-1 Ice Shelf (Race, D7.18): sweeping blue ice, a serac alley and a cave section above the cloud sea.
+            new TrackSpec
+            {
+                Scene = "Greybox_IceShelf", LayoutPath = "Assets/Settings/IceShelfCourse.asset",
+                Tier = "Glacier Cavern", Theme = "GlacierCavern", TreeSeed = 31,
+                StartPitch = 14f, StartHalfWidth = 40f, Finish = 1520f,
+                Segs = new[]
+                {
+                    Feature(200f),                      // 0-200 start deck
+                    Flow(180f, -25f, 17f, 34f),         // 200-380 left sweep
+                    Feature(260f),                      // 380-640 kickers A
+                    Flow(160f, 35f, 20f, 30f, 10f),     // 640-800 right berm into the cave
+                    Feature(280f),                      // 800-1080 ice shelf
+                    Flow(140f, -40f, 22f, 26f, -8f),    // 1080-1220 left berm
+                    Feature(300f),                      // 1220-1520 frozen lake, finish
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_M1", -6f, 120f, 'M'), ("Kicker_L1", 2f, 420f, 'L'), ("Kicker_M2", 6f, 540f, 'M'),
+                    ("Kicker_L2", 0f, 900f, 'L'), ("Kicker_M3", -5f, 1000f, 'M'), ("Kicker_L3", 4f, 1280f, 'L'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -14f, 1.0f, 480f, 60f), ("Rail_B", 14f, 1.2f, 880f, 60f),
+                    ("Rail_C", -12f, 1.0f, 1260f, 60f),
+                },
+                Surfaces = new[]
+                {
+                    ("Ice_Shelf_A", 400f, 620f, SurfaceType.Ice, "Ice"),
+                    ("Ice_Shelf_B", 820f, 1060f, SurfaceType.Ice, "Ice"),
+                    ("Powder_Drift", 660f, 720f, SurfaceType.Powder, "Powder"),
+                    ("Ice_Lake", 1230f, 1340f, SurfaceType.Ice, "Ice"),
+                },
+                Caves = new[] { (660f, 800f, 20f) },
+                Shortcuts = new[] { new ShortcutSpec { Name = "Meltwater Line", Z0 = 1120f, Z1 = 1170f, Merge = 25f, X = -16f, HalfWidth = 4.5f, Skill = 0.72f } },
+            },
+            // t2-2 Crevasse Dash (Race): narrow chutes, snow bridges and a cave on the steep headwall.
+            new TrackSpec
+            {
+                Scene = "Greybox_Crevasse", LayoutPath = "Assets/Settings/CrevasseCourse.asset",
+                Tier = "Glacier Cavern", Theme = "GlacierCavern", TreeSeed = 37,
+                StartPitch = 15f, StartHalfWidth = 38f, Finish = 1700f,
+                Segs = new[]
+                {
+                    Feature(180f),                      // 0-180 start
+                    Flow(150f, -45f, 18f, 32f),         // 180-330 left sweep
+                    Feature(230f),                      // 330-560 kickers A
+                    Flow(140f, 55f, 23f, 24f),          // 560-700 narrow right chute
+                    Feature(260f),                      // 700-960 ice and kickers B
+                    Flow(120f, -35f, 24f, 26f),         // 960-1080 steep headwall (cave)
+                    Feature(260f),                      // 1080-1340 kickers C
+                    Flow(120f, 25f, 16f, 34f),          // 1340-1460 open out
+                    Feature(240f),                      // 1460-1700 finish
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_M1", -4f, 90f, 'M'), ("Kicker_M2", 5f, 380f, 'M'), ("Kicker_L1", -2f, 490f, 'L'),
+                    ("Kicker_M3", 0f, 760f, 'M'), ("Kicker_S1", 6f, 880f, 'S'), ("Kicker_L2", 3f, 1120f, 'L'),
+                    ("Kicker_M4", -6f, 1230f, 'M'), ("Kicker_L3", 0f, 1500f, 'L'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", 10f, 1.0f, 430f, 60f), ("Rail_B", -8f, 1.2f, 800f, 60f),
+                    ("Rail_C", 12f, 1.0f, 1160f, 60f), ("Rail_D", -10f, 1.0f, 1540f, 60f),
+                },
+                Surfaces = new[]
+                {
+                    ("Ice_KickersA", 340f, 540f, SurfaceType.Ice, "Ice"),
+                    ("Ice_Chute", 700f, 760f, SurfaceType.Ice, "Ice"),
+                    ("Powder_Chute", 980f, 1040f, SurfaceType.Powder, "Powder"),
+                    ("Ice_Headwall", 1080f, 1300f, SurfaceType.Ice, "Ice"),
+                    ("Ice_Finish", 1600f, 1680f, SurfaceType.Ice, "Ice"),
+                },
+                Caves = new[] { (990f, 1070f, 15f) },
+                Shortcuts = new[] { new ShortcutSpec { Name = "The Narrows", Z0 = 600f, Z1 = 660f, Merge = 20f, X = -14f, HalfWidth = 3.6f, Skill = 0.78f } },
+            },
+            // t2-3 Frozen Falls Park (Showoff): a wide cavern amphitheatre with ice ledges and frozen flumes.
+            new TrackSpec
+            {
+                Scene = "Greybox_FrozenFalls", LayoutPath = "Assets/Settings/FrozenFallsCourse.asset",
+                Tier = "Glacier Cavern", Theme = "GlacierCavern", TreeSeed = 43,
+                StartPitch = 13f, StartHalfWidth = 40f, Finish = 1640f,
+                Segs = new[]
+                {
+                    Feature(180f),                      // 0-180 start
+                    Feature(360f),                      // 180-540 park A
+                    Flow(120f, 30f, 16f, 38f),          // 540-660 right sweep
+                    Feature(380f),                      // 660-1040 park B (cave)
+                    Flow(120f, -40f, 15f, 36f, -10f),   // 1040-1160 banked left berm
+                    Feature(480f),                      // 1160-1640 park C, finish
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_S1", 0f, 240f, 'S'), ("Kicker_M1", -5f, 370f, 'M'), ("Kicker_L1", 3f, 470f, 'L'),
+                    ("Kicker_L2", 0f, 760f, 'L'), ("Kicker_M2", -6f, 900f, 'M'), ("Kicker_L3", 4f, 1200f, 'L'),
+                    ("Kicker_M3", -2f, 1350f, 'M'), ("Kicker_L4", 0f, 1500f, 'L'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -18f, 1.0f, 300f, 50f), ("Rail_B", 16f, 1.2f, 700f, 60f),
+                    ("Rail_C", -16f, 1.2f, 980f, 50f), ("Rail_D", 17f, 1.0f, 1300f, 50f),
+                    ("Rail_E", -16f, 1.0f, 1450f, 50f),
+                },
+                Surfaces = new[]
+                {
+                    ("Ice_ParkA", 190f, 360f, SurfaceType.Ice, "Ice"),
+                    ("Powder_Berm", 540f, 600f, SurfaceType.Powder, "Powder"),
+                    ("Ice_ParkB", 960f, 1020f, SurfaceType.Ice, "Ice"),
+                    ("Ice_ParkC", 1270f, 1330f, SurfaceType.Ice, "Ice"),
+                    ("Ice_ParkD", 1460f, 1560f, SurfaceType.Ice, "Ice"),
+                },
+                Caves = new[] { (670f, 750f, 20f) },
+            },
         };
 
         static (float width, float length, float angle) KickerSize(char size) => size switch
@@ -164,7 +282,7 @@ namespace Snowbound.EditorTools
         [MenuItem("Snowbound/Build Greybox Scene")]
         public static void Build()
         {
-            foreach (var d in new[] { MatDir, MeshDir, "Assets/Prefabs", "Assets/Scenes", "Assets/Resources", RosterDir, ThemeDir })
+            foreach (var d in new[] { MatDir, MeshDir, "Assets/Prefabs", "Assets/Scenes", "Assets/Resources", "Assets/Resources/Textures", TextureDir, OutfitDir, RosterDir, ThemeDir })
                 if (!AssetDatabase.IsValidFolder(d)) AssetDatabase.CreateFolder(Path.GetDirectoryName(d), Path.GetFileName(d));
 
             Mats.Clear();
@@ -178,15 +296,16 @@ namespace Snowbound.EditorTools
             Mat("RiderRook", new Color(1f, 0.45f, 0.1f), 0.4f);
             Mat("Skin", new Color(0.95f, 0.78f, 0.62f), 0.3f);
             Mat("Goggles", new Color(0.05f, 0.05f, 0.08f), 0.95f, 0.5f);
-            var board = Mat("Board", new Color(0.1f, 0.85f, 0.95f), 0.7f);
+            // Board decks are generated atlases (D7.16); the prefab carries the starter graphic.
+            var standardDeck = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureDir}/standard_atlas.png");
+            var board = Mat("Board", standardDeck != null ? Color.white : new Color(0.1f, 0.85f, 0.95f), 0.7f);
+            board.SetTexture("_BaseMap", standardDeck);
+            EditorUtility.SetDirty(board);
             board.EnableKeyword("_EMISSION");
             board.SetColor("_EmissionColor", Color.black);
             board.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             // Phase 7 art (D7.1): stylized snow, scenery and sky from the mountain theme.
-            _summit = LoadOrCreate($"{ThemeDir}/SummitPeaks.asset", () => ScriptableObject.CreateInstance<MountainTheme>());
-            ThemeMaterials(_summit);
-            PropMaterials();
-            _pine = PineMesh(_summit);
+            UseTheme(ThemeAsset("SummitPeaks"));
             _kickerShell = SaveMesh(PropMeshes.KickerShell(), "KickerShell");
             _railTube = SaveMesh(PropMeshes.RailTube(), "RailTube");
 
@@ -205,15 +324,18 @@ namespace Snowbound.EditorTools
 
             var tuning = LoadOrCreate(TuningPath, () => ScriptableObject.CreateInstance<RiderTuning>());
             var riderPrefab = BuildRiderPrefab(physMat, trail, tuning);
-            LoadOrCreate(GameDataPath, CreateGameData);
+            var game = LoadOrCreate(GameDataPath, CreateGameData);
+            CreateOutfits();
             AssetDatabase.SaveAssets();
 
             var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(FrontEndPath, true) };
             foreach (var spec in Tracks)
             {
+                UseTheme(ThemeAsset(spec.Theme));
                 BuildTrack(spec, riderPrefab, wedge);
                 scenes.Add(new EditorBuildSettingsScene(spec.ScenePath, true));
             }
+            SyncGameData(game);
             BuildFrontEnd();
             EditorBuildSettings.scenes = scenes.ToArray();
             AssetDatabase.SaveAssets();
@@ -283,9 +405,14 @@ namespace Snowbound.EditorTools
             ground.ShortcutMaterial = Mats["ShortcutIce"];
             ground.TunnelMaterial = Mats["Rock"];
             ground.ShortcutArchMaterial = Mats["ShortcutGlow"];
+            ground.CaveMaterial = Mats["Cave"];
+            ground.CaveLightColor = theme.Ice;
             var patches = new List<CourseGround.Patch>();
             foreach (var p in spec.Surfaces) patches.Add(new CourseGround.Patch { Z0 = p.z0, Z1 = p.z1, Type = p.type, Material = Mats[p.mat] });
             ground.Patches = patches.ToArray();
+            var caves = new List<CourseGround.Cave>();
+            foreach (var c in spec.Caves) caves.Add(new CourseGround.Cave { Z0 = c.z0, Z1 = c.z1, Height = c.height });
+            ground.Caves = caves.ToArray();
             ground.Build();
 
             var scenery = course.AddComponent<MountainScenery>();
@@ -294,9 +421,11 @@ namespace Snowbound.EditorTools
             scenery.SlabStart = SlabStart;
             scenery.SlabEnd = spec.SlabEnd;
             scenery.CourseLength = spec.Finish;
+            scenery.CrowdStands = 4; // D7.19: 2D crowd bleachers along the banks
             scenery.TerrainMaterial = Mats["Terrain"];
             scenery.PineMaterial = Mats["PineStylized"];
             scenery.PeakMaterial = Mats["Peaks"];
+            scenery.IceMaterial = Mats["Cave"];
 
             float startHw = info.HalfWidthAt(14f);
             Place(Box("StartLine", ct, Vector3.zero, new Vector3(startHw * 2f, 0.02f, 0.6f), "Gate", collider: false), info, new Vector3(0, 0.01f, 14f));
@@ -428,6 +557,18 @@ namespace Snowbound.EditorTools
                     else if (r0 - 15f > lip + 10f) z = r0 - 15f;
                     break;
                 }
+                // A shortcut owns its lane and merge: move a gate that would sit inside it (D7.5).
+                foreach (var s in spec.Shortcuts)
+                {
+                    float lo = s.Z0 - s.Merge, hi = s.Z1 + s.Merge;
+                    if (z <= lo || z >= hi) continue;
+                    float before = lo - 12f, after = hi + 12f;
+                    bool canBefore = before > lip + 12f, canAfter = after < b.z - 12f;
+                    if (canBefore && canAfter)
+                        z = before - (lip + 12f) >= (b.z - 12f) - after ? before : after;
+                    else if (canBefore) z = before;
+                    else if (canAfter) z = after;
+                }
                 float x = (a.x + b.x) / 2f + (i % 2 == 0 ? 6f : -6f);
                 // Coming off a rail just before the gate, its line must lie inside the gate (6 m from the edge).
                 foreach (var r in spec.Rails)
@@ -502,8 +643,6 @@ namespace Snowbound.EditorTools
             visual.localPosition = new Vector3(0, -0.4f, 0);
 
             var boardMesh = Prim(PrimitiveType.Cube, "Board", visual, new Vector3(0, 0.04f, 0), new Vector3(0.34f, 0.07f, 1.7f), "Board");
-            Prim(PrimitiveType.Cube, "NoseKick", boardMesh.transform, new Vector3(0, 0.6f, 0.52f), new Vector3(1f, 1f, 0.06f), "Board", Quaternion.Euler(-25f, 0, 0));
-            Prim(PrimitiveType.Cube, "TailKick", boardMesh.transform, new Vector3(0, 0.6f, -0.52f), new Vector3(1f, 1f, 0.06f), "Board", Quaternion.Euler(25f, 0, 0));
 
             var body = new GameObject("BodyPivot").transform;
             body.SetParent(visual, false);
@@ -519,6 +658,14 @@ namespace Snowbound.EditorTools
             Prim(PrimitiveType.Cube, "ArmL", body, new Vector3(-0.33f, 0.95f, 0), new Vector3(0.12f, 0.55f, 0.12f), "RiderPlayer", Quaternion.Euler(0, 0, -20f));
             torso.name = "Torso";
             helmet.name = "Helmet";
+
+            // Scarf accessory: a neck gaiter plus a tail, hidden until an outfit asks for it (D7.17).
+            var scarf = new GameObject("Scarf").transform;
+            scarf.SetParent(body, false);
+            scarf.localPosition = new Vector3(0, 1.30f, 0);
+            Prim(PrimitiveType.Cylinder, "ScarfCollar", scarf, Vector3.zero, new Vector3(0.26f, 0.05f, 0.26f), "RiderPlayer");
+            Prim(PrimitiveType.Cube, "ScarfTail", scarf, new Vector3(0, -0.08f, -0.13f), new Vector3(0.10f, 0.16f, 0.04f), "RiderPlayer", Quaternion.Euler(15f, 0, 0));
+            scarf.gameObject.SetActive(false);
 
             var rv = visual.gameObject.AddComponent<RiderVisual>();
             rv.Board = board;
@@ -619,16 +766,27 @@ namespace Snowbound.EditorTools
                 Board("spindeck", "Spin Deck", new Color(0.6f, 0.3f, 1f), 0, 0, 2, -1, 2),
                 Board("tank", "Tank", new Color(0.45f, 0.5f, 0.3f), -1, 0, 0, 2, 3),
             };
-            // Tier 1 runs the three greybox tracks; tiers 2-4 reuse them as placeholders until Phase 7 (D5.1).
-            string[] scenes = { Tracks[0].Scene, Tracks[1].Scene, Tracks[2].Scene };
+            // A tier uses its own tracks once they exist; unimplemented tiers reuse Summit as placeholders (D5.1).
+            var summitScenes = TierScenes("Summit Peaks", out bool summitReady);
+            var glacierScenes = TierScenes("Glacier Cavern", out bool glacierReady);
+            var placeholderScenes = TierScenes("Neon Timberline", out _); // unreleased tiers reuse Summit's scenes
             g.Tiers = new[]
             {
-                Tier("Summit Peaks", 1, scenes, false, "Summit Run", "Ridge Run", "Big Air Park"),
-                Tier("Glacier Cavern", 2, scenes, true, "Ice Shelf", "Crevasse Dash", "Frozen Falls Park"),
-                Tier("Neon Timberline", 3, scenes, true, "Pine Circuit", "Lumber Line", "Neon Park"),
-                Tier("Meltdown Caldera", 4, scenes, true, "Lava Chute", "Ash Run", "Caldera Park"),
+                Tier("Summit Peaks", 1, summitScenes, !summitReady, "Summit Run", "Ridge Run", "Big Air Park"),
+                Tier("Glacier Cavern", 2, glacierScenes, !glacierReady, "Ice Shelf", "Crevasse Dash", "Frozen Falls Park"),
+                Tier("Neon Timberline", 3, placeholderScenes, true, "Pine Circuit", "Lumber Line", "Neon Park"),
+                Tier("Meltdown Caldera", 4, placeholderScenes, true, "Lava Chute", "Ash Run", "Caldera Park"),
             };
             return g;
+
+            static string[] TierScenes(string tierName, out bool ready)
+            {
+                var list = new List<string>();
+                foreach (var t in Tracks)
+                    if (t.Tier == tierName) list.Add(t.Scene);
+                ready = list.Count == 3;
+                return ready ? list.ToArray() : new[] { Tracks[0].Scene, Tracks[1].Scene, Tracks[2].Scene };
+            }
 
             static TierDef Tier(string name, int n, string[] scenes, bool placeholder, string race1, string race2, string showoff) => new TierDef
             {
@@ -640,6 +798,33 @@ namespace Snowbound.EditorTools
                     new TrackDef { Id = $"t{n}-3", Name = showoff, Scene = scenes[2], Rules = GameMode.Showoff, Placeholder = placeholder },
                 },
             };
+        }
+
+        /// <summary>
+        /// Existing GameData assets are the source of truth after creation (D5.1), so only point the tracks of a built
+        /// mountain at their new scenes. Tiers with no specs yet stay placeholders.
+        /// </summary>
+        static void SyncGameData(GameData game)
+        {
+            if (game == null) return;
+            int synced = 0;
+            foreach (var tier in game.Tiers)
+            {
+                var specs = new List<TrackSpec>();
+                foreach (var spec in Tracks)
+                    if (spec.Tier == tier.Name) specs.Add(spec);
+                if (specs.Count != tier.Tracks.Length || specs.Count == 0) continue;
+                for (int i = 0; i < tier.Tracks.Length; i++)
+                {
+                    tier.Tracks[i].Scene = specs[i].Scene;
+                    tier.Tracks[i].Placeholder = false;
+                }
+                synced++;
+            }
+            EditorUtility.SetDirty(game);
+            AssetDatabase.SaveAssets();
+            if (synced > 0)
+                Debug.Log($"[Snowbound] GameData tracks synced for {synced} mountain(s)");
         }
 
         static RiderDef Rider(string id, Color color, int spd, int edg, int trk, int tgh, float skill, float aggression, int tier,
@@ -669,6 +854,43 @@ namespace Snowbound.EditorTools
                 b.Speed = spd; b.Edging = edg; b.Trick = trk; b.Toughness = tgh;
                 b.RewardTier = tier;
                 return b;
+            });
+
+        // -------------------------------------------------------------------- outfits (D7.17)
+        /// <summary>The shared outfit schemes. Existing assets are the source of truth; delete them to regenerate.</summary>
+        static void CreateOutfits()
+        {
+            Outfit("team", "Team", 0, -1,
+                Color.white, 0f, new Color(0.12f, 0.15f, 0.22f), Color.white, 0f,
+                new Color(0.02f, 0.02f, 0.04f), false, new Color(0.9f, 0.92f, 1f), "jacket_puffer");
+            Outfit("neon", "Neon", 1, 0,
+                new Color(0.227f, 0.082f, 0.369f), 0.85f, new Color(0.133f, 0.063f, 0.18f), new Color(0.1f, 0.9f, 1f), 0.25f,
+                new Color(0.02f, 0.02f, 0.04f), true, new Color(0.1f, 0.9f, 1f), "jacket_shell");
+            Outfit("gold", "Gold", 2, 1,
+                new Color(0.722f, 0.525f, 0.165f), 0.85f, new Color(0.18f, 0.141f, 0.071f), new Color(1f, 0.831f, 0.353f), 0.3f,
+                new Color(0.039f, 0.031f, 0.016f), true, new Color(1f, 0.831f, 0.353f), "jacket_metal");
+        }
+
+        static OutfitDef Outfit(string id, string name, int order, int tier,
+            Color jacketAccent, float jacketMix, Color pants, Color helmetAccent, float helmetMix,
+            Color goggles, bool scarf, Color scarfColor, string jacketTexture) =>
+            LoadOrCreate($"{OutfitDir}/Outfit_{name}.asset", () =>
+            {
+                var o = ScriptableObject.CreateInstance<OutfitDef>();
+                o.Id = id;
+                o.DisplayName = name;
+                o.SortOrder = order;
+                o.RewardTier = tier;
+                o.JacketAccent = jacketAccent;
+                o.JacketMix = jacketMix;
+                o.Pants = pants;
+                o.HelmetAccent = helmetAccent;
+                o.HelmetMix = helmetMix;
+                o.Goggles = goggles;
+                o.Scarf = scarf;
+                o.ScarfColor = scarfColor;
+                o.JacketTexture = jacketTexture;
+                return o;
             });
 
         // -------------------------------------------------------------------- course pieces
@@ -857,14 +1079,64 @@ namespace Snowbound.EditorTools
         }
 
         // -------------------------------------------------------------------- art (Phase 7)
+        /// <summary>Theme asset by name; a fresh project gets sensible defaults for each mountain.</summary>
+        static MountainTheme ThemeAsset(string name) =>
+            LoadOrCreate($"{ThemeDir}/{name}.asset", () => CreateTheme(name));
+
+        static MountainTheme CreateTheme(string name)
+        {
+            var t = ScriptableObject.CreateInstance<MountainTheme>();
+            t.name = name;
+            if (name == "GlacierCavern")
+            {
+                t.Style = MountainStyle.Glacier;
+                t.SunEuler = new Vector3(24f, 35f, 0f);
+                t.SunColor = new Color(0.82f, 0.9f, 1f);
+                t.SunIntensity = 1.15f;
+                t.SkyTop = new Color(0.03f, 0.12f, 0.26f);
+                t.SkyHorizon = new Color(0.45f, 0.72f, 0.88f);
+                t.SkyBelow = new Color(0.3f, 0.5f, 0.68f);
+                t.CloudAmount = 0.12f;
+                t.CloudColor = new Color(0.85f, 0.93f, 1f);
+                t.FogColor = new Color(0.5f, 0.72f, 0.86f);
+                t.FogDensity = 0.0035f;
+                t.AmbientSky = new Color(0.3f, 0.45f, 0.65f);
+                t.AmbientEquator = new Color(0.28f, 0.42f, 0.58f);
+                t.AmbientGround = new Color(0.16f, 0.25f, 0.38f);
+                t.Snow = new Color(0.84f, 0.93f, 1f);
+                t.SnowShade = new Color(0.32f, 0.52f, 0.8f);
+                t.Ice = new Color(0.45f, 0.8f, 1f);
+                t.Rock = new Color(0.16f, 0.2f, 0.28f);
+                t.PineNeedles = new Color(0.05f, 0.2f, 0.18f);
+                t.PineSnow = new Color(0.82f, 0.92f, 1f);
+                t.Trunk = new Color(0.22f, 0.2f, 0.22f);
+                t.ForestTrees = 320;
+                t.RidgeHeight = 340f;
+                t.DistantPeaks = 14;
+                t.PeakHeightMin = 450f;
+                t.PeakHeightMax = 900f;
+            }
+            return t;
+        }
+
+        /// <summary>Switches the shared material dictionary to one mountain before its tracks are built.</summary>
+        static void UseTheme(MountainTheme t)
+        {
+            _summit = t;
+            ThemeMaterials(t);
+            PropMaterials(t);
+            _pine = PineMesh(t);
+        }
+
         /// <summary>Stylized materials and the sky for one mountain theme (D7.1, D7.4).</summary>
         static void ThemeMaterials(MountainTheme t)
         {
-            StyMat("Snow", t.Snow * 0.9f, t.SnowShade, m => { m.SetFloat("_GrainStrength", 0.1f); m.SetFloat("_GrainScale", 0.05f); m.SetFloat("_Sparkle", 0.8f); });
-            StyMat("Powder", Color.white, t.SnowShade, m => { m.SetFloat("_GrainStrength", 0.14f); m.SetFloat("_GrainScale", 0.35f); m.SetFloat("_Sparkle", 1.2f); m.SetFloat("_SparkleDensity", 9f); });
-            StyMat("Terrain", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_Sparkle", 0.5f); });
-            StyMat("PineStylized", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_RampSoftness", 0.35f); });
-            StyMat("Peaks", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_FogScale", 0.3f); m.SetFloat("_RimStrength", 0f); });
+            string id = t.name;
+            StyMat("Snow", $"Snow_{id}", t.Snow * 0.9f, t.SnowShade, m => { m.SetFloat("_GrainStrength", 0.1f); m.SetFloat("_GrainScale", 0.05f); m.SetFloat("_Sparkle", 0.8f); });
+            StyMat("Powder", $"Powder_{id}", Color.white, t.SnowShade, m => { m.SetFloat("_GrainStrength", 0.14f); m.SetFloat("_GrainScale", 0.35f); m.SetFloat("_Sparkle", 1.2f); m.SetFloat("_SparkleDensity", 9f); });
+            StyMat("Terrain", $"Terrain_{id}", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_Sparkle", 0.5f); });
+            StyMat("PineStylized", $"PineStylized_{id}", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_RampSoftness", 0.35f); });
+            StyMat("Peaks", $"Peaks_{id}", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_FogScale", 0.3f); m.SetFloat("_RimStrength", 0f); });
 
             _sky = LoadOrCreate($"{MatDir}/Sky_{t.name}.mat", () => new Material(Shader.Find("Snowbound/Sky")));
             _sky.shader = Shader.Find("Snowbound/Sky");
@@ -878,27 +1150,36 @@ namespace Snowbound.EditorTools
         }
 
         /// <summary>Course props (D7.1): stylized, with a little glow on what the player aims for.</summary>
-        static void PropMaterials()
+        static void PropMaterials(MountainTheme t)
         {
             static void Glow(Material m, float k) => m.SetColor("_Emission", m.GetColor("_BaseColor") * k);
-            Color shade = new Color(0.5f, 0.6f, 0.9f);
-            StyMat("Kicker", Color.white, shade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_GrainStrength", 0.06f); m.SetFloat("_GrainScale", 0.4f); });
-            StyMat("KickerLip", new Color(1f, 0.25f, 0.08f), shade, m => Glow(m, 0.35f));
-            StyMat("Rail", new Color(1f, 0.82f, 0.12f), shade, m => { m.SetFloat("_RimStrength", 0.45f); m.SetFloat("_RimPower", 2.5f); Glow(m, 0.1f); });
-            StyMat("Post", new Color(0.22f, 0.24f, 0.3f), shade, m => { });
-            StyMat("Gate", new Color(0.1f, 0.6f, 1f), shade, m => Glow(m, 0.15f));
-            StyMat("GateAlt", new Color(1f, 0.15f, 0.35f), shade, m => Glow(m, 0.15f));
-            StyMat("Finish", new Color(1f, 0.3f, 0.1f), shade, m => Glow(m, 0.15f));
-            StyMat("Ring2", new Color(0.3f, 0.8f, 1f), shade, m => Glow(m, 0.6f));
-            StyMat("Ring3", new Color(1f, 0.85f, 0.15f), shade, m => Glow(m, 0.6f));
-            StyMat("Ring5", new Color(1f, 0.35f, 0.05f), shade, m => Glow(m, 0.7f));
-            StyMat("Snowflake", new Color(1f, 0.82f, 0.25f), shade, m => { Glow(m, 0.5f); m.SetFloat("_RimStrength", 0.5f); });
-            StyMat("CheckerLine", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(90f, 2f, 0f, 0f)));
-            StyMat("CheckerBanner", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(24f, 2f, 0f, 0f)));
+            Color shade = Color.Lerp(t.SnowShade, t.Rock, 0.5f);
+            string id = t.name;
+            StyMat("Kicker", $"Kicker_{id}", Color.white, shade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_GrainStrength", 0.06f); m.SetFloat("_GrainScale", 0.4f); });
+            StyMat("KickerLip", $"KickerLip_{id}", new Color(1f, 0.25f, 0.08f), shade, m => Glow(m, 0.35f));
+            StyMat("Rail", $"Rail_{id}", new Color(1f, 0.82f, 0.12f), shade, m => { m.SetFloat("_RimStrength", 0.45f); m.SetFloat("_RimPower", 2.5f); Glow(m, 0.1f); });
+            StyMat("Post", $"Post_{id}", new Color(0.22f, 0.24f, 0.3f), shade, m => { });
+            StyMat("Gate", $"Gate_{id}", new Color(0.1f, 0.6f, 1f), shade, m => Glow(m, 0.15f));
+            StyMat("GateAlt", $"GateAlt_{id}", new Color(1f, 0.15f, 0.35f), shade, m => Glow(m, 0.15f));
+            StyMat("Finish", $"Finish_{id}", new Color(1f, 0.3f, 0.1f), shade, m => Glow(m, 0.15f));
+            StyMat("Ring2", $"Ring2_{id}", new Color(0.3f, 0.8f, 1f), shade, m => Glow(m, 0.6f));
+            StyMat("Ring3", $"Ring3_{id}", new Color(1f, 0.85f, 0.15f), shade, m => Glow(m, 0.6f));
+            StyMat("Ring5", $"Ring5_{id}", new Color(1f, 0.35f, 0.05f), shade, m => Glow(m, 0.7f));
+            StyMat("Snowflake", $"Snowflake_{id}", new Color(1f, 0.82f, 0.25f), shade, m => { Glow(m, 0.5f); m.SetFloat("_RimStrength", 0.5f); });
+            StyMat("CheckerLine", $"CheckerLine_{id}", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(90f, 2f, 0f, 0f)));
+            StyMat("CheckerBanner", $"CheckerBanner_{id}", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(24f, 2f, 0f, 0f)));
             // D7.5 shortcut: dark rock tunnel, bright ice lane, glowing entry arch.
-            StyMat("Rock", new Color(0.22f, 0.23f, 0.28f), shade, m => { m.SetFloat("_GrainStrength", 0.18f); m.SetFloat("_GrainScale", 0.6f); m.SetFloat("_RimStrength", 0.05f); });
-            StyMat("ShortcutIce", new Color(0.55f, 0.82f, 1f), shade, m => { m.SetFloat("_RimStrength", 0.3f); m.SetFloat("_Sparkle", 0.35f); Glow(m, 0.05f); });
-            StyMat("ShortcutGlow", new Color(1f, 0.45f, 0.1f), shade, m => Glow(m, 0.6f));
+            StyMat("Rock", $"Rock_{id}", new Color(0.22f, 0.23f, 0.28f), shade, m => { m.SetFloat("_GrainStrength", 0.18f); m.SetFloat("_GrainScale", 0.6f); m.SetFloat("_RimStrength", 0.05f); });
+            StyMat("ShortcutIce", $"ShortcutIce_{id}", new Color(0.55f, 0.82f, 1f), shade, m => { m.SetFloat("_RimStrength", 0.3f); m.SetFloat("_Sparkle", 0.35f); Glow(m, 0.05f); });
+            StyMat("ShortcutGlow", $"ShortcutGlow_{id}", new Color(1f, 0.45f, 0.1f), shade, m => Glow(m, 0.6f));
+            // D7.18 glacier cave shell and seracs: per-face vertex colours, no texture.
+            StyMat("Cave", $"Cave_{id}", Color.white, shade, m =>
+            {
+                m.SetFloat("_VertexColorWeight", 1f);
+                m.SetFloat("_RampSoftness", 0.45f);
+                m.SetFloat("_Sparkle", 0.65f);
+                m.SetFloat("_RimStrength", 0.12f);
+            });
         }
 
         /// <summary>Saves a generated mesh as an asset (reusing the asset if it exists, so scene references hold).</summary>
@@ -937,10 +1218,14 @@ namespace Snowbound.EditorTools
             return go;
         }
 
-        static Material StyMat(string name, Color color, Color shade, System.Action<Material> setup)
+        static Material StyMat(string name, Color color, Color shade, System.Action<Material> setup) =>
+            StyMat(name, name, color, shade, setup);
+
+        /// <summary>One stylized material; <paramref name="file"/> lets each mountain own its theme-dependent assets.</summary>
+        static Material StyMat(string key, string file, Color color, Color shade, System.Action<Material> setup)
         {
             var shader = Shader.Find(StylizedShader);
-            var m = LoadOrCreate($"{MatDir}/{name}.mat", () => new Material(shader));
+            var m = LoadOrCreate($"{MatDir}/{file}.mat", () => new Material(shader));
             m.shader = shader;
             m.SetColor("_BaseColor", color);
             m.SetColor("_ShadeColor", shade);
@@ -948,7 +1233,7 @@ namespace Snowbound.EditorTools
             m.SetFloat("_AmbientStrength", 0.6f);
             setup(m);
             EditorUtility.SetDirty(m);
-            Mats[name] = m;
+            Mats[key] = m;
             return m;
         }
 
@@ -958,7 +1243,7 @@ namespace Snowbound.EditorTools
             var md = new MountainScenery.MeshData();
             MountainScenery.AddPine(md, Matrix4x4.identity, theme, new System.Random(1));
             var built = md.ToMesh("Pine");
-            var mesh = SaveMesh(built, "Pine");
+            var mesh = SaveMesh(built, $"Pine_{theme.name}");
             Object.DestroyImmediate(built);
             return mesh;
         }

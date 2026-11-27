@@ -210,15 +210,26 @@ boost colours, split gaps, radar order, sprites, surface sounds and the D7.13 fi
 - ✅ **Display typeface and two-trick ticker** (D7.14–D7.15). `Snowbound Display` is generated from
   `scripts/font/build_display_font.py` and used by the HUD, pause menu and front end; the trick ticker shows at most
   two trick names at once.
-- ⬜ **Mountains 2–4** (Glacier Cavern, Neon Timberline, Meltdown Caldera). Each with its own surface mix, lighting, and ambient palette.
+- ✅ **Board decks** (D7.16). Five generated deck atlases and a low-poly deck mesh with raised tips; the player's
+  `BoardDef` swaps the atlas. Built on the greybox rider; rider/outfit art is still the next pass.
+- 🟡 **Crowd stands** (D7.19). Four bleacher stands per track on level snow shelves cut into the banks; the
+  spectators are generated 2D sprite strips for now. Visual only, no colliders. *Needs a windowed look along the
+  racing line.*
+- 🟡 **Mountains 2–4** (Glacier Cavern, Neon Timberline, Meltdown Caldera). Each with its own surface mix, lighting,
+  and ambient palette. Concepts are drafted in `MOUNTAINS.md` (2026-11-27); build one mountain at a time.
+  *Glacier Cavern is in the builder (D7.18): blue-ice `MountainTheme`, seracs, roofed caves with skylights, and three
+  tracks — Ice Shelf, Crevasse Dash and Frozen Falls Park, with the Meltwater Line and Narrows shortcuts. Rebuild the
+  scenes and playtest it; Neon and Caldera are still concepts.*
 - ⬜ **Rider art and animation.** Board pose states, tuck, carve lean, grab poses, uber animations (3–4 Tier-1 per rider).
 - ✅ **Roster.** Settled by D5.2: 6 starters + 4 rival challengers.
-- ⬜ **Outfits.** Colour schemes and accessories per rider, unlocked by tier Gold (D7.7).
+- ✅ **Outfits.** Three shared schemes (Team/Neon/Gold), per-part textures, scarf accessory, Q/E selection, unlocked
+  at tier Gold (D7.17).
 
 Greybox geometry stays the default until a track passes playtest; the builder remains the regeneration path.
 
-Decisions: `DECISIONS.md` D7.1–D7.15 (procedural art, Summit Peaks first, curved courses, fire shaders, one shortcut
-per race track, display typeface and two-trick ticker). Shortcut implementation notes live under the Phase 7 interpretations.
+Decisions: `DECISIONS.md` D7.1–D7.19 (procedural art, Summit Peaks first, curved courses, fire shaders, one shortcut
+per race track, display typeface and two-trick ticker, glacier caves and 2D crowd stands). Shortcut implementation notes
+live under the Phase 7 interpretations.
 
 **Exit criteria:** all 12 tracks real (no placeholder scenes), each passes headless checks and playtest; riders have
 final poses, ubers and outfits.

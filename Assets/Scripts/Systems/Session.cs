@@ -100,7 +100,7 @@ namespace Snowbound
 
             var me = PlayerRider(g, s);
             var board = PlayerBoard(g, s);
-            Cast(player, me, board);
+            Cast(player, me, board, PlayerOutfit(g, s));
 
             var field = Progression.Opponents(g, s, tier, me, rivals.Count);
             for (int i = 0; i < rivals.Count && i < field.Count; i++)
@@ -110,7 +110,9 @@ namespace Snowbound
                 var def = field[i];
                 r.RiderId = def.Id;
                 r.DisplayName = def.DisplayName;
-                Cast(r, def, StarterBoard(g));
+                // AI riders cycle the schemes so the field shows the outfits; ownership is per player.
+                var outfit = Outfits.All.Length > 0 ? Outfits.All[(i + 1) % Outfits.All.Length] : null;
+                Cast(r, def, StarterBoard(g), outfit);
                 var ai = r.GetComponent<AIInputSource>();
                 if (ai != null)
                 {
@@ -122,26 +124,18 @@ namespace Snowbound
                       string.Join(", ", field.ConvertAll(d => d.Id)));
         }
 
-        static void Cast(RivalSystem r, RiderDef def, BoardDef board)
+        /// <summary>The player's equipped outfit (falls back to the free scheme).</summary>
+        public static OutfitDef PlayerOutfit(GameData g, SaveData s) => Outfits.Selected(g, s);
+
+        static void Cast(RivalSystem r, RiderDef def, BoardDef board, OutfitDef outfit)
         {
             if (def == null) return;
             r.Def = def;
             r.Color = def.Color;
             r.Board.Stats = RiderStats.From(def, board, r.T);
+            RiderOutfit.Apply(r, def, outfit);
             foreach (var mr in r.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                switch (mr.gameObject.name)
-                {
-                    case "Torso": case "Helmet": case "Arm": case "ArmL": case "ArmFore": case "ArmLFore":
-                        mr.material.SetColor(BaseColor, def.Color);
-                        break;
-                    case "Board": case "NoseKick": case "TailKick":
-                        if (board != null) mr.material.SetColor(BaseColor, board.Color);
-                        break;
-                }
-            }
+                if (mr.gameObject.name == "Board") BoardArt.ApplyDeck(mr, board);
         }
-
-        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
     }
 }

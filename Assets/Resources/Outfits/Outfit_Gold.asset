@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a115542188f54f3b99535d05912f0595, type: 3}
+  m_Name: Outfit_Gold
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.OutfitDef
+  Id: gold
+  DisplayName: Gold
+  SortOrder: 2
+  RewardTier: 1
+  JacketAccent: {r: 0.722, g: 0.525, b: 0.165, a: 1}
+  JacketMix: 0.85
+  Pants: {r: 0.18, g: 0.141, b: 0.071, a: 1}
+  HelmetAccent: {r: 1, g: 0.831, b: 0.353, a: 1}
+  HelmetMix: 0.3
+  Goggles: {r: 0.039, g: 0.031, b: 0.016, a: 1}
+  Scarf: 1
+  ScarfColor: {r: 1, g: 0.78, b: 0.24, a: 1}
+  JacketTexture: jacket_metal
+  PantsTexture: pants_weave
+  HelmetTexture: helmet_brushed
+  ScarfTexture: scarf_knit
