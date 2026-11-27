@@ -6,8 +6,15 @@ source scripts/platform.sh
 
 LOG="$PWD/build.log"
 rm -f "$LOG"
-before=0
-[ -e "$PLAYER" ] && before=$(stat -c %Y "$PLAYER" 2>/dev/null || stat -f %m "$PLAYER")
+# Unity builds incrementally and may leave the launcher untouched, so freshness is judged on the
+# whole output folder (the data files are always rewritten), against a stamp taken before the build.
+case "$BUILD_OUT" in
+  *.app) OUT_DIR="$BUILD_OUT" ;;
+  *) OUT_DIR="$(dirname "$BUILD_OUT")" ;;
+esac
+STAMP="$(mktemp)"
+trap 'rm -f "$STAMP"' EXIT
+sleep 1  # mtimes may have 1 s resolution
 
 status=0
 "$UNITY" -batchmode -nographics -quit -projectPath . \
@@ -41,9 +48,7 @@ if ! grep -q "Build Finished, Result: Success" "$LOG"; then
 fi
 
 # A success line alone is not enough: a stale log must never pass for a fresh build.
-after=0
-[ -e "$PLAYER" ] && after=$(stat -c %Y "$PLAYER" 2>/dev/null || stat -f %m "$PLAYER")
-if [ "$after" -le "$before" ]; then
+if [ ! -e "$PLAYER" ] || [ -z "$(find "$OUT_DIR" -type f -newer "$STAMP" 2>/dev/null | head -n 1)" ]; then
   echo "Build failed: player was not refreshed (see build.log)" >&2
   exit 1
 fi
