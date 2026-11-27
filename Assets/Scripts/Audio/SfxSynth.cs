@@ -16,7 +16,8 @@ namespace Snowbound
         static readonly float[] Pentatonic = { 523.25f, 587.33f, 659.25f, 783.99f, 880f, 1046.5f };
 
         static AudioClip _pop, _land, _landSloppy, _bail, _hit, _clank, _chime, _bank, _lost, _ignite, _uberRise,
-            _uberState, _beep, _go, _finish, _wind, _carve, _grind, _boost, _powder, _ice, _powderLand, _iceLand, _grab;
+            _uberState, _beep, _go, _finish, _wind, _carve, _grind, _boost, _powder, _ice, _powderLand, _iceLand, _grab,
+            _crowd, _boostStart, _boostEmpty;
         static AudioClip[] _letters;
 
         // ---------------------------------------------------------------- one-shots
@@ -38,6 +39,9 @@ namespace Snowbound
         public static AudioClip CountBeep => _beep ??= Make("sfx_beep", 0.18f, Tone(440f, 0.18f));
         public static AudioClip CountGo => _go ??= Make("sfx_go", 0.5f, Tone(880f, 0.5f));
         public static AudioClip Finish => _finish ??= Make("sfx_finish", 1.3f, Notes(0.12f, 0.8f, 523.25f, 659.25f, 783.99f, 1046.5f));
+        public static AudioClip CrowdCheer => _crowd ??= Make("sfx_crowd_cheer", 3f, Crowd_);
+        public static AudioClip BoostStart => _boostStart ??= Make("sfx_boost_start", 0.5f, BoostStart_);
+        public static AudioClip BoostEmpty => _boostEmpty ??= Make("sfx_boost_empty", 0.22f, BoostEmpty_);
 
         /// <summary>Rising note for IGNITE letter <paramref name="index"/> (0..5).</summary>
         public static AudioClip IgniteLetter(int index)
@@ -191,12 +195,108 @@ namespace Snowbound
             return t => { float x = n(); return (hi.Run(x) - lo.Run(x)) * Attack(t * 0.1f) * Decay(t, 0.07f) * 1.2f; };
         }
 
+        // Boost: a turbine drone with a bright jet hiss, deliberately above the wind band so it cuts through.
         static Func<float, float> Boost_()
         {
-            var n = Noise(); var lp = new OnePole(0.08f);
-            // 55/110 Hz and 8 Hz flutter all complete whole cycles in the 1 s loop
-            return t => Saw(55f * t) * 0.22f + Mathf.Sin(Tau * 110f * t) * 0.15f
-                        + lp.Run(n()) * 1.3f * (0.8f + 0.2f * Mathf.Sin(Tau * 8f * t));
+            var n = Noise(201);
+            var rumble = new OnePole(0.02f); var band = new OnePole(0.18f); var bright = new OnePole(0.55f);
+            // 55/110/330/660 Hz and 7/16 Hz flutter all complete whole cycles in the 1 s loop
+            return t =>
+            {
+                float x = n();
+                float b = band.Run(x);
+                float motor = Saw(55f * t) * 0.2f + Mathf.Sin(Tau * 110f * t) * 0.12f;
+                float whine = (Mathf.Sin(Tau * 330f * t) * 0.07f + Mathf.Sin(Tau * 660f * t) * 0.035f)
+                              * (0.85f + 0.15f * Mathf.Sin(Tau * 7f * t));
+                float hiss = (bright.Run(x) - b) * 1.7f * (0.75f + 0.25f * Mathf.Sin(Tau * 16f * t));
+                float air = (b - rumble.Run(x)) * 0.6f;
+                return (motor + whine + hiss + air) * 0.8f;
+            };
+        }
+
+        // Boost engage: a short jet whoosh with a rising turbine note.
+        static Func<float, float> BoostStart_()
+        {
+            var n = Noise(202); var lp = new OnePole(0.12f); var hp = new OnePole(0.45f);
+            return t =>
+            {
+                float x = n();
+                float whoosh = (hp.Run(x) - lp.Run(x)) * Mathf.Clamp01(t / 0.025f) * Decay(t, 0.09f) * 1.4f;
+                float rise = Sweep(t, 120f, 420f, 0.28f) * Mathf.Clamp01(t / 0.03f) * Decay(t, 0.16f) * 0.45f;
+                float thump = Sweep(t, 90f, 55f, 0.12f) * Decay(t, 0.06f) * 0.4f;
+                return whoosh + rise + thump;
+            };
+        }
+
+        // Empty meter: a dry click and a short descending sputter, not another hit sound.
+        static Func<float, float> BoostEmpty_()
+        {
+            var n = Noise(203); var lp = new OnePole(0.35f);
+            return t =>
+            {
+                float tick = Mathf.Sin(Tau * 760f * t) * Decay(t, 0.01f) * 0.35f;
+                float drop = Sweep(t, 220f, 80f, 0.12f) * Decay(t, 0.07f) * 0.5f;
+                float puff = lp.Run(n()) * Mathf.Clamp01(t / 0.004f) * Decay(t, 0.045f) * 0.55f
+                             * (0.7f + 0.3f * Mathf.Sin(Tau * 48f * t));
+                return tick + drop + puff;
+            };
+        }
+
+        // Finish-line crowd: broad roar, scheduled hand claps and a few whistles.
+        static Func<float, float> Crowd_()
+        {
+            var roar = Noise(301); var mid = Noise(302); var clapNoise = Noise(303);
+            var low = new OnePole(0.025f); var body = new OnePole(0.12f);
+            var clapLo = new OnePole(0.25f); var clapHi = new OnePole(0.65f);
+            var rng = new System.Random(304);
+
+            const int clapCount = 90;
+            var clapTime = new float[clapCount];
+            var clapGain = new float[clapCount];
+            for (int i = 0; i < clapCount; i++)
+            {
+                clapTime[i] = 0.08f + (float)rng.NextDouble() * 2.45f;
+                clapGain[i] = 0.25f + (float)rng.NextDouble() * 0.75f;
+            }
+            Array.Sort(clapTime, clapGain);
+
+            float[] whistleAt = { 0.35f, 1.05f, 1.85f };
+            float[] whistleHz = { 1850f, 2250f, 2050f };
+            float[] whistleLen = { 0.18f, 0.24f, 0.2f };
+
+            int nextClap = 0;
+            float clapEnv = 0f;
+            float dt = 1f / Rate;
+            return t =>
+            {
+                float swell = Mathf.Clamp01(t / 0.18f);
+                float tail = t < 2.35f ? 1f : Mathf.Exp(-(t - 2.35f) / 0.28f);
+                float env = swell * tail;
+
+                float rumble = low.Run(roar()) * 2.6f + body.Run(mid()) * 0.9f;
+                rumble *= 0.75f + 0.25f * Mathf.Sin(Tau * 1.7f * t + 0.6f);
+
+                while (nextClap < clapCount && t >= clapTime[nextClap])
+                {
+                    clapEnv = Mathf.Max(clapEnv, clapGain[nextClap]);
+                    nextClap++;
+                }
+                clapEnv *= Mathf.Exp(-dt / 0.014f);
+                float c = clapNoise();
+                float clap = (clapHi.Run(c) - clapLo.Run(c)) * clapEnv * 2.2f;
+
+                float whistle = 0f;
+                for (int i = 0; i < whistleAt.Length; i++)
+                {
+                    float lt = t - whistleAt[i];
+                    if (lt < 0f || lt > whistleLen[i]) continue;
+                    float u = lt / whistleLen[i];
+                    float freq = whistleHz[i] * (0.9f + 0.2f * Mathf.Sin(u * Mathf.PI));
+                    whistle += Mathf.Sin(Tau * freq * lt) * Mathf.Sin(u * Mathf.PI) * 0.04f;
+                }
+
+                return (rumble + clap + whistle) * env * 0.55f;
+            };
         }
 
         static Func<Func<float, float>> Tone(float hz, float length) => () =>
@@ -228,9 +328,9 @@ namespace Snowbound
             return Mathf.Sin(Tau * phase);
         }
 
-        static Func<float> Noise()
+        static Func<float> Noise(int seed = 1337)
         {
-            var rng = new System.Random(1337);
+            var rng = new System.Random(seed);
             return () => (float)(rng.NextDouble() * 2.0 - 1.0);
         }
 

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50688df2750064467a6b2b1dcf58c995, type: 3}
+  m_Name: GlacierCavern
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.MountainTheme
+  Style: 1
+  SunEuler: {x: 24, y: 35, z: 0}
+  SunColor: {r: 0.82, g: 0.9, b: 1, a: 1}
+  SunIntensity: 1.15
+  SkyTop: {r: 0.03, g: 0.12, b: 0.26, a: 1}
+  SkyHorizon: {r: 0.45, g: 0.72, b: 0.88, a: 1}
+  SkyBelow: {r: 0.3, g: 0.5, b: 0.68, a: 1}
+  CloudAmount: 0.12
+  CloudColor: {r: 0.85, g: 0.93, b: 1, a: 1}
+  FogColor: {r: 0.5, g: 0.72, b: 0.86, a: 1}
+  FogDensity: 0.0035
+  AmbientSky: {r: 0.3, g: 0.45, b: 0.65, a: 1}
+  AmbientEquator: {r: 0.28, g: 0.42, b: 0.58, a: 1}
+  AmbientGround: {r: 0.16, g: 0.25, b: 0.38, a: 1}
+  Snow: {r: 0.84, g: 0.93, b: 1, a: 1}
+  SnowShade: {r: 0.32, g: 0.52, b: 0.8, a: 1}
+  Ice: {r: 0.45, g: 0.8, b: 1, a: 1}
+  Rock: {r: 0.16, g: 0.2, b: 0.28, a: 1}
+  PineNeedles: {r: 0.05, g: 0.2, b: 0.18, a: 1}
+  PineSnow: {r: 0.82, g: 0.92, b: 1, a: 1}
+  Trunk: {r: 0.22, g: 0.2, b: 0.22, a: 1}
+  ForestTrees: 320
+  RidgeHeight: 340
+  DistantPeaks: 14
+  PeakHeightMin: 450
+  PeakHeightMax: 900

@@ -17,5 +17,14 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Greybox_Park.unity
     guid: 09a820f7ec4bd49d5997a6244650c963
+  - enabled: 1
+    path: Assets/Scenes/Greybox_IceShelf.unity
+    guid: b816b6b21b4904f1f8c0ac38c6bbe695
+  - enabled: 1
+    path: Assets/Scenes/Greybox_Crevasse.unity
+    guid: 73108c29b9c274c1e9d448eb4255ce1e
+  - enabled: 1
+    path: Assets/Scenes/Greybox_FrozenFalls.unity
+    guid: 35cd194c8ce7d4050ba8b2e54a2f0e23
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

@@ -51,19 +51,19 @@ MonoBehaviour:
     Tracks:
     - Id: t2-1
       Name: Ice Shelf
-      Scene: Greybox_Mountain
+      Scene: Greybox_IceShelf
       Rules: 1
-      Placeholder: 1
+      Placeholder: 0
     - Id: t2-2
       Name: Crevasse Dash
-      Scene: Greybox_Ridge
+      Scene: Greybox_Crevasse
       Rules: 1
-      Placeholder: 1
+      Placeholder: 0
     - Id: t2-3
       Name: Frozen Falls Park
-      Scene: Greybox_Park
+      Scene: Greybox_FrozenFalls
       Rules: 2
-      Placeholder: 1
+      Placeholder: 0
   - Name: Neon Timberline
     Tracks:
     - Id: t3-1

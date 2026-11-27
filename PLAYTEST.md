@@ -74,6 +74,14 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
 - *(Phase 6)* Volumes after the mixer change: on the AUDIO page, MASTER, MUSIC on/off and MUSIC VOLUME still work, and
   0% is truly silent. YOUR RIDER and OPPONENTS still balance as before.
 - *(Phase 6)* Menu music still crossfades into race music, and pausing still silences everything.
+- *(Phase 6, D6.10–D6.11)* At the finish line the race music stops, the finish cue plays and the crowd cheers in 2D
+  (both ears, no position). On Retry, the music starts again from the top of the current track.
+- *(Phase 6, D6.11)* Boost now has a turbine whine and jet hiss over the wind plus an engage whoosh. Can you tell it
+  apart from wind/carve at speed? Pressing boost with an empty meter, or running dry while holding it, should give a
+  short dry click/puff (player only).
+- *(Phase 7, D7.19)* Crowd stands: four per track, alternating sides, sitting on snow shelves cut into the banks.
+  Check they read as stands from the racing line, don't float or clip into the bank, and aren't so close that the 2D
+  fans look flat. Do the orange rails/flags make them visible early enough?
 - *(Phase 6)* Surface sounds: powder hush, ice scrape, rail clatter and grab rustle. Landing bursts and grind sparks.
   - On Summit Run, powder runs from 450 to 600 m and ice from 690 to 768 m. Each should sound clearly different from
     packed snow, and the switch shouldn't pop.
@@ -116,3 +124,20 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
   lane wide enough to line up a landing/next trick?
 - *(Phase 7, D7.5)* Race gates still pass on both lines and the merge is smooth — no missed-checkpoint reset, no ice
   lip or wall at the merge.
+
+## Glacier Cavern (Phase 7, D7.18)
+
+- *(Phase 7)* The three Glacier tracks are in the builder. Rebuild the scenes (`Snowbound ▸ Build Greybox Scene`) and
+  check that Tier 2 opens from the front end and loads Ice Shelf, not a Summit placeholder.
+- *(Phase 7)* Ice Shelf: do the long blue-ice patches feel fast and edgy without being unfair? Can you read the entry
+  into the cave at 660 m and the exit at 800 m at speed, and does the camera stay inside the cave?
+- *(Phase 7)* Crevasse Dash: the cave at 990–1070 m sits on the 24° headwall. Is the transition from the narrow chute
+  into the dark cave readable? The Narrows (600–660 m) should be the committed line; is it worth it?
+- *(Phase 7)* Frozen Falls Park: is the cave at 670–750 m a good showoff feature, and are the rings clear of the roof
+  and icicles? The wide park should read as an amphitheatre, not an empty field.
+- *(Phase 7)* Seracs: do the ice shards on the banks read as glacier, and do any clip the racing line or the camera?
+- *(Phase 7)* Ice at 45%: the handling target is the ice mountain. If it is too punishing, reduce the ice patches
+  before changing the global `SurfaceProfile`. If it is not distinct enough, add more ice on the straights, not on
+  the berms.
+- *(Phase 7)* Meltwater Line and The Narrows: check the AI skill gate (Frost and the higher-skill riders should take
+  them), the merge, and the gate resets on both lines.

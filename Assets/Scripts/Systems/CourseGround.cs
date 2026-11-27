@@ -23,9 +23,24 @@ namespace Snowbound
             public Material Material;
         }
 
+        /// <summary>A roofed ice section (D7.18): visual shell only, open enough to keep the course readable.</summary>
+        [Serializable]
+        public struct Cave
+        {
+            public float Z0, Z1;
+            [Tooltip("Height of the vault above the course surface.")]
+            public float Height;
+        }
+
         public float SlabStart = -30f, SlabEnd = 1600f;
         public Material SnowMaterial;
         public Patch[] Patches = new Patch[0];
+
+        [Header("Caves (D7.18)")]
+        public Cave[] Caves = new Cave[0];
+        [Tooltip("Vertex-coloured ice shell; no collider, so the chase camera stays inside the cave.")]
+        public Material CaveMaterial;
+        public Color CaveLightColor = new Color(0.45f, 0.8f, 1f);
 
         [Header("Shortcuts (D7.5)")]
         [Tooltip("Ice lane surface; falls back to Resources/Materials/ShortcutIce.")]
@@ -64,6 +79,7 @@ namespace Snowbound
                 Spawn($"{p.Type}_{i}", Ribbon(course, p.Z0, p.Z1, PatchLift), p.Material, true, p.Type);
             }
             BuildShortcuts(course);
+            BuildCaves(course);
             _built = true;
         }
 
@@ -268,6 +284,122 @@ namespace Snowbound
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = i == 0 ? glow : rock;
                 mr.shadowCastingMode = ShadowCastingMode.Off;
+                _owned.Add(go);
+            }
+        }
+
+        // ------------------------------------------------------------------ caves (D7.18)
+        void BuildCaves(CourseInfo course)
+        {
+            if (Caves == null) return;
+            for (int i = 0; i < Caves.Length; i++)
+            {
+                var c = Caves[i];
+                if (c.Z1 <= c.Z0 || c.Height <= 1f) continue;
+                Spawn($"Cave{i}_Shell", CaveShell(course, c), CaveMaterial, false, null);
+                CaveLights(course, c, i);
+            }
+        }
+
+        /// <summary>
+        /// A vaulted ice shell over the run: two side walls curving into a roof, with skylight holes along the crown and
+        /// icicles under the solid parts. Faces are drawn from both sides, so it reads from inside without backface
+        /// culling tricks. No collider: the chase camera's terrain raycast must stay inside the cave.
+        /// </summary>
+        Mesh CaveShell(CourseInfo course, Cave c)
+        {
+            const int segs = 14;
+            const float rowStep = 3f;
+            int rows = Mathf.Max(2, Mathf.CeilToInt((c.Z1 - c.Z0) / rowStep));
+            var md = new MountainScenery.MeshData();
+            Color ice = Color.Lerp(Color.white, CaveLightColor, 0.22f);
+            ice.a = 1f;
+
+            Vector3[] Row(float z)
+            {
+                float half = course.HalfWidthAt(z) + 4f;
+                var row = new Vector3[segs + 1];
+                for (int k = 0; k <= segs; k++)
+                {
+                    float a = Mathf.PI * k / segs;
+                    row[k] = Local(course.ToWorld(new Vector3(-Mathf.Cos(a) * half, Mathf.Sin(a) * c.Height, z)));
+                }
+                return row;
+            }
+
+            bool Open(int k, float z) =>
+                Mathf.Abs(k - segs / 2) <= 1 && Mathf.Repeat(z - c.Z0, 55f) < 11f;
+
+            for (int r = 0; r < rows; r++)
+            {
+                float za = Mathf.Lerp(c.Z0, c.Z1, (float)r / rows);
+                float zb = Mathf.Lerp(c.Z0, c.Z1, (float)(r + 1) / rows);
+                var a = Row(za);
+                var b = Row(zb);
+                Vector3 centre = Local(course.ToWorld(new Vector3(0f, c.Height * 0.45f, (za + zb) * 0.5f)));
+                for (int k = 0; k < segs; k++)
+                {
+                    if (Open(k, za) || Open(k, zb)) continue;
+                    Vector3 mid = (a[k] + a[k + 1] + b[k] + b[k + 1]) * 0.25f;
+                    Vector3 inward = centre - mid;
+                    float grain = 0.82f + Mathf.PerlinNoise(za * 0.08f, k * 0.41f) * 0.25f;
+                    Color col = ice * grain;
+                    col.a = 1f;
+                    Color back = col * 0.92f;
+                    back.a = 1f;
+                    PropMeshes.QuadFacing(md, a[k], a[k + 1], b[k + 1], b[k], inward, col);
+                    PropMeshes.QuadFacing(md, a[k], a[k + 1], b[k + 1], b[k], -inward, back);
+                }
+            }
+
+            // Icicles under the solid roof, longest near the walls where meltwater refreezes.
+            for (int r = 2; r < rows - 1; r += 3)
+            {
+                float z = Mathf.Lerp(c.Z0, c.Z1, (float)r / rows);
+                var row = Row(z);
+                foreach (int k in new[] { 3, segs - 3 })
+                {
+                    if (Open(k, z)) continue;
+                    float n = Mathf.PerlinNoise(z * 0.13f, k * 1.7f);
+                    float length = 1.1f + n * 2.9f;
+                    Icicle(md, row[k] + Vector3.down * 0.15f, 0.09f + n * 0.11f, length, ice * 1.05f);
+                }
+            }
+            return md.ToMesh("CaveShell");
+        }
+
+        static void Icicle(MountainScenery.MeshData md, Vector3 top, float radius, float length, Color col)
+        {
+            Vector3 tip = top + Vector3.down * length;
+            var ring = new Vector3[4];
+            for (int i = 0; i < 4; i++)
+            {
+                float a = Mathf.PI * 0.5f * i;
+                ring[i] = top + new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 a = ring[i], b = ring[(i + 1) % 4];
+                Vector3 outward = (a + b) * 0.5f - top + Vector3.down * 0.1f;
+                PropMeshes.TriFacing(md, a, b, tip, outward, col);
+            }
+        }
+
+        void CaveLights(CourseInfo course, Cave c, int index)
+        {
+            for (float z = c.Z0 + 10f; z < c.Z1 - 5f; z += 32f)
+            {
+                var go = new GameObject($"Cave{index}_Light") { hideFlags = HideFlags.DontSave };
+                go.transform.SetParent(transform, false);
+                go.transform.SetPositionAndRotation(
+                    course.ToWorld(new Vector3(0f, c.Height * 0.55f, z)), Quaternion.identity);
+                var light = go.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = CaveLightColor;
+                light.intensity = 1.3f;
+                light.range = Mathf.Max(24f, c.Height * 1.6f);
+                light.shadows = LightShadows.None;
+                light.renderMode = LightRenderMode.ForcePixel;
                 _owned.Add(go);
             }
         }

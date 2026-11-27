@@ -20,7 +20,7 @@ namespace Snowbound
         TrickSystem _tricks;
         RivalSystem _rival;
         AudioSource _oneShot, _foley, _wind, _carve, _powder, _ice, _grind, _boostLoop;
-        bool _grabbing;
+        bool _grabbing, _wasBoosting, _wasBoostHeld;
 
         public bool IsPlayer { get; private set; }
 
@@ -169,6 +169,16 @@ namespace Snowbound
             bool ignite = _boost != null && _boost.IgniteActive;
             bool boosting = _boost != null && _boost.IsBoosting;
             Fade(_boostLoop, boosting ? (ignite ? 0.55f : 0.35f) : 0f, ignite ? 1.3f : 1f);
+
+            bool wantsBoost = _board.ControlEnabled && !_board.IsFrozen && _board.State != RiderState.Wipeout
+                              && _board.CurrentInput.BoostHeld;
+            if (boosting && !_wasBoosting) Play(SfxSynth.BoostStart, ignite ? 0.8f : 0.65f);
+            // Player-only dry cue: pressed with an empty meter, or ran dry while still holding boost.
+            if (IsPlayer && _boost != null && wantsBoost && _boost.Meter <= 0.001f
+                && (!_wasBoostHeld || _wasBoosting))
+                Play(SfxSynth.BoostEmpty, 0.8f);
+            _wasBoosting = boosting;
+            _wasBoostHeld = wantsBoost;
         }
 
         void Fade(AudioSource s, float volume, float pitch)

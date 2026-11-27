@@ -2,6 +2,9 @@ using UnityEngine;
 
 namespace Snowbound
 {
+    /// <summary>Which scenery set a mountain uses (D7.3). Summit is the original bank/forest/peaks pass.</summary>
+    public enum MountainStyle { Summit, Glacier, Neon, Caldera }
+
     /// <summary>
     /// One mountain's look (D7.3, D7.4): lighting mood, sky, fog and the scenery palette. The greybox builder bakes the
     /// lighting, sky and fog into each track scene; <see cref="MountainScenery"/> reads the palette at load time.
@@ -11,6 +14,9 @@ namespace Snowbound
     [CreateAssetMenu(menuName = "Snowbound/Mountain Theme")]
     public class MountainTheme : ScriptableObject
     {
+        [Header("Identity")]
+        public MountainStyle Style = MountainStyle.Summit;
+
         [Header("Sun")]
         public Vector3 SunEuler = new Vector3(52f, -30f, 0f);
         public Color SunColor = new Color(1f, 0.97f, 0.9f);
@@ -33,6 +39,8 @@ namespace Snowbound
         [Header("Palette")]
         public Color Snow = new Color(0.93f, 0.95f, 0.99f);
         public Color SnowShade = new Color(0.45f, 0.56f, 0.88f);
+        [Tooltip("Glacier ice and cave light. Used by the Glacier cave shells and seracs.")]
+        public Color Ice = new Color(0.55f, 0.82f, 1f);
         public Color Rock = new Color(0.36f, 0.37f, 0.45f);
         public Color PineNeedles = new Color(0.07f, 0.27f, 0.2f);
         public Color PineSnow = new Color(0.9f, 0.94f, 1f);

@@ -1,0 +1,124 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c63394adb28a40f6b51408335d72360, type: 3}
+  m_Name: CrevasseCourse
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
+  Gates:
+  - Z: 240
+    X: 6.5
+    Width: 40
+  - Z: 475
+    X: -4
+    Width: 40
+  - Z: 692
+    X: 5
+    Width: 40
+  - Z: 845
+    X: -3
+    Width: 40
+  - Z: 1003
+    X: 10
+    Width: 40
+  - Z: 1205
+    X: -2
+    Width: 40
+  - Z: 1370
+    X: 3
+    Width: 40
+  Rings:
+  - Z: 132
+    X: -4
+    Height: 13
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 422
+    X: 5
+    Height: 13
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 540
+    X: -2
+    Height: 17.5
+    Radius: 1.75
+    Multiplier: 5
+  - Z: 802
+    X: 0
+    Height: 13
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 1170
+    X: 3
+    Height: 17.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1272
+    X: -6
+    Height: 13
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1550
+    X: 0
+    Height: 17.5
+    Radius: 1.75
+    Multiplier: 5
+  - Z: 476
+    X: 10
+    Height: 6.5
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 846
+    X: -8
+    Height: 6.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1206
+    X: 12
+    Height: 6.5
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 1586
+    X: -10
+    Height: 6.5
+    Radius: 2.5
+    Multiplier: 3
+  Snowflakes:
+  - Z: 899
+    X: 6
+    Height: 4
+  - Z: 430
+    X: 10
+    Height: 2.6
+  - Z: 800
+    X: -8
+    Height: 2.8000002
+  - Z: 1160
+    X: 12
+    Height: 2.6
+  - Z: 1540
+    X: -10
+    Height: 2.6
+  - Z: 450
+    X: 27
+    Height: 1.5
+  - Z: 750
+    X: -19
+    Height: 1.5
+  - Z: 1050
+    X: 20.6875
+    Height: 1.5
+  - Z: 1350
+    X: -21.157408
+    Height: 1.5
+  ShowoffBronze: 100000
+  ShowoffSilver: 200000
+  ShowoffGold: 400000
+  ShowoffTargetTime: 75

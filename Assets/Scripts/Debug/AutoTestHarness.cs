@@ -814,6 +814,17 @@ namespace Snowbound
             var ground = c.GetComponent<CourseGround>();
             Case("course has generated ground", ground != null);
             if (ground == null) return false;
+            // D7.18: cave ranges must sit inside the run and their visual shells must have been generated.
+            bool caveData = true, caveBuilt = true;
+            if (ground.Caves != null)
+                for (int i = 0; i < ground.Caves.Length; i++)
+                {
+                    var cave = ground.Caves[i];
+                    caveData &= cave.Z1 > cave.Z0 && cave.Height > 2f && cave.Z0 >= 0f && cave.Z1 <= c.Length;
+                    caveBuilt &= ground.transform.Find($"Cave{i}_Shell") != null;
+                }
+            Case("cave ranges inside the run", caveData);
+            Case("cave shells generated", caveBuilt);
             bool solid = true;
             for (float z = ground.SlabStart + 0.6f; z <= ground.SlabEnd - 0.6f; z += 3f)
                 foreach (float x in new[] { -0.95f, 0f, 0.95f })
@@ -860,6 +871,10 @@ namespace Snowbound
             Case("duck: releases on landing", !GameAudio.ShouldDuck(RiderState.Grounded, 0f, 6f, true));
             Case("duck: releases on grind", !GameAudio.ShouldDuck(RiderState.Grinding, 0f, 6f, true));
 
+            Case("race music during a run", GameAudio.WantsRaceMusic(true, false, true, true));
+            Case("race music stops at the finish", !GameAudio.WantsRaceMusic(true, true, true, true));
+            Case("music off silences a run", !GameAudio.WantsRaceMusic(true, false, false, true));
+
             var t = RiderTuning.OrDefault(_board.Tuning);
             Case("badge FRESH! on first use", HUDController.FreshnessBadge(t.FreshnessFor(0)) == "FRESH!");
             Case("badge none at 60%", HUDController.FreshnessBadge(t.FreshnessFor(1)) == "");
@@ -893,6 +908,8 @@ namespace Snowbound
             Case("fire materials", FireMaterials.Ready);
             Case("surface sounds", SfxSynth.PowderLoop != null && SfxSynth.IceLoop != null && SfxSynth.PowderLand != null
                                    && SfxSynth.IceLand != null && SfxSynth.GrabRustle != null);
+            Case("finish and boost sounds", SfxSynth.CrowdCheer != null && SfxSynth.BoostStart != null
+                                            && SfxSynth.BoostEmpty != null);
             return ok;
         }
 

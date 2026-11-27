@@ -7,8 +7,9 @@ namespace Snowbound
     /// Spawns after the first scene load and survives reloads. On every scene load it adds a <see cref="RiderAudio"/>
     /// to each rider, and plays countdown beeps, GO and FINISH cues from <see cref="GameModeManager"/>.
     /// Music: during runs in every mode it plays the race playlist (every clip in Resources/Music, shuffled, back to
-    /// back), which keeps going across restarts; in the front end it loops the menu track (Resources/MenuMusic). The two
-    /// crossfade on scene changes. Music pauses with the pause menu like every other sound. Music on/off and its volume
+    /// back) until the finish line, then fades out; each run (re)load starts the current track from its top. In the
+    /// front end it loops the menu track (Resources/MenuMusic). The two crossfade on scene changes. The player's finish
+    /// also gets a 2D crowd cheer. Music pauses with the pause menu like every other sound. Music on/off and its volume
     /// come from <see cref="GameSettings"/>.
     /// Master and music volume drive the mixer's exposed volumes (<see cref="AudioMix"/>, D6.2). Air ducking (D6.3): while
     /// the player is airborne more than <see cref="DuckHeight"/> above the terrain the mixer blends to the Air snapshot
@@ -92,7 +93,12 @@ namespace Snowbound
             Unbind();
             _game = GameModeManager.Instance;
             _lastBeep = 0;
-            if (_game != null) _game.OnMessage += HandleMessage;
+            _ui.Stop(); // don't carry the finish jingle or crowd into the next run
+            if (_game != null)
+            {
+                _game.OnMessage += HandleMessage;
+                BeginRunMusic();
+            }
         }
 
         void Unbind()
@@ -104,7 +110,11 @@ namespace Snowbound
         void HandleMessage(string title, float _)
         {
             if (title == "GO!") _ui.PlayOneShot(SfxSynth.CountGo, Volume);
-            else if (title == "FINISH!") _ui.PlayOneShot(SfxSynth.Finish, Volume);
+            else if (title == "FINISH!")
+            {
+                _ui.PlayOneShot(SfxSynth.Finish, Volume);
+                _ui.PlayOneShot(SfxSynth.CrowdCheer, Volume * 0.85f); // 2D: the finish-line crowd cheers for you
+            }
         }
 
         void Update()
@@ -136,6 +146,10 @@ namespace Snowbound
             return ducking || heightAboveGround > threshold;
         }
 
+        /// <summary>Race music runs until the finish line; the menu track owns the front end (D6.10).</summary>
+        public static bool WantsRaceMusic(bool inRun, bool finished, bool musicOn, bool hasClips) =>
+            inRun && !finished && musicOn && hasClips;
+
         AudioSource NewMusicSource()
         {
             var s = gameObject.AddComponent<AudioSource>();
@@ -147,13 +161,26 @@ namespace Snowbound
             return s;
         }
 
-        // Run (any mode): race playlist. Front end (no GameModeManager): menu loop. Music off: both fade out.
+        /// <summary>A run scene loaded (first run, retry or mode change): start the current track from its top.</summary>
+        void BeginRunMusic()
+        {
+            if (!GameSettings.MusicOn || _playlist.Length == 0) return;
+            if (_track < 0) _track = 0;
+            _music.clip = _playlist[_track];
+            _music.Stop();
+            _music.time = 0f;
+            _music.Play();
+        }
+
+        // Run (any mode): race playlist until the finish line. Front end (no GameModeManager): menu loop.
+        // Music off: both fade out.
         void UpdateMusic()
         {
             // The pause menu pauses the listener: hold the fades and track changes until it closes.
             if (AudioListener.pause) return;
             bool inRun = _game != null;
-            bool wantRace = inRun && GameSettings.MusicOn && _playlist.Length > 0;
+            bool finished = inRun && _game.State == RunState.Finished;
+            bool wantRace = WantsRaceMusic(inRun, finished, GameSettings.MusicOn, _playlist.Length > 0);
             bool wantMenu = !inRun && GameSettings.MusicOn && _menuMusic.clip != null;
             float gain = MusicVolume;
 

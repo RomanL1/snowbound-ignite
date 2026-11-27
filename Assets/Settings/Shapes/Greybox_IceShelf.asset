@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de67a09d4698f4a0b808b27f2672abcf, type: 3}
+  m_Name: Greybox_IceShelf
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseShape
+  Nodes:
+  - Z: 0
+    Yaw: 0
+    Pitch: 14
+    Bank: 0
+    HalfWidth: 40
+  - Z: 200
+    Yaw: 0
+    Pitch: 14
+    Bank: 0
+    HalfWidth: 40
+  - Z: 380
+    Yaw: -25
+    Pitch: 17
+    Bank: 0
+    HalfWidth: 34
+  - Z: 640
+    Yaw: -25
+    Pitch: 17
+    Bank: 0
+    HalfWidth: 34
+  - Z: 720
+    Yaw: -7.5
+    Pitch: 18.5
+    Bank: 10
+    HalfWidth: 32
+  - Z: 800
+    Yaw: 10
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 30
+  - Z: 1080
+    Yaw: 10
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 30
+  - Z: 1150
+    Yaw: -10
+    Pitch: 21
+    Bank: -8
+    HalfWidth: 28
+  - Z: 1220
+    Yaw: -30
+    Pitch: 22
+    Bank: 0
+    HalfWidth: 26
+  - Z: 1520
+    Yaw: -30
+    Pitch: 22
+    Bank: 0
+    HalfWidth: 26
+  FeatureZones:
+  - Z0: 5
+    Z1: 195
+  - Z0: 385
+    Z1: 635
+  - Z0: 805
+    Z1: 1075
+  - Z0: 1225
+    Z1: 1515
+  Shortcuts:
+  - Name: Meltwater Line
+    Z0: 1120
+    Z1: 1170
+    Merge: 25
+    X: -16
+    HalfWidth: 4.5
+    AiSkill: 0.72
+    Surface: 2
+  From: -60
+  To: 1920
+  Step: 2
