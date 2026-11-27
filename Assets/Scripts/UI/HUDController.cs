@@ -378,6 +378,7 @@ namespace Snowbound
 
             _boostBorder = MakeImage("BoostBorder", _root, BoostGold, anchor, anchor, Vector2.zero, Vector2.zero);
             _boostBorder.sprite = HudSprites.HalfRing(0.2f);
+            UseFire(_boostBorder);
             Anchor(_boostBorder.rectTransform, anchor, new Vector2(0, BoostY - 12f), size + new Vector2(24f, 12f), pivot);
             _boostBorder.enabled = false;
 
@@ -434,6 +435,7 @@ namespace Snowbound
             var arcCentre = new Vector2(ColX, LettersY);
             _bridge = MakeImage("FlameBridge", _root, Ember, anchor, anchor, Vector2.zero, Vector2.zero);
             _bridge.sprite = HudSprites.HalfRing(0.4f);
+            UseFire(_bridge);
             Anchor(_bridge.rectTransform, anchor, arcCentre + new Vector2(0, -LetterSize * 0.35f),
                    new Vector2((ArcRadius + LetterSize * 0.5f) * 2f, ArcRadius + LetterSize * 0.5f), new Vector2(0.5f, 0f));
             _bridge.enabled = false;
@@ -445,6 +447,7 @@ namespace Snowbound
                 var pos = arcCentre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * ArcRadius;
                 var flame = MakeImage($"Flame{i}", _root, Ember, anchor, anchor, Vector2.zero, Vector2.zero);
                 flame.sprite = HudSprites.Flame;
+                UseFire(flame);
                 Anchor(flame.rectTransform, anchor, pos, new Vector2(LetterSize * 1.1f, LetterSize * 1.6f), new Vector2(0.5f, 0.3f));
                 flame.rectTransform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg - 90f);
                 flame.enabled = false;
@@ -660,6 +663,13 @@ namespace Snowbound
             img.color = color;
             img.raycastTarget = false;
             return img;
+        }
+
+        // Phase 7 fire (D6.9): the code-drawn flame/ring sprites become moving, eroding flames in the UI shader.
+        static void UseFire(Image image)
+        {
+            var fire = FireMaterials.UI;
+            if (fire != null) image.material = fire;
         }
 
         Text MakeText(string name, RectTransform parent, string text, int size, TextAnchor align, Color color)

@@ -19,7 +19,8 @@ Assets/
   Resources/GameData.asset             roster, boards, World Circuit tiers/tracks
   Settings/Roster/                     RiderDef / BoardDef assets
   Settings/Themes/                     MountainTheme assets (lighting, sky, fog, scenery palette per mountain)
-  Shaders/                             Snowbound/Stylized (toon-ramp lit, vertex colours, snow grain/sparkle), Snowbound/Sky
+  Shaders/                             Snowbound/Stylized (toon-ramp lit, vertex colours, snow grain/sparkle), Snowbound/Sky,
+                                       Snowbound/Fire + Snowbound/UIFire (procedural IGNITE fire, D7.13)
   Scripts/
     Input/      RiderInputState, RiderInputSource (abstract), PlayerInputSource, AIInputSource
     Rider/      BoardController, Rail, Surface (SurfaceType tag + SurfaceProfile), RiderVisual, RiderStats (stat → multiplier), RiderTuning (ScriptableObject; asset at Assets/Settings/RiderTuning.asset;
@@ -29,7 +30,7 @@ Assets/
                 Session (front-end pick, casts roster riders onto scene bodies)
     Camera/     ArcadeCamera
     UI/         HUDController, SettingsMenu (pause), FrontEndMenu (IMGUI greybox menus)
-    FX/         IgniteFX, SurfaceFX (placeholder per-surface particles)
+    FX/         IgniteFX, SurfaceFX (placeholder per-surface particles), FireMaterials (Resources/FX fire materials)
     World/      MountainTheme, MountainScenery (banks, ridges, forest, distant peaks generated on scene load; visual only),
                 PropMeshes (procedural arches, rings, snowflakes, rail tubes, kicker shells)
     Audio/      SfxSynth (procedural placeholder clips), RiderAudio (per-rider loops + event one-shots),
@@ -143,7 +144,9 @@ Mode persists across scene reloads through a static `PendingMode`; `Tab` cycles 
 - `ArcadeCamera`: velocity-oriented chase with lag, look-ahead, landing shake and FOV 65° + speed + boost (max ~80°), 88° in IGNITE (GDD §1.1).
 - `HUDController`: builds a uGUI Canvas at runtime (speed, boost meter + UBER tag, trick/combo/multiplier, I-G-N-I-T-E letters,
   mode panel, centre callouts, edge glow).
-- `IgniteFX`: board trail + emission during IGNITE.
+- `IgniteFX`: board trail + emission during IGNITE; since Phase 7 the trail, embers, hand trails and aura use the
+  `Snowbound/Fire` shader and a flickering point light. `HUDController` applies `Snowbound/UIFire` to the letter
+  flames, flame bridge and SUPERCHARGED border; materials load through `FireMaterials` from `Resources/FX`.
 
 ## Platform
 - Standalone macOS, Universal (x64 + ARM64), Metal only, Input System only (`activeInputHandler: 1`).

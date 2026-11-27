@@ -342,6 +342,13 @@ Implementation choices made without an explicit owner call. Change them here if 
   bowls around kicker sections.
 - **D7.12 Rollout.** One spline course system for every track; a straight course is a spline with no bends. All three
   Summit Peaks tracks are rebuilt curved and their layouts re-placed.
+- **D7.13 Fire shaders.** (2026-11-27.) Replaces the D6.9 greybox fire with two procedural HLSL shaders (no
+  imported fire textures):
+  Snowbound/Fire (alpha-blended ribbon, particle and aura-shell modes) for the IGNITE board trail, hand trails,
+  embers and hand aura, plus a short-range point light; Snowbound/UIFire (alpha-blended, sprite-mask) for the
+  I-G-N-I-T-E letter tongues, flame bridge and SUPERCHARGED boost border. Materials live in Resources/FX so the
+  shaders stay in player builds; the code-drawn HUD sprites remain as masks. Alpha rather than additive keeps the
+  orange/red hue readable over bright snow.
 
 ### Phase 7 interpretations
 
@@ -371,3 +378,6 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **Closed run ends.** (Playtest 2026-11-22: riders fell through a gap past the finish.) Course walls are thick box
   colliders reaching 10 m below the surface; the end caps overlap the slab's last metre. The `course` check rays the
   whole slab for ground and the run-out for the end wall.
+- **Fire shader playtest.** (2026-11-27.) D7.13 passed the windowed pass: the IGNITE trail reads as fire at speed,
+  the blue boost trail stays distinct, the hand aura and point light warm the snow without washing out the rider, the
+  HUD letter tongues, bridge and SUPERCHARGED border animate and stay readable, and six-rider IGNITE holds frame rate.

@@ -99,10 +99,3 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
     the rider's dot on the radar.
   - The ESC hint moved to top-centre. Check it doesn't clash with anything.
   - Layout at other window sizes and aspect ratios: the arc, the letter arc and the radar overlap nothing.
-- *(Phase 6)* Ignite visuals: the fire trail and embers, the flames on lit letters and the flame bridge in IGNITE.
-  - In IGNITE the fire trail now burns the whole time, wider while boosting. Before, it only showed while boosting. Is
-    that too busy?
-  - Each lit letter has a flickering flame behind it, shifting between orange and cyan. Check the letters stay
-    readable.
-  - The flame bridge sits behind all six letters once IGNITE starts.
-  - Frame rate with six riders in IGNITE: embers on everyone plus the trails. Note your fps if it drops.

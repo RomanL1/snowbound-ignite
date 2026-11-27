@@ -854,6 +854,7 @@ namespace Snowbound
             Case("ordinals", HUDController.Ordinal(1) == "1st" && HUDController.Ordinal(2) == "2nd" && HUDController.Ordinal(3) == "3rd"
                              && HUDController.Ordinal(6) == "6th" && HUDController.Ordinal(11) == "11th" && HUDController.Ordinal(22) == "22nd");
             Case("sprites", HudSprites.Skull != null && HudSprites.Flame != null && HudSprites.Dot != null && HudSprites.HalfRing(0.15f) != null);
+            Case("fire materials", FireMaterials.Ready);
             Case("surface sounds", SfxSynth.PowderLoop != null && SfxSynth.IceLoop != null && SfxSynth.PowderLand != null
                                    && SfxSynth.IceLand != null && SfxSynth.GrabRustle != null);
             return ok;

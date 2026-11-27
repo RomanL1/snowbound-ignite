@@ -3,9 +3,9 @@ using UnityEngine;
 namespace Snowbound
 {
     /// <summary>
-    /// Code-drawn HUD sprites (greybox, D6.8/D6.9): soft dot, upper half ring for the boost arc and the IGNITE flame
-    /// bridge, flame tongue for lit letters, and the Nemesis skull. Generated once and cached; swap for art in Phase 7.
-    /// All are white with alpha so Image.color tints them.
+    /// Code-drawn HUD sprites (D6.8/D6.9): soft dot, upper half ring for the boost arc and the IGNITE flame bridge,
+    /// flame tongue for lit letters, and the Nemesis skull. Generated once and cached. Since D7.13 the flame and ring
+    /// sprites are masks for the Snowbound/UIFire shader. All are white with alpha so Image.color tints them.
     /// </summary>
     public static class HudSprites
     {

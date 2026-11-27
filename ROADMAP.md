@@ -173,7 +173,7 @@ Decisions: `DECISIONS.md` D6.1–D6.9 plus the Phase 6 interpretations.
   each lit letter, flame bridge over the word in IGNITE. Real fire shaders wait for Phase 7.
 
 Harness: `-checks all` adds `presentation` (mixer groups/snapshots/exposed volumes, ducking rule, freshness badges,
-boost colours, split gaps, radar order, sprites and surface sounds).
+boost colours, split gaps, radar order, sprites, surface sounds and the D7.13 fire materials).
 
 **Exit criteria:** HUD matches GDD §7 at 1080p and on a 14" MacBook Pro; audio ducking audible in playtest.
 
@@ -203,8 +203,9 @@ boost colours, split gaps, radar order, sprites and surface sounds).
   toon-ramp shader, gradient sky with sun and clouds, bright-midday `MountainTheme`, faceted snow banks and rock ridges,
   pine forest and distant peaks generated on load (visual only), pine edge trees. Props done: snow kicker shells with
   orange edge stripes and a glowing lip, round rail pipes on posts, inflatable checkpoint/start/finish arches,
-  checkered finish banner and line, torus rings, star snowflakes. Still to do: fire shaders (D6.9); the race shortcut
-  (D7.5); playtest.*
+  checkered finish banner and line, torus rings, star snowflakes. Fire shaders done (D7.13): `Snowbound/Fire` for the
+  IGNITE trail, embers, hand aura and light; `Snowbound/UIFire` for the lit letters, flame bridge and SUPERCHARGED
+  border. Fire playtest passed 2026-11-27. Still to do: the race shortcut (D7.5); full mountain playtest.*
 - ⬜ **Mountains 2–4** (Glacier Cavern, Neon Timberline, Meltdown Caldera). Each with its own surface mix, lighting, and ambient palette.
 - ⬜ **Rider art and animation.** Board pose states, tuck, carve lean, grab poses, uber animations (3–4 Tier-1 per rider).
 - ✅ **Roster.** Settled by D5.2: 6 starters + 4 rival challengers.
@@ -212,7 +213,8 @@ boost colours, split gaps, radar order, sprites and surface sounds).
 
 Greybox geometry stays the default until a track passes playtest; the builder remains the regeneration path.
 
-Decisions: `DECISIONS.md` D7.1–D7.8 (procedural art, Summit Peaks first, one shortcut per race track).
+Decisions: `DECISIONS.md` D7.1–D7.13 (procedural art, Summit Peaks first, curved courses, fire shaders, one shortcut
+per race track).
 
 **Exit criteria:** all 12 tracks real (no placeholder scenes), each passes headless checks and playtest; riders have
 final poses, ubers and outfits.

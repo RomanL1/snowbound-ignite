@@ -5,8 +5,9 @@ namespace Snowbound
     /// <summary>
     /// Board trail while Boost is held (blue, fire in IGNITE), Uber State board pulse, and the IGNITE aura: both hands
     /// glow ember and leave fire trails for as long as IGNITE lasts (D3.18). In IGNITE the board trail burns for the
-    /// rest of the run (GDD §1.1 "persistent fiery trail"), wider while boosting, and sheds rising embers (D6.9,
-    /// greybox particles). Runs on every rider, so rivals and the LAN partner show it too.
+    /// rest of the run (GDD §1.1 "persistent fiery trail"), wider while boosting, sheds rising embers and lights the
+    /// snow (D6.9). Since Phase 7 the trail, embers and aura use the procedural Snowbound/Fire shader (D7.1); the
+    /// point light is the only extra object. Runs on every rider, so rivals and the LAN partner show it too.
     /// </summary>
     public class IgniteFX : MonoBehaviour
     {
@@ -23,6 +24,7 @@ namespace Snowbound
         struct HandAura { public Transform Orb, Halo; public Renderer OrbR, HaloR; public TrailRenderer Trail; }
         HandAura[] _hands;
         ParticleSystem _embers;
+        Light _fireLight;
 
         void Awake()
         {
@@ -31,8 +33,10 @@ namespace Snowbound
             _boostGradient = MakeGradient(new Color(0.3f, 0.8f, 1f), new Color(0.6f, 0.3f, 1f), 0.9f);
             _fireGradient = MakeGradient(new Color(1f, 0.85f, 0.2f), new Color(1f, 0.15f, 0.02f), 0.9f);
             _handGradient = MakeGradient(Core, Ember, 0.85f);
+            if (FireMaterials.Trail != null) Trail.sharedMaterial = FireMaterials.Trail;
             Trail.emitting = false;
             _embers = BuildEmbers();
+            _fireLight = BuildLight();
         }
 
         ParticleSystem BuildEmbers()
@@ -61,11 +65,26 @@ namespace Snowbound
             var emission = ps.emission;
             emission.rateOverTime = 0f;
             var r = go.GetComponent<ParticleSystemRenderer>();
-            r.sharedMaterial = Trail.sharedMaterial;
+            r.sharedMaterial = FireMaterials.Particle != null ? FireMaterials.Particle : Trail.sharedMaterial;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             ps.Play();
             return ps;
+        }
+
+        Light BuildLight()
+        {
+            var go = new GameObject("IgniteLight");
+            go.transform.SetParent(Trail.transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.15f, 0.4f);
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.range = 6f;
+            light.color = new Color(1f, 0.5f, 0.15f);
+            light.intensity = 0f;
+            light.shadows = LightShadows.None;
+            light.renderMode = LightRenderMode.Auto;
+            return light;
         }
 
         // RiderVisual builds its hand anchors in Awake.
@@ -79,16 +98,17 @@ namespace Snowbound
 
         HandAura BuildHand(Transform anchor)
         {
+            var glow = FireMaterials.Glow != null ? FireMaterials.Glow : Trail.sharedMaterial;
             var h = new HandAura
             {
-                Orb = Sphere(anchor, "IgniteOrb", 0.13f),
-                Halo = Sphere(anchor, "IgniteHalo", 0.26f),
+                Orb = Sphere(anchor, "IgniteOrb", 0.13f, glow),
+                Halo = Sphere(anchor, "IgniteHalo", 0.26f, glow),
             };
             h.OrbR = h.Orb.GetComponent<Renderer>();
             h.HaloR = h.Halo.GetComponent<Renderer>();
 
             h.Trail = anchor.gameObject.AddComponent<TrailRenderer>();
-            h.Trail.sharedMaterial = Trail.sharedMaterial;
+            h.Trail.sharedMaterial = FireMaterials.Trail != null ? FireMaterials.Trail : Trail.sharedMaterial;
             h.Trail.colorGradient = _handGradient;
             h.Trail.time = 0.45f;
             h.Trail.minVertexDistance = 0.1f;
@@ -100,7 +120,7 @@ namespace Snowbound
             return h;
         }
 
-        Transform Sphere(Transform parent, string name, float size)
+        Transform Sphere(Transform parent, string name, float size, Material material)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = name;
@@ -108,7 +128,7 @@ namespace Snowbound
             go.transform.SetParent(parent, false);
             go.transform.localScale = Vector3.one * size;
             var r = go.GetComponent<Renderer>();
-            r.sharedMaterial = Trail.sharedMaterial; // unlit, tinted per renderer below
+            r.sharedMaterial = material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             return go.transform;
@@ -143,6 +163,18 @@ namespace Snowbound
             }
 
             UpdateHands(ignite, boosting);
+            UpdateLight(ignite, boosting);
+        }
+
+        // A single short-range point light makes the fire read against the snow; it fades rather than popping.
+        void UpdateLight(bool ignite, bool boosting)
+        {
+            if (_fireLight == null) return;
+            float flicker = 0.8f + 0.2f * Mathf.Sin(Time.time * 23f) + 0.1f * Mathf.Sin(Time.time * 41f);
+            float target = ignite ? (boosting ? 3.2f : 1.8f) * flicker : 0f;
+            _fireLight.intensity = Mathf.MoveTowards(_fireLight.intensity, target, Time.deltaTime * 12f);
+            _fireLight.enabled = _fireLight.intensity > 0.01f;
+            _fireLight.color = Color.Lerp(Core, Ember, 0.5f + 0.5f * Mathf.Sin(Time.time * 7f));
         }
 
         bool _handsOn;
