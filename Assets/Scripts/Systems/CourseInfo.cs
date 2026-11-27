@@ -119,14 +119,16 @@ namespace Snowbound
                 if (d < bestD) { bestD = d; best = i; }
             }
             float z = _from + best * _step;
-            for (int k = 0; k < 2; k++)
+            // Newton-style projection onto the centreline. Two passes left a ~6 cm round-trip error on the tightest
+            // banked bends (Frozen Falls Park), so iterate to convergence and keep the frame distance as local z.
+            for (int k = 0; k < 6; k++)
             {
                 var fr = FrameAt(z);
                 z += Vector3.Dot(world - fr.Position, fr.Rotation * Vector3.forward);
             }
             var ff = FrameAt(z);
             Vector3 l = Quaternion.Inverse(ff.Rotation) * (world - ff.Position);
-            return new Vector3(l.x, l.y, z + l.z);
+            return new Vector3(l.x, l.y, z);
         }
 
         /// <summary>
