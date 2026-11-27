@@ -10,10 +10,12 @@ namespace Snowbound.EditorTools
     /// Headless entry points:
     ///   Unity -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.BuildScript.SetupAndBuildScene
     ///   Unity -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.BuildScript.BuildMac
+    ///   Unity -batchmode -quit -projectPath . -executeMethod Snowbound.EditorTools.BuildScript.BuildLinux
     /// </summary>
     public static class BuildScript
     {
-        const string OutPath = "Builds/macOS/SnowboundIgnite.app";
+        const string MacOutPath = "Builds/macOS/SnowboundIgnite.app";
+        const string LinuxOutPath = "Builds/Linux/SnowboundIgnite.x86_64";
 
         public static void SetupAndBuildScene()
         {
@@ -22,14 +24,19 @@ namespace Snowbound.EditorTools
         }
 
         [MenuItem("Snowbound/Build macOS Player")]
-        public static void BuildMac()
+        public static void BuildMac() => Build(BuildTarget.StandaloneOSX, MacOutPath);
+
+        [MenuItem("Snowbound/Build Linux Player")]
+        public static void BuildLinux() => Build(BuildTarget.StandaloneLinux64, LinuxOutPath);
+
+        static void Build(BuildTarget target, string outPath)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(OutPath));
+            Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             var options = new BuildPlayerOptions
             {
                 scenes = Array.ConvertAll(Array.FindAll(EditorBuildSettings.scenes, sc => sc.enabled), sc => sc.path),
-                locationPathName = OutPath,
-                target = BuildTarget.StandaloneOSX,
+                locationPathName = outPath,
+                target = target,
                 options = BuildOptions.Development,
             };
             BuildReport report = BuildPipeline.BuildPlayer(options);

@@ -24,24 +24,33 @@ useful: `input`, `rider`, `tricks`, `hud`, `camera`, `fx`, `systems`, `editor`.
 Agents run Unity **headless only**: always `-batchmode -nographics`. Never open the Unity Editor GUI or launch the
 player with a window to test. Leave interactive playtesting to the user.
 
+The project builds on macOS and Linux. `scripts/platform.sh` picks the editor, build method and player for the host
+OS and the editor version in `ProjectSettings/ProjectVersion.txt`; `source` it to get `$UNITY`, `$BUILD_METHOD` and
+`$PLAYER` (or set them by hand):
+
+| Host  | `$UNITY` | `$BUILD_METHOD` | `$PLAYER` |
+|-------|----------|-----------------|-----------|
+| macOS | `/Applications/Unity/Hub/Editor/<version>/Unity.app/Contents/MacOS/Unity` | `BuildScript.BuildMac` | `Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE` |
+| Linux | `~/Unity/Hub/Editor/<version>/Editor/Unity` | `BuildScript.BuildLinux` | `Builds/Linux/SnowboundIgnite.x86_64` |
+
 ```bash
-UNITY=/Applications/Unity/Hub/Editor/6000.6.9f1/Unity.app/Contents/MacOS/Unity
+source scripts/platform.sh
 
 # Compile check (look for "error CS" in the log)
 $UNITY -batchmode -nographics -quit -projectPath . -logFile build.log
 
-# Build the macOS player (log ends with "Build Finished, Result: Success.")
-$UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.EditorTools.BuildScript.BuildMac -logFile build.log
+# Build the player for this OS (log ends with "Build Finished, Result: Success."), or scripts/build.sh
+$UNITY -batchmode -nographics -quit -projectPath . -executeMethod "$BUILD_METHOD" -logFile build.log
 
 # Smoke test the built player with the bot, no window (prints an [AUTOTEST] summary)
-"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -autoquit 60 -logFile "$PWD/autotest.log"
+"$PLAYER" -batchmode -nographics -autopilot -autoquit 60 -logFile "$PWD/autotest.log"
 
 # Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry, gates, chain, stats, progress, presentation (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
-"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$PWD/autotest.log"
+"$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$PWD/autotest.log"
 
 # Mode checks need their own run (or use scripts/run.sh --modes for Race + Showoff + Freeride)
-"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -cheatboost -mode Showoff -checks showoff,lap -autoquit 150 -logFile "$PWD/autotest_showoff.log"
-"Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE" -batchmode -nographics -autopilot -mode Freeride -checks freeride,lap -autoquit 150 -logFile "$PWD/autotest_freeride.log"
+"$PLAYER" -batchmode -nographics -autopilot -cheatboost -mode Showoff -checks showoff,lap -autoquit 150 -logFile "$PWD/autotest_showoff.log"
+"$PLAYER" -batchmode -nographics -autopilot -mode Freeride -checks freeride,lap -autoquit 150 -logFile "$PWD/autotest_freeride.log"
 ```
 
 LAN mode (`-mode Lan`) has its own check, not part of `all`: `scripts/run.sh --lan` starts two headless copies that
@@ -50,8 +59,8 @@ pair over loopback, race and trade one network shove; both must print `RESULT PA
 Any harness flag skips the front end and loads Tier 1's first track. `-track t1-2` (Ridge Run) or `-track t1-3` (Big Air
 Park) picks another; `-rider <Id>` / `-board <id>` pick the loadout (default: first starter on the Standard board).
 
-The player resolves a relative `-logFile` against `Builds/macOS/`, so pass an absolute path (or use
-`scripts/run.sh --checks`, which does). Otherwise you read a stale log in the project root.
+The player resolves a relative `-logFile` against its build folder (`Builds/macOS/`, `Builds/Linux/`), so pass an
+absolute path (or use `scripts/run.sh --checks`, which does). Otherwise you read a stale log in the project root.
 
 The audio mixer (`Assets/Resources/GameMixer.mixer`) is generated. After changing `MixerBuilder`, rebuild it with
 `$UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.EditorTools.MixerBuilder.Build` (log

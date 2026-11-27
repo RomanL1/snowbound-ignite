@@ -398,3 +398,14 @@ Implementation choices made without an explicit owner call. Change them here if 
   **Tree Line** (220–300, −20 m, merge 35, skill 0.65). The `course` check verifies lane bounds, ground, passability
   and gate clearance. The tunnel roof is visual-only: a roof collider is hit by the chase camera's terrain raycast,
   which lifts the camera on top of the shell.
+
+## Platforms (2026-11-25)
+
+- **Linux build.** (Owner, overrides the GDD's macOS-only target.) macOS stays the primary target; the project also
+  builds a Linux x86_64 player (`BuildScript.BuildLinux`, Vulkan with OpenGL Core fallback) so it can be developed and
+  tested on a Linux PC. `scripts/platform.sh` picks the editor, build and player for the host OS, and
+  `ProjectSetup.Apply` switches the active build target to the host's.
+- **LAN discovery ports 47777–47780** (refines D4.1). Each copy binds the first free port in that range on its own
+  and beacons to all four. The old shared port (`ReuseAddress`, which Mono turns into `SO_REUSEPORT` on Linux) let
+  Linux hash a beacon back to its sender's socket, so two copies on one machine failed to pair about one run in four.
+  Between machines everything still goes over 47777; a firewall rule needs the range only for several copies per host.

@@ -5,10 +5,13 @@ using UnityEngine.Rendering;
 
 namespace Snowbound.EditorTools
 {
-    /// <summary>macOS / Apple Silicon / Metal player configuration. Idempotent.</summary>
+    /// <summary>
+    /// Player configuration: macOS (Metal, Universal) and Linux (Vulkan, OpenGL fallback).
+    /// The active build target follows the editor's host OS. Idempotent.
+    /// </summary>
     public static class ProjectSetup
     {
-        [MenuItem("Snowbound/Apply macOS Project Settings")]
+        [MenuItem("Snowbound/Apply Project Settings")]
         public static void Apply()
         {
             PlayerSettings.companyName = "Snowbound";
@@ -19,8 +22,15 @@ namespace Snowbound.EditorTools
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
 
-            // Universal binary: Apple Silicon + Intel.
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64,
+                new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLCore });
+
+#if UNITY_EDITOR_OSX
+            // Universal binary: Apple Silicon + Intel. The OSXStandalone API only exists where Mac build
+            // support is installed, which a macOS editor always has.
             UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
+#endif
 
             // Start windowed at a fixed size: no fullscreen-space transition or mode change on launch
             // (keeps the display pipeline quiet on high-refresh / VRR external monitors).
@@ -40,11 +50,14 @@ namespace Snowbound.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
 
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)
-                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX);
+            var hostTarget = Application.platform == RuntimePlatform.LinuxEditor
+                ? BuildTarget.StandaloneLinux64
+                : BuildTarget.StandaloneOSX;
+            if (EditorUserBuildSettings.activeBuildTarget != hostTarget)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, hostTarget);
 
             AssetDatabase.SaveAssets();
-            Debug.Log("[Snowbound] macOS settings applied: Metal only, Universal (x64+ARM64), Input System.");
+            Debug.Log($"[Snowbound] Project settings applied: macOS Metal, Linux Vulkan/OpenGL, active target {hostTarget}.");
         }
     }
 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Regenerate the greybox scene from GreyboxBuilder, then build the macOS player. Usage: scripts/rebuild.sh
+# Regenerate the greybox scene from GreyboxBuilder, then build the player for the host OS. Usage: scripts/rebuild.sh
 # Use this after changing the course layout, materials or rider prefab in GreyboxBuilder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.6.9f1/Unity.app/Contents/MacOS/Unity}"
+source scripts/platform.sh
 
 "$UNITY" -batchmode -nographics -quit -projectPath . \
   -executeMethod Snowbound.EditorTools.BuildScript.SetupAndBuildScene -logFile scene.log || true

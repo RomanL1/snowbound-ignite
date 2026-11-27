@@ -1,6 +1,6 @@
 # SNOWBOUND: IGNITE — Architecture
 
-Arcade snowboarding (SSX-style) for macOS (Apple Silicon / Metal), Unity 6000.6, URP 17, Input System 1.20.
+Arcade snowboarding (SSX-style) for macOS (Apple Silicon / Metal) and Linux (Vulkan), Unity 6000.6, URP 17, Input System 1.20.
 
 ## Goals
 
@@ -39,7 +39,7 @@ Assets/
                 GameAudio (self-spawning; attaches RiderAudio on scene load, countdown/finish cues)
     Net/        LanSession (UDP discovery/pairing/rounds, survives reloads), LanRaceLink (LAN 1v1: state sync, network shoves, finish)
     Debug/      AutoTestHarness (command-line smoke test for player builds; -checks lap,trick,combo,ignite,surfaces,landing,points,press,letters → exit code)
-    Editor/     GreyboxBuilder (track scenes + front end + materials + prefab + roster assets), ProjectSetup (macOS/Metal), BuildScript,
+    Editor/     GreyboxBuilder (track scenes + front end + materials + prefab + roster assets), ProjectSetup (macOS Metal, Linux Vulkan), BuildScript,
                 RiderPreview / TrackPreview (headless GPU renders of poses and tracks)
   Prefabs/Rider.prefab
   Materials/  Meshes/
@@ -162,5 +162,6 @@ Mode persists across scene reloads through a static `PendingMode`; `Tab` cycles 
   flames, flame bridge and SUPERCHARGED border; materials load through `FireMaterials` from `Resources/FX`.
 
 ## Platform
-- Standalone macOS, Universal (x64 + ARM64), Metal only, Input System only (`activeInputHandler: 1`).
+- Standalone macOS, Universal (x64 + ARM64), Metal only; standalone Linux x86_64, Vulkan with OpenGL Core fallback.
+  Input System only (`activeInputHandler: 1`). `scripts/platform.sh` picks the build for the host OS.
 - Builds/smoke tests are run headless with `-batchmode -executeMethod` (see `Assets/Scripts/Editor/BuildScript.cs`).

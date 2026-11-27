@@ -8,7 +8,7 @@
 #   extra args after these are passed to the player
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PLAYER="Builds/macOS/SnowboundIgnite.app/Contents/MacOS/SNOWBOUND IGNITE"
+NEED_UNITY=0 source scripts/platform.sh
 [ -x "$PLAYER" ] || { echo "No build found. Run scripts/build.sh first." >&2; exit 1; }
 LOG="$PWD/autotest.log"
 
