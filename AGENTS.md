@@ -57,6 +57,10 @@ The audio mixer (`Assets/Resources/GameMixer.mixer`) is generated. After changin
 `$UNITY -batchmode -nographics -quit -projectPath . -executeMethod Snowbound.EditorTools.MixerBuilder.Build` (log
 prints `[MIXER] built`) and commit the asset.
 
+The display font (`Assets/Resources/Fonts/SnowboundDisplay.ttf`) is generated from its glyph skeleton. After changing
+`scripts/font/build_display_font.py`, rebuild it with `python3 scripts/font/build_display_font.py` (needs `fonttools`,
+`skia-pathops` and `Pillow`; see `scripts/font/README.md`) and commit the TTF.
+
 The headless run can't take screenshots (`-shot`), because it renders nothing. It is also silent: in batchmode
 `GameAudio` spawns no audio and mutes the listener, so sound can only be checked by the user in a windowed run.
 

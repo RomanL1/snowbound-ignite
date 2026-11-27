@@ -372,6 +372,7 @@ namespace Snowbound
             _small = new GUIStyle(_item) { fontSize = Mathf.RoundToInt(20 * u) };
             _small.normal.textColor = new Color(0.75f, 0.82f, 0.95f);
             _box = new GUIStyle(GUI.skin.box);
+            _title.font = _item.font = _small.font = GameFont.Display;
         }
     }
 }

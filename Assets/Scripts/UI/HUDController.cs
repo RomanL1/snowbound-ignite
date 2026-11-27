@@ -32,7 +32,8 @@ namespace Snowbound
         const float BoostRadius = 180f, BoostY = 28f;
         // Radar strip on the right edge, start at the top, finish at the bottom (D6.6).
         const float RadarX = -46f, RadarH = 560f;
-        const int TickerLines = 4;
+        /// <summary>Maximum trick names visible in the ticker at once, live trick included (D7.14).</summary>
+        public const int TickerTricks = 2;
 
         Font _font;
         RectTransform _root;
@@ -53,7 +54,7 @@ namespace Snowbound
 
         void Awake()
         {
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _font = GameFont.Display;
             Build();
 
             Tricks.OnTrickLanded += (n, p) =>
@@ -164,8 +165,18 @@ namespace Snowbound
                 _ => "",
             };
             _tickerLines.Add($"{name}  <color=#ffffffaa>+{points:N0}</color>{badge}");
-            if (_tickerLines.Count > TickerLines) _tickerLines.RemoveAt(0);
+            TrimTickerLines(_tickerLines);
         }
+
+        /// <summary>Keep only the newest landed tricks in the history (D7.14).</summary>
+        public static void TrimTickerLines(List<string> lines)
+        {
+            while (lines.Count > TickerTricks) lines.RemoveAt(0);
+        }
+
+        /// <summary>Landed-trick lines to show so the ticker never exceeds <see cref="TickerTricks"/> names (D7.14).</summary>
+        public static int TickerHistoryShown(int landed, bool live) =>
+            Mathf.Clamp(landed, 0, TickerTricks - (live ? 1 : 0));
 
         string RaceText()
         {
@@ -521,7 +532,7 @@ namespace Snowbound
             }
             UpdateBridge(ignite, t);
 
-            // Trick ticker above the boost arc: live trick, the combo's last tricks with badges, combo + multiplier.
+            // Trick ticker above the boost arc: at most two trick names (live trick included), badges, combo + multiplier.
             bool combo = Tricks.ComboScore > 0;
             if (!combo && Tricks.LiveTrickName.Length == 0) _tickerLines.Clear();
             _ticker.text = TickerText(combo);
@@ -583,8 +594,10 @@ namespace Snowbound
         string TickerText(bool combo)
         {
             var sb = new System.Text.StringBuilder();
-            foreach (var line in _tickerLines) sb.Append(line).Append('\n');
-            if (Tricks.LiveTrickName.Length > 0)
+            bool live = Tricks.LiveTrickName.Length > 0;
+            int shown = TickerHistoryShown(_tickerLines.Count, live);
+            for (int i = _tickerLines.Count - shown; i < _tickerLines.Count; i++) sb.Append(_tickerLines[i]).Append('\n');
+            if (live)
                 sb.Append(Tricks.IsUbering ? $"<color=#ff7319><size=38>{Tricks.LiveTrickName}</size></color>\n"
                                            : $"<size=38>{Tricks.LiveTrickName}</size>\n");
             if (combo)

@@ -59,7 +59,7 @@ namespace Snowbound
 
         void Awake()
         {
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _font = GameFont.Display;
             _toggle = Button("<Keyboard>/escape", "<Gamepad>/select", "<Gamepad>/start"); // D4.6: Select / Start open the menu
             _up = Button("<Keyboard>/upArrow", "<Keyboard>/w", "<Gamepad>/dpad/up");
             _down = Button("<Keyboard>/downArrow", "<Keyboard>/s", "<Gamepad>/dpad/down");
