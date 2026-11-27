@@ -17,6 +17,13 @@ namespace Snowbound
 
         void Awake()
         {
+            _board = GetComponent<BoardController>();
+            BuildActions();
+        }
+
+        /// <summary>Builds every action from <see cref="InputBindings"/>; call again after a remap.</summary>
+        void BuildActions()
+        {
             // WASD and the left stick feed tricks only while jump is charging; arrows always steer the board.
             _wasd = Vector2Action("MoveWASD", "<Keyboard>/w", "<Keyboard>/s", "<Keyboard>/a", "<Keyboard>/d");
             _arrows = Vector2Action("MoveArrows", "<Keyboard>/upArrow", "<Keyboard>/downArrow", "<Keyboard>/leftArrow", "<Keyboard>/rightArrow");
@@ -26,27 +33,35 @@ namespace Snowbound
             _dpad = new InputAction("DPad", InputActionType.Value, expectedControlType: "Vector2");
             _dpad.AddBinding("<Gamepad>/dpad");
 
-            _jump = Button("Jump", "<Keyboard>/space", "<Gamepad>/buttonSouth");
-            _board = GetComponent<BoardController>();
-            _boost = Button("Boost", "<Keyboard>/leftShift");
+            _jump = Button("Jump", InputBindings.Key(GameAction.Jump), InputBindings.Pad(GameAction.Jump));
+            _boost = Button("Boost", InputBindings.Key(GameAction.Boost), InputBindings.Pad(GameAction.Boost));
             // Square: boost on the ground, tweak in the air (so grab + Square = uber in Uber State). D4.6.
             _square = Button("Square", "<Gamepad>/buttonWest");
-            _grabKey = Button("Grab", "<Keyboard>/j");
+            _grabKey = Button("Grab", InputBindings.Key(GameAction.Grab), InputBindings.Pad(GameAction.Grab));
             _l1 = Button("GrabL1", "<Gamepad>/leftShoulder");
             _r1 = Button("GrabR1", "<Gamepad>/rightShoulder");
             _l2 = Button("GrabL2", "<Gamepad>/leftTrigger");
             _r2 = Button("GrabR2", "<Gamepad>/rightTrigger");
-            _tweak = Button("Tweak", "<Keyboard>/k");
-            _uber = Button("Uber", "<Keyboard>/u"); // gamepad: grab + tweak in Uber State (D4.6)
+            _tweak = Button("Tweak", InputBindings.Key(GameAction.Tweak), InputBindings.Pad(GameAction.Tweak));
+            _uber = Button("Uber", InputBindings.Key(GameAction.Uber), InputBindings.Pad(GameAction.Uber));
             // Flatland press: I / M or right stick up / down (GDD §6).
-            _pressNose = Button("PressNose", "<Keyboard>/i", "<Gamepad>/rightStick/up");
-            _pressTail = Button("PressTail", "<Keyboard>/m", "<Gamepad>/rightStick/down");
+            _pressNose = Button("PressNose", InputBindings.Key(GameAction.PressNose), InputBindings.Pad(GameAction.PressNose));
+            _pressTail = Button("PressTail", InputBindings.Key(GameAction.PressTail), InputBindings.Pad(GameAction.PressTail));
             // D3.1: Q / E shove left / right; gamepad Circle + left stick picks the side (no stick = nearest rival).
-            _shoveLeft = Button("ShoveLeft", "<Keyboard>/q");
-            _shoveRight = Button("ShoveRight", "<Keyboard>/e");
+            _shoveLeft = Button("ShoveLeft", InputBindings.Key(GameAction.ShoveLeft));
+            _shoveRight = Button("ShoveRight", InputBindings.Key(GameAction.ShoveRight));
             _shovePad = Button("ShovePad", "<Gamepad>/buttonEast");
-            Restart = Button("Restart", "<Keyboard>/r", "<Gamepad>/buttonNorth"); // Triangle
-            NextMode = Button("NextMode", "<Keyboard>/tab"); // gamepad: pause menu (Select / Start)
+            Restart = Button("Restart", InputBindings.Key(GameAction.Restart), InputBindings.Pad(GameAction.Restart));
+            NextMode = Button("NextMode", InputBindings.Key(GameAction.NextMode), InputBindings.Pad(GameAction.NextMode));
+        }
+
+        /// <summary>Rebuilds the InputActions from the persisted bindings (settings menu).</summary>
+        public void ReloadBindings()
+        {
+            bool en = isActiveAndEnabled;
+            foreach (var a in All()) { if (a == null) continue; a.Disable(); a.Dispose(); }
+            BuildActions();
+            if (en) foreach (var a in All()) if (a != null) a.Enable();
         }
 
         static InputAction Vector2Action(string name, string up, string down, string left, string right)
@@ -59,9 +74,15 @@ namespace Snowbound
         static InputAction Button(string name, params string[] paths)
         {
             var a = new InputAction(name, InputActionType.Button);
-            foreach (var p in paths) a.AddBinding(p);
+            foreach (var p in paths) if (!string.IsNullOrEmpty(p)) a.AddBinding(p);
             return a;
         }
+
+        // Headless remap check: feed a synthetic key through the same binding table the InputActions use.
+        Key _testKey;
+        bool _testDown;
+        public void TestPress(Key key, bool down) { _testKey = key; _testDown = down; }
+        bool TestHeld(GameAction a) => _testDown && InputBindings.MatchesKey(a, _testKey);
 
         void OnEnable()
         {
@@ -97,7 +118,7 @@ namespace Snowbound
         void Update()
         {
             var prev = State;
-            bool jumpHeld = _jump.IsPressed();
+            bool jumpHeld = _jump.IsPressed() || TestHeld(GameAction.Jump);
             Vector2 wasd = _wasd.ReadValue<Vector2>();
             Vector2 stick = _stick.ReadValue<Vector2>();
             Vector2 trick = wasd + stick;
@@ -115,15 +136,17 @@ namespace Snowbound
                 Move = Vector2.ClampMagnitude(jumpHeld ? _arrows.ReadValue<Vector2>() : _arrows.ReadValue<Vector2>() + trick, 1f),
                 TrickMove = Vector2.ClampMagnitude((jumpHeld ? trick : Vector2.zero) + _dpad.ReadValue<Vector2>(), 1f),
                 JumpHeld = jumpHeld,
-                BoostHeld = _boost.IsPressed() || (square && !airborne),
-                GrabHeld = _grabKey.IsPressed() || pad != GrabKind.ByDirection,
+                BoostHeld = _boost.IsPressed() || TestHeld(GameAction.Boost) || (square && !airborne),
+                GrabHeld = _grabKey.IsPressed() || TestHeld(GameAction.Grab) || pad != GrabKind.ByDirection,
                 Grab = pad,
-                TweakHeld = _tweak.IsPressed() || (square && airborne),
-                Press = (_pressNose.IsPressed() ? 1f : 0f) - (_pressTail.IsPressed() ? 1f : 0f),
-                UberPressed = prev.UberPressed || _uber.WasPressedThisFrame(),
-                ShovePressed = prev.ShovePressed || shoveStart,
-                ShoveHeld = _shoveLeft.IsPressed() || _shoveRight.IsPressed() || _shovePad.IsPressed(),
-                ShoveDir = shoveDir,
+                TweakHeld = _tweak.IsPressed() || TestHeld(GameAction.Tweak) || (square && airborne),
+                Press = ((_pressNose.IsPressed() || TestHeld(GameAction.PressNose)) ? 1f : 0f)
+                        - ((_pressTail.IsPressed() || TestHeld(GameAction.PressTail)) ? 1f : 0f),
+                UberPressed = prev.UberPressed || _uber.WasPressedThisFrame() || TestHeld(GameAction.Uber),
+                ShovePressed = prev.ShovePressed || shoveStart || TestHeld(GameAction.ShoveLeft) || TestHeld(GameAction.ShoveRight),
+                ShoveHeld = _shoveLeft.IsPressed() || _shoveRight.IsPressed() || _shovePad.IsPressed()
+                            || TestHeld(GameAction.ShoveLeft) || TestHeld(GameAction.ShoveRight),
+                ShoveDir = TestHeld(GameAction.ShoveLeft) ? -1f : TestHeld(GameAction.ShoveRight) ? 1f : shoveDir,
             };
         }
     }
