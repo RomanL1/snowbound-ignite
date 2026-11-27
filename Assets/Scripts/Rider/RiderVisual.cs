@@ -31,11 +31,15 @@ namespace Snowbound
             public bool Charging;
             public float JumpCharge;  // 0..1
             public float Overcharge;  // 0..1, held past the sweet spot
-            public bool Tuck, Brake;
+            public bool Tuck, Brake, Grind;
             public float Lean;        // -1..1 steer
+            public float Press;       // +1 nose manual, -1 tail manual
             public string Grab;       // trick label, null when not grabbing
             public bool Uber;
-            public float UberSpin;    // degrees
+            public string UberName;   // roster uber name (D7.6)
+            public float UberProgress;
+            public bool UberIgnite;
+            public float UberSpin;    // legacy fallback, degrees
             public bool Shove;
             public float WipeoutSpin; // degrees
         }
@@ -177,9 +181,14 @@ namespace Snowbound
                 Overcharge = Mathf.Clamp01((Board.ChargeTime - Board.SweetSpotTime) / (Board.SweetSpotWidth * 3f)),
                 Tuck = Board.IsTucking,
                 Brake = Board.IsBraking,
+                Grind = Board.State == RiderState.Grinding,
                 Lean = Board.CurrentInput.Move.x,
+                Press = Board.CurrentInput.Press,
                 Grab = Tricks != null ? Tricks.CurrentGrab : null,
                 Uber = ubering,
+                UberName = Tricks != null ? Tricks.CurrentUberName : null,
+                UberProgress = Tricks != null ? Tricks.UberProgress : 0f,
+                UberIgnite = Tricks != null && Tricks.CurrentUberIsIgnite,
                 UberSpin = _uberSpin,
                 Shove = Rival != null && Rival.IsShoving,
                 WipeoutSpin = Time.time * 400f,
@@ -220,7 +229,27 @@ namespace Snowbound
                         pose.Rear = HandTarget.Free(-0.05f, -0.3f, 0.3f);
                     }
                     if (p.Shove) pose.Rear = HandTarget.Free(0.58f, 0.02f, 0.05f);
-                    rot = p.Brake ? Quaternion.Euler(0f, 60f, -10f) : Quaternion.Euler(0f, 0f, -p.Lean * 18f);
+                    if (p.Press != 0f)
+                    {
+                        // Nose (I) / tail (M) manual: board tips up, weight shifts over the nose or tail.
+                        float dir = Mathf.Sign(p.Press);
+                        pose.HipDrop = 0.1f;
+                        pose.BoardEuler = new Vector3(dir * 16f, 0f, 0f);
+                        pose.TorsoPitch = dir * 22f;
+                        pose.TorsoRoll = dir * 10f;
+                        pose.Front = HandTarget.Free(-0.25f, -0.15f, dir * 0.25f);
+                        pose.Rear = HandTarget.Free(0.25f, -0.15f, dir * 0.25f);
+                    }
+                    rot = p.Brake ? Quaternion.Euler(0f, 60f, -10f) : Quaternion.Euler(0f, 0f, -p.Lean * 18f + (p.Press != 0f ? Mathf.Sign(p.Press) * 6f : 0f));
+                    break;
+                case RiderState.Grinding:
+                    pose.HipDrop = 0.16f;
+                    pose.TorsoPitch = 12f;
+                    pose.TorsoRoll = -p.Lean * 12f;
+                    pose.Front = HandTarget.Free(-0.5f, 0.05f, 0.1f);
+                    pose.Rear = HandTarget.Free(0.5f, 0.05f, 0.1f);
+                    pose.BoardEuler = new Vector3(0f, 0f, -p.Lean * 8f);
+                    rot = Quaternion.Euler(0f, 0f, -p.Lean * 10f);
                     break;
                 case RiderState.Air:
                     if (!RiderPoses.TryGrab(p.Grab, out pose))
@@ -233,9 +262,12 @@ namespace Snowbound
                     }
                     if (p.Uber)
                     {
-                        rot = Quaternion.Euler(0f, 0f, p.UberSpin) * Quaternion.Euler(p.UberSpin * 0.5f, 0f, 0f);
-                        pose.Front = HandTarget.Free(-0.55f, 0.15f, 0f);
-                        pose.Rear = HandTarget.Free(0.55f, 0.15f, 0f);
+                        if (!RiderPoses.TryUber(p.UberName, p.UberProgress, p.UberIgnite, out pose, out rot))
+                        {
+                            rot = Quaternion.Euler(0f, 0f, p.UberSpin) * Quaternion.Euler(p.UberSpin * 0.5f, 0f, 0f);
+                            pose.Front = HandTarget.Free(-0.55f, 0.15f, 0f);
+                            pose.Rear = HandTarget.Free(0.55f, 0.15f, 0f);
+                        }
                     }
                     break;
                 case RiderState.Wipeout:
@@ -273,8 +305,8 @@ namespace Snowbound
             _upper.localRotation = _torso;
 
             // Legs: hips to the bindings, knees toward the toes.
-            Vector3 footF = OnBoard(new Vector3(0f, 1f, FootAlong * 2f));
-            Vector3 footR = OnBoard(new Vector3(0f, 1f, -FootAlong * 2f));
+            Vector3 footF = OnBoard(new Vector3(0f, 1f, FootAlong * 2f)) + Vector3.up * pose.FootLift + Vector3.left * pose.FootSpread;
+            Vector3 footR = OnBoard(new Vector3(0f, 1f, -FootAlong * 2f)) + Vector3.up * pose.FootLift + Vector3.right * pose.FootSpread;
             Limb(_thighF, _shinF, new Vector3(-HipHalfWidth, hipY, 0f), footF, Vector3.forward, Thigh, Shin, ThighThick, ShinThick);
             Limb(_thighR, _shinR, new Vector3(HipHalfWidth, hipY, 0f), footR, Vector3.forward, Thigh, Shin, ThighThick, ShinThick);
 

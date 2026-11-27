@@ -46,7 +46,30 @@ namespace Snowbound.EditorTools
                 yield return (g, Air(g));
                 yield return ($"Tweaked {g}", Air($"Tweaked {g}"));
             }
+            var grind = new RiderVisual.PoseInput { State = RiderState.Grinding, Lean = 0.6f }; yield return ("Grind", grind);
+            var nose = Ground(); nose.Press = 1f; yield return ("Nose Manual", nose);
+            var tail = Ground(); tail.Press = -1f; yield return ("Tail Manual", tail);
             var uber = Air(); uber.Uber = true; uber.UberSpin = 120f; yield return ("Uber", uber);
+            // D7.6: every roster uber gets its own row (and the signature IGNITE uber a bigger one).
+            var game = GameData.Instance;
+            if (game != null)
+            {
+                foreach (var def in game.Riders)
+                {
+                    if (def == null) continue;
+                    if (def.UberNames != null)
+                        foreach (var name in def.UberNames)
+                        {
+                            var u = Air(); u.Uber = true; u.UberName = name; u.UberProgress = 0.45f;
+                            yield return ($"{def.Id}: {name}", u);
+                        }
+                    if (!string.IsNullOrEmpty(def.IgniteUberName))
+                    {
+                        var u = Air(); u.Uber = true; u.UberName = def.IgniteUberName; u.UberProgress = 0.45f; u.UberIgnite = true;
+                        yield return ($"{def.Id}: {def.IgniteUberName} (IGNITE)", u);
+                    }
+                }
+            }
             var wipe = new RiderVisual.PoseInput { State = RiderState.Wipeout, WipeoutSpin = 30f }; yield return ("Wipeout", wipe);
         }
 
@@ -103,7 +126,11 @@ namespace Snowbound.EditorTools
 
             var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
             var row = new Texture2D(size * Views.Length, size, TextureFormat.RGB24, false);
-            var sheet = new Texture2D(size * Views.Length, size * poses.Count, TextureFormat.RGB24, false);
+            // Do not build one sheet taller than Unity's 8K texture limit: a roster of ~50 ubers would exceed it.
+            const int SheetRows = 12;
+            int sheetRows = Mathf.Min(SheetRows, poses.Count);
+            var sheet = new Texture2D(size * Views.Length, size * sheetRows, TextureFormat.RGB24, false);
+            int sheetIndex = 0;
 
             // The first frame comes out unlit grey (materials still loading), so throw one away.
             cam.transform.SetPositionAndRotation(new Vector3(0f, 1f, 10f), Quaternion.Euler(0f, 180f, 0f));
@@ -126,18 +153,30 @@ namespace Snowbound.EditorTools
                     RenderInto(cam, rt);
                     RenderTexture.active = rt;
                     row.ReadPixels(new Rect(0, 0, size, size), v * size, 0);
-                    sheet.ReadPixels(new Rect(0, 0, size, size), v * size, (poses.Count - 1 - i) * size);
+                    sheet.ReadPixels(new Rect(0, 0, size, size), v * size, (sheetRows - 1 - (i % SheetRows)) * size);
                     RenderTexture.active = null;
                 }
                 row.Apply();
                 string file = Path.Combine(outDir, name.Replace(' ', '_') + ".png");
                 File.WriteAllBytes(file, row.EncodeToPNG());
                 Debug.Log($"[PREVIEW] {name} -> {file}");
+                if ((i + 1) % SheetRows == 0 || i == poses.Count - 1)
+                {
+                    sheet.Apply();
+                    int first = sheetIndex * SheetRows;
+                    int count = Mathf.Min(SheetRows, poses.Count - first);
+                    string sheetFile = Path.Combine(outDir, $"sheet_{sheetIndex + 1}.png");
+                    File.WriteAllBytes(sheetFile, sheet.EncodeToPNG());
+                    Debug.Log($"[PREVIEW] sheet {sheetIndex + 1} rows: {string.Join(", ", poses.Skip(first).Take(count).Select(p => p.name))}; columns: {string.Join(", ", Views.Select(v => v.name))} -> {sheetFile}");
+                    sheetIndex++;
+                    if (first + SheetRows < poses.Count)
+                    {
+                        UnityEngine.Object.DestroyImmediate(sheet);
+                        sheet = new Texture2D(size * Views.Length, size * Mathf.Min(SheetRows, poses.Count - first - SheetRows), TextureFormat.RGB24, false);
+                        sheetRows = sheet.height / size;
+                    }
+                }
             }
-            sheet.Apply();
-            string sheetFile = Path.Combine(outDir, "sheet.png");
-            File.WriteAllBytes(sheetFile, sheet.EncodeToPNG());
-            Debug.Log($"[PREVIEW] sheet rows top to bottom: {string.Join(", ", poses.Select(p => p.name))}; columns: {string.Join(", ", Views.Select(v => v.name))} -> {sheetFile}");
 
             rt.Release();
             EditorSettings.asyncShaderCompilation = asyncShaders;

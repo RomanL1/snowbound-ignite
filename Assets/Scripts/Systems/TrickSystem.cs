@@ -37,6 +37,10 @@ namespace Snowbound
         public int LettersLit { get; private set; }
         public bool IsUbering { get; private set; }
         public float UberProgress => IsUbering ? Mathf.Clamp01(_uberTimer / UberDuration) : 0f;
+        /// <summary>Name of the uber currently being performed (D7.6 animation selection).</summary>
+        public string CurrentUberName => IsUbering ? _uberName : null;
+        /// <summary>True while the signature Tier-2 Ignite Uber is running.</summary>
+        public bool CurrentUberIsIgnite => IsUbering && _uberTier2;
         public string CurrentGrab { get; private set; }
         public string LiveTrickName { get; private set; } = "";
         /// <summary>Freshness (0..1) of the trick most recently announced by <see cref="OnTrickLanded"/> (HUD badges).</summary>
