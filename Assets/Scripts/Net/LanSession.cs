@@ -13,15 +13,19 @@ namespace Snowbound
     /// <summary>
     /// LAN 1v1 transport (DECISIONS D4.x). Survives scene reloads. Plain UDP, no package:
     /// <list type="bullet">
-    /// <item>Discovery: every peer broadcasts a beacon to <see cref="DiscoveryPort"/> from its data socket. The first
-    /// other peer heard (beacon or any data packet) becomes the partner. Lower id hosts (owns the start signal).</item>
+    /// <item>Discovery: every peer broadcasts a beacon to each port in <see cref="DiscoveryPort"/> ..
+    /// + <see cref="DiscoveryPortCount"/> from its data socket. The first other peer heard (beacon or any data packet)
+    /// becomes the partner. Lower id hosts (owns the start signal).</item>
+    /// <item>Each copy binds the first free discovery port exclusively. A shared port (SO_REUSEPORT) doesn't work on
+    /// Linux: it hashes each unicast datagram to one of the sockets, often the sender's own, so two copies on one
+    /// machine could miss each other.</item>
     /// <item>Rounds: a scene load is one round. Restart bumps the round on both sides; packets of other rounds are dropped.</item>
     /// </list>
     /// Game code gets messages through <see cref="OnMessage"/>; it never touches sockets.
     /// </summary>
     public class LanSession : MonoBehaviour
     {
-        public const int DiscoveryPort = 47777;
+        public const int DiscoveryPort = 47777, DiscoveryPortCount = 4;
         const uint Magic = 0x53424931; // "SBI1"
         const float BeaconInterval = 0.5f, PeerTimeout = 5f;
 
@@ -82,29 +86,31 @@ namespace Snowbound
                 Destroy(gameObject);
                 return false;
             }
-            try
+            for (int p = DiscoveryPort; p < DiscoveryPort + DiscoveryPortCount && _discovery == null; p++)
             {
-                _discovery = new UdpClient { ExclusiveAddressUse = false };
-                _discovery.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                _discovery.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+                // Mono enables address reuse on Unix unless told otherwise, so switch it off before binding.
+                var u = new UdpClient(AddressFamily.InterNetwork);
+                try
+                {
+                    u.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, false);
+                    u.ExclusiveAddressUse = true;
+                    u.Client.Bind(new IPEndPoint(IPAddress.Any, p));
+                    _discovery = u;
+                }
+                catch (SocketException) { u.Close(); } // taken by another copy on this machine: try the next
             }
-            catch (Exception e)
-            {
-                // Port taken (another copy on this machine without port sharing): we still beacon, and the peer that
-                // hears us pairs by sending to our data socket.
-                Debug.LogWarning($"[LAN] discovery port {DiscoveryPort} unavailable ({e.Message}); beacon-only");
-                _discovery?.Close();
-                _discovery = null;
-            }
+            // All taken: we still beacon, and the peer that hears us pairs by sending to our data socket.
+            if (_discovery == null)
+                Debug.LogWarning($"[LAN] discovery ports {DiscoveryPort}-{DiscoveryPort + DiscoveryPortCount - 1} unavailable; beacon-only");
             BuildBeaconTargets();
-            Debug.Log($"[LAN] session id={Id} data port={((IPEndPoint)_data.Client.LocalEndPoint).Port}");
+            string disc = _discovery != null ? ((IPEndPoint)_discovery.Client.LocalEndPoint).Port.ToString() : "none";
+            Debug.Log($"[LAN] session id={Id} data port={((IPEndPoint)_data.Client.LocalEndPoint).Port} discovery port={disc}");
             return true;
         }
 
         void BuildBeaconTargets()
         {
-            _beaconTargets.Add(new IPEndPoint(IPAddress.Broadcast, DiscoveryPort));
-            _beaconTargets.Add(new IPEndPoint(IPAddress.Loopback, DiscoveryPort)); // two copies on one machine
+            var addrs = new List<IPAddress> { IPAddress.Broadcast, IPAddress.Loopback }; // loopback: two copies on one machine
             try
             {
                 foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
@@ -115,7 +121,7 @@ namespace Snowbound
                         if (ua.Address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ua.Address) || ua.IPv4Mask == null) continue;
                         byte[] ip = ua.Address.GetAddressBytes(), mask = ua.IPv4Mask.GetAddressBytes();
                         for (int i = 0; i < 4; i++) ip[i] = (byte)(ip[i] | ~mask[i]);
-                        _beaconTargets.Add(new IPEndPoint(new IPAddress(ip), DiscoveryPort));
+                        addrs.Add(new IPAddress(ip));
                     }
                 }
             }
@@ -125,7 +131,11 @@ namespace Snowbound
             var args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
                 if (args[i] == "-lanpeer" && IPAddress.TryParse(args[i + 1], out var peer))
-                    _beaconTargets.Add(new IPEndPoint(peer, DiscoveryPort));
+                    addrs.Add(peer);
+
+            foreach (var a in addrs)
+                for (int p = DiscoveryPort; p < DiscoveryPort + DiscoveryPortCount; p++)
+                    _beaconTargets.Add(new IPEndPoint(a, p));
         }
 
         void OnDestroy()
