@@ -216,11 +216,16 @@ boost colours, split gaps, radar order, sprites, surface sounds and the D7.13 fi
   spectators are generated 2D sprite strips for now. Visual only, no colliders. *Needs a windowed look along the
   racing line.*
 - 🟡 **Mountains 2–4** (Glacier Cavern, Neon Timberline, Meltdown Caldera). Each with its own surface mix, lighting,
-  and ambient palette. Concepts are drafted in `MOUNTAINS.md` (2026-11-27); build one mountain at a time.
-  *Glacier Cavern is in the builder (D7.18): blue-ice `MountainTheme`, seracs, roofed caves with skylights, and three
-  tracks — Ice Shelf, Crevasse Dash and Frozen Falls Park, with the Meltwater Line and Narrows shortcuts. Rebuild the
-  scenes and playtest it; Neon and Caldera are still concepts.*
-- ⬜ **Rider art and animation.** Board pose states, tuck, carve lean, grab poses, uber animations (3–4 Tier-1 per rider).
+  and ambient palette, following `MOUNTAINS.md`.
+  *Glacier Cavern (D7.18): blue-ice theme, seracs, roofed caves with skylights; Ice Shelf, Crevasse Dash and Frozen
+  Falls Park, with the Meltwater Line and Narrows shortcuts. Neon Timberline (D7.20): night theme, string lights, lit
+  sign/lodge/gondola, rail-heavy Pine Circuit, Lumber Line and Neon Park, with The Flume and Ghost Train. Meltdown
+  Caldera (D7.21): sunset/lava theme, Slush surface, fissures, steam vents and snow bridges; Lava Chute, Ash Run and
+  Caldera Park, with The Fissure and The Vent. All 12 tracks are real in GameData (no placeholder scenes) and pass the
+  headless `course`/`all` checks per track. Open: the windowed course-feel playtests in `HUMAN_TODO.md`.*
+- ✅ **Rider art and animation** (D7.22). Board pose states for tuck, carve, brake, grind, nose/tail manual, grabs and
+  wipeout; 3–4 per-rider Tier-1 uber sequences plus the signature IGNITE uber, with feet off the bindings and one
+  `RiderPreview` row per uber. *Procedural pose sheets rendered headless; final mesh/rig polish is an optional art pass.*
 - ✅ **Roster.** Settled by D5.2: 6 starters + 4 rival challengers.
 - ✅ **Outfits.** Three shared schemes (Team/Neon/Gold), per-part textures, scarf accessory, Q/E selection, unlocked
   at tier Gold (D7.17).
@@ -232,17 +237,24 @@ per race track, display typeface and two-trick ticker, glacier caves and 2D crow
 live under the Phase 7 interpretations.
 
 **Exit criteria:** all 12 tracks real (no placeholder scenes), each passes headless checks and playtest; riders have
-final poses, ubers and outfits.
+final poses, ubers and outfits. ✅ *Headless: all 12 tracks are real and pass `course` + the full checks (showoff parks
+use `showoff,course,lap`); rider poses and ubers render in the preview sheets. 🟡 Windowed playtests in
+`HUMAN_TODO.md`.*
 
 ---
 
 ## Phase 8 — Polish, performance & release (3–4 weeks)
 
-- ⬜ **Performance targets.** Stable frame pacing on M1 base model (fixed cap from `FramePacing`, verify on M-series Pro/Max). Profile with Metal System Trace.
-- ⬜ **Input.** Full keyboard and gamepad test pass (DualSense, Xbox controller). Remap menu.
-- 🟡 **Settings.** *(`cdbf798`, `7d42c54`: Esc menu pauses the game; vsync, frame cap 30–240, Low/Medium/High/Ultra quality presets on a runtime URP copy, master volume; persisted in PlayerPrefs.)* Still to do: display (windowed/fullscreen, Retina), audio levels, camera (FOV, shake), accessibility (reduced motion, colorblind-safe boost and freshness colors, subtitles for callouts).
+- 🟡 **Performance targets.** *(`FramePacing` cap; a headless five-second probe now logs fps and managed heap growth as the `perf` check: 60 fps and ~244 KB growth on the reference run, with cached HUD strings.)* Still to verify on M1 base / M-series Pro/Max with Metal System Trace.
+- 🟡 **Input.** Full keyboard and gamepad test pass (DualSense, Xbox controller). *Remap menu done (`D8.2`): keyboard and gamepad paths for the core actions, persisted and checked by a synthetic remapped jump. Real hardware pass stays human.*
+- ✅ **Settings** (D8.1). Display (windowed/fullscreen, 720p–4K list), per-mixer-group levels (Master/Music/SFX/Wind/Foley), camera FOV and landing shake, accessibility (reduced motion, colourblind-safe boost/freshness palettes, callout subtitles), persisted in PlayerPrefs and checked by `settings`. *Audio/display feel still needs a windowed pass.*
+- 🟡 **Save migration and crash soak** (D8.3–D8.4). *v1 grudge saves migrate to v2 (fixture check), unknown versions still drop; `scripts/soak.sh` runs every track and mode with exception and heap monitoring.* Final QA on macOS stays human.
 - ⬜ **Universal binary build** signed and notarized for macOS.
-- ⬜ **QA.** Full World Circuit run, crash soak, save migration test.
+- 🟡 **QA.** *Save migration and the headless crash soak are done; the full World Circuit run and final sign-off are human.*
+
+Harness: `-checks all` now also runs `settings` (display/audio/camera/accessibility/persistence), `remap` (a remapped
+jump drives the board), `migration` (v1/v2/v3/garbage fixtures) and `perf` (fps + heap growth). `scripts/run.sh
+--modes` and `--lan` stay separate. `scripts/soak.sh` is the long cross-track/cross-mode pass.
 
 **Exit criteria:** Universal build passes QA; notarized; 60 fps on target hardware in all four mountains.
 

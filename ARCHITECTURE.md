@@ -24,13 +24,14 @@ Assets/
   Shaders/                             Snowbound/Stylized (toon-ramp lit, vertex colours, snow grain/sparkle), Snowbound/Sky,
                                        Snowbound/Fire + Snowbound/UIFire (procedural IGNITE fire, D7.13)
   Scripts/
-    Input/      RiderInputState, RiderInputSource (abstract), PlayerInputSource, AIInputSource
+    Input/      RiderInputState, RiderInputSource (abstract), PlayerInputSource, InputBindings (persisted remap), AIInputSource
     Rider/      BoardController, Rail, Surface (SurfaceType tag + SurfaceProfile), RiderVisual, RiderOutfit (outfit materials + scarf), BoardArt (shaped deck + board atlas), RiderStats (stat → multiplier), RiderTuning (ScriptableObject; asset at Assets/Settings/RiderTuning.asset;
                 holds speeds, surface profiles, wipeout, freshness, boost rates, combo, trick points, shove and grudge numbers)
     Systems/    BoostManager, TrickSystem, RivalSystem, GrudgeStore, GameModeManager, CourseShape, CourseInfo, CourseGround,
-                CourseLayout, CourseContent, FinishLine,
-                GameData + RiderDef + BoardDef + OutfitDef/Outfits (roster/circuit and outfit data), SaveGame (save.json v2),
-                Progression (unlock rules), Session (front-end pick, casts roster riders onto scene bodies)
+                CourseLayout, CourseContent, FinishLine, GameSettings (display/audio/camera/accessibility),
+                GameData + RiderDef + BoardDef + OutfitDef/Outfits (roster/circuit and outfit data),
+                SaveGame (save.json v2, v1 migration), Progression (unlock rules), Session (front-end pick, casts roster
+                riders onto scene bodies)
     Camera/     ArcadeCamera
     UI/         HUDController, SettingsMenu (pause), FrontEndMenu (IMGUI greybox menus), GameFont (Snowbound Display, D7.15)
     FX/         IgniteFX, SurfaceFX (placeholder per-surface particles), FireMaterials (Resources/FX fire materials)
@@ -130,6 +131,14 @@ does not lift it onto the tunnel. A shortcut stays inside the normal width, so p
 unchanged. `AIInputSource` targets the lane only when its `Skill` meets the shortcut's `AiSkill`; the player can
 always choose it.
 
+**Mountain styles (D7.3, D7.18, D7.20–D7.21):** `MountainTheme.Style` selects the scenery pass. Summit is the
+original bank/forest/peaks set, Glacier adds seracs and cave shells, Neon adds string lights, a lit sign, lodge,
+gondola and valley lights, and Caldera adds lava fissures, basalt columns, steam vents, ruined lift towers and snow
+bridges. Theme-dependent materials are per-mountain assets, so rebuilding one mountain cannot change another.
+
+**Slush (D7.21):** `SurfaceType.Slush` uses the Caldera tuning profile (1.45× drag, 0.78× top speed, 1.05× grip)
+and a grey spray layer; it is still a normal collider surface, so the physics path is unchanged.
+
 **Glacier caves (D7.18):** `CourseGround.Caves` lists vaulted ice sections. `CourseGround` builds a visual shell over
 the run with skylight openings, icicles and a few cool point lights; the shell has no collider, so the chase camera
 stays inside it. The cave floor is the normal slab, so physics, gates and respawns are unchanged. `MountainTheme.Style`
@@ -157,6 +166,17 @@ Mode persists across scene reloads through a static `PendingMode`; `Tab` cycles 
 - `SaveGame` owns `save.json` (v2: grudges, track records, beaten challengers, selection); `GrudgeStore` is a view over
   it. `Progression` derives every unlock from best medals + beaten challengers (D5.7, D5.9).
 - `FrontEndMenu` (scene 0): main menu, tier map, rider/board select, unlock notices. Harness/LAN command lines skip it.
+
+### Settings, remapping and saves (Phase 8)
+- `GameSettings`: windowed/fullscreen and a fixed 720p–4K resolution list, per-mixer-group levels (Master/Music/SFX/
+  Wind/Foley via exposed mixer parameters), camera FOV 55–80° and landing shake 0–100%, and accessibility
+  (reduced motion, colourblind boost/freshness palettes, callout subtitles). All persisted in PlayerPrefs; headless
+  runs skip the actual `Screen.SetResolution` call.
+- `InputBindings`: core action → keyboard/gamepad path table in PlayerPrefs. `PlayerInputSource` builds its
+  `InputAction`s from it and `ReloadBindings` rebuilds them after the pause menu's REMAP page captures a key or
+  button. Movement composites and the shoulder-grab gestures stay fixed.
+- `SaveGame.FromJson` migrates v1 (grudge-only) saves to v2, defaulting the Phase 5/8 fields; unknown versions still
+  start fresh. `AutoTestHarness` exercises v1/v2/v3/garbage fixtures.
 
 ### Presentation
 - `ArcadeCamera`: velocity-oriented chase with lag, look-ahead, landing shake and FOV 65° + speed + boost (max ~80°), 88° in IGNITE (GDD §1.1).

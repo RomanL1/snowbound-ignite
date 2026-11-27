@@ -445,6 +445,47 @@ Implementation choices made without an explicit owner call. Change them here if 
   and gate clearance. The tunnel roof is visual-only: a roof collider is hit by the chase camera's terrain raycast,
   which lifts the camera on top of the shell.
 
+- **D7.20 Neon Timberline.** (2026-11-27.) The third mountain becomes a night forest with neon props, built from
+  `NeonTimberline.asset`: **Pine Circuit** (Race), **Lumber Line** (Race) and **Neon Park** (Showoff). Surfaces are
+  packed-heavy with powder/ice accents; the signature is rail-heavy routing (four to eight rails per track) rather than
+  a new physics surface. Scenery adds string lights between bank posts, a lit roadside sign, an amber lodge, a gondola
+  tower and a valley-light carpet, with a handful of point lights (not one per bulb). Shortcuts: **The Flume** (skill
+  0.70) and **Ghost Train** (0.74). Rejected: a fourth surface type for neon (rails already model the line) and a
+  fully emissive tree material (frame pacing; the stylized shader plus a few lights reads at night). Track names and
+  modes follow MOUNTAINS.md.
+- **D7.21 Meltdown Caldera.** (2026-11-27.) The final mountain becomes a sunset volcano: **Lava Chute** (Race),
+  **Ash Run** (Race) and **Caldera Park** (Showoff), with a new **Slush** surface (`SurfaceType.Slush`, friction
+  1.45×, max speed 0.78×, turn grip 1.05×) and slush spray. Lava, fissures, steam vents, basalt columns, ruined lift
+  towers and snow bridges are presentation-only: the slab stays continuous, so a missed line costs speed, never the
+  run. Shortcuts: **The Fissure** (0.80) and **The Vent** (0.82). Rejected: a death-pit volume and a separate lava
+  material per prop (one emissive pair suffices and keeps the frame budget).
+- **D7.22 Rider uber animation.** (2026-11-27.) Each roster uber name gets its own procedural pose sequence in
+  `RiderPoses.TryUber`: the name selects a vertical-spin / flip / board-spin / hand-plant / method archetype and hashes
+  the board angles, hand targets and foot lift, so all 3–4 Tier-1 ubers plus the signature IGNITE uber differ. Feet
+  leave the bindings (`BodyPose.FootLift/FootSpread`); the preview emits one row per rider uber. Rejected: one shared
+  spin (D5.6 placeholder) and hand-authoring 40 clips (no imported animation, D7.1).
+
+## Phase 8 (2026-11-27)
+
+- **D8.1 Settings.** Display (windowed/fullscreen, fixed 720p–4K resolution list), per-mixer-group levels (Master,
+  Music, SFX, Wind, Foley; the mixer exposes all four group volumes), camera FOV 55–80° and landing shake 0–100%,
+  accessibility (reduced motion, blue/amber colourblind boost and freshness palettes, callout subtitle toggle), all
+  persisted in PlayerPrefs. Rejected: a separate settings file (PlayerPrefs already owns UI/audio prefs) and
+  free-form resolutions (the headless host reports none).
+- **D8.2 Input remap.** Core actions (jump, boost, grab, tweak, uber, press nose/tail, shove left/right, restart, next
+  mode) are rebindable to keyboard or gamepad paths, stored in PlayerPrefs by `InputBindings`; the pause menu gains a
+  REMAP page and `PlayerInputSource.ReloadBindings`. Movement axes and the six shoulder-grab combos stay fixed because
+  they are multi-button gestures, not single bindings. Rejected: Input System asset rebinding (the project builds
+  actions in code) and a full remap of every composite.
+- **D8.3 Save migration.** Supersedes the “v1 discarded” part of D5.11: a version-1 grudge-only save now migrates to
+  v2 in memory (grudges kept, Phase 5/8 fields defaulted). Unknown or unreadable versions still start fresh. A harness
+  fixture proves v1, v2, v3 and garbage inputs.
+- **D8.4 Headless performance and soak.** The player logs a five-second perf window (fps + managed heap growth) as a
+  harness check; per-frame HUD strings are cached (speed, boost label, score, ticker, mode panel) so the steady-state
+  heap stays flat. `scripts/soak.sh` runs every track and mode for a long autopilot pass and fails on exceptions,
+  `-batchmode` errors or heap growth. Real-hardware profiling (Metal System Trace, 60 fps on target Macs) stays in
+  `HUMAN_TODO.md`.
+
 ## Platforms (2026-11-25)
 
 - **Linux build.** (Owner, overrides the GDD's macOS-only target.) macOS stays the primary target; the project also
