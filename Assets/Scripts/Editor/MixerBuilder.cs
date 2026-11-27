@@ -34,13 +34,15 @@ namespace Snowbound.EditorTools
             var ground = Prop(mixer, "TargetSnapshot");
             ((Object)ground).name = AudioMix.GroundSnapshot;
 
-            object music = null, wind = null;
+            object music = null, sfx = null, wind = null, foley = null;
             foreach (var name in AudioMix.Groups)
             {
                 var group = Call(mixer, "CreateNewGroup", name, false);
                 Call(mixer, "AddChildToParent", group, master);
                 if (name == AudioMix.MusicGroup) music = group;
-                if (name == AudioMix.WindGroup) wind = group;
+                else if (name == AudioMix.SfxGroup) sfx = group;
+                else if (name == AudioMix.WindGroup) wind = group;
+                else if (name == AudioMix.FoleyGroup) foley = group;
             }
 
             var lowpass = Activator.CreateInstance(Type("AudioMixerEffectController"), "Lowpass Simple");
@@ -60,6 +62,9 @@ namespace Snowbound.EditorTools
 
             Expose(mixer, master, AudioMix.MasterParam);
             Expose(mixer, music, AudioMix.MusicParam);
+            Expose(mixer, sfx, AudioMix.SfxParam);
+            Expose(mixer, wind, AudioMix.WindParam);
+            Expose(mixer, foley, AudioMix.FoleyParam);
 
             EditorUtility.SetDirty((Object)mixer);
             AssetDatabase.SaveAssets();

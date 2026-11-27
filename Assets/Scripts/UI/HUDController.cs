@@ -51,6 +51,10 @@ namespace Snowbound
         RectTransform _showoffFillRect;
         RectTransform _comboTimerRect, _uberTimerRect;
         float _calloutTimer, _hintTimer = 10f, _shownScore;
+        // Per-frame text caching (Phase 8 perf): only rebuild a string when its value changes.
+        int _lastSpeed = int.MinValue, _lastScore = int.MinValue, _lastBoostPct = -1, _lastBoostState = -1;
+        int _lastTickerSig = int.MinValue, _lastResultState = -1;
+        float _modeRefresh;
 
         void Awake()
         {
@@ -131,7 +135,9 @@ namespace Snowbound
         public static string FreshnessBadge(float freshness) => freshness >= 0.999f ? "FRESH!" : freshness <= 0.3001f ? "STALE" : "";
 
         /// <summary>Boost arc colour: cyan, gold while SUPERCHARGED (uber ready), plasma white-blue in IGNITE (GDD §7.4).</summary>
-        public static Color BoostColor(bool ignite, bool supercharged) => ignite ? BoostPlasma : supercharged ? BoostGold : BoostCyan;
+        public static Color BoostColor(bool ignite, bool supercharged) => GameSettings.BoostColor(ignite, supercharged);
+        /// <summary>Accessibility: callout subtitles can be switched off.</summary>
+        public static bool SubtitlesVisible => GameSettings.Subtitles;
 
         /// <summary>
         /// Time gaps (s) to the nearest rider ahead and behind on the course (D6.7): course-distance gap ÷ the player's
@@ -160,8 +166,8 @@ namespace Snowbound
         {
             string badge = FreshnessBadge(freshness) switch
             {
-                "FRESH!" => "  <color=#5fe0ff>FRESH!</color>",
-                "STALE" => "  <color=#ff6a5a>STALE</color>",
+                "FRESH!" => $"  <color=#{ColorUtility.ToHtmlStringRGB(GameSettings.FreshColor)}>FRESH!</color>",
+                "STALE" => $"  <color=#{ColorUtility.ToHtmlStringRGB(GameSettings.StaleColor)}>STALE</color>",
                 _ => "",
             };
             _tickerLines.Add($"{name}  <color=#ffffffaa>+{points:N0}</color>{badge}");
@@ -492,7 +498,12 @@ namespace Snowbound
             float t = Time.unscaledTime;
             bool ignite = Boost.IgniteActive;
 
-            _speed.text = Mathf.RoundToInt(Board.SpeedKmh).ToString();
+            int speed = Mathf.RoundToInt(Board.SpeedKmh);
+            if (speed != _lastSpeed)
+            {
+                _lastSpeed = speed;
+                _speed.text = speed.ToString();
+            }
             _speed.color = Boost.IsBoosting ? Ice : ignite ? Ember : Color.white;
 
             // Boost arc: cyan -> gold (SUPERCHARGED) -> plasma white-blue (IGNITE), D6.5.
@@ -503,21 +514,17 @@ namespace Snowbound
             _boostArc.color = ignite ? Color.Lerp(arcColor, new Color(0.45f, 0.7f, 1f), pulse * 0.5f)
                             : super ? Color.Lerp(arcColor, Color.white, pulse * 0.35f) : arcColor;
             UpdateBoostBorder(t, ignite, super);
-            if (ignite)
+            int boostState = ignite ? 2 : super ? 1 : 0;
+            int boostPct = Mathf.RoundToInt(Boost.Meter * 100f);
+            if (boostState != _lastBoostState || boostPct != _lastBoostPct)
             {
-                _boostLabel.text = "IGNITE\n<size=22>UNLIMITED</size>";
-                _boostLabel.color = BoostPlasma;
+                _lastBoostState = boostState;
+                _lastBoostPct = boostPct;
+                if (ignite) _boostLabel.text = "IGNITE\n<size=22>UNLIMITED</size>";
+                else if (super) _boostLabel.text = $"{boostPct}\n<size=20>SUPERCHARGED  [U / Y]</size>";
+                else _boostLabel.text = $"{boostPct}\n<size=20>BOOST</size>";
             }
-            else if (super)
-            {
-                _boostLabel.text = $"{Mathf.RoundToInt(Boost.Meter * 100f)}\n<size=20>SUPERCHARGED  [U / Y]</size>";
-                _boostLabel.color = Color.Lerp(BoostGold, Color.white, pulse * 0.5f);
-            }
-            else
-            {
-                _boostLabel.text = $"{Mathf.RoundToInt(Boost.Meter * 100f)}\n<size=20>BOOST</size>";
-                _boostLabel.color = Color.white;
-            }
+            _boostLabel.color = ignite ? BoostPlasma : super ? Color.Lerp(BoostGold, Color.white, pulse * 0.5f) : Color.white;
 
             // Letters.
             for (int i = 0; i < 6; i++)
@@ -535,7 +542,12 @@ namespace Snowbound
             // Trick ticker above the boost arc: at most two trick names (live trick included), badges, combo + multiplier.
             bool combo = Tricks.ComboScore > 0;
             if (!combo && Tricks.LiveTrickName.Length == 0) _tickerLines.Clear();
-            _ticker.text = TickerText(combo);
+            int tickerSig = TickerSignature(combo);
+            if (tickerSig != _lastTickerSig)
+            {
+                _lastTickerSig = tickerSig;
+                _ticker.text = TickerText(combo);
+            }
             _comboTimerRect.anchorMax = new Vector2(Tricks.ComboTimer01, 1f);
             _comboTimer.enabled = combo;
             _uberTimerRect.anchorMax = new Vector2(Boost.UberTimer01, 1f);
@@ -543,7 +555,12 @@ namespace Snowbound
             _uberTimer.color = ignite ? Ember : Color.Lerp(Ice, Color.white, pulse);
 
             _shownScore = Mathf.MoveTowards(_shownScore, Tricks.TotalScore, Mathf.Max(200f, Mathf.Abs(Tricks.TotalScore - _shownScore) * 4f) * dt);
-            _score.text = Mathf.RoundToInt(_shownScore).ToString("N0");
+            int shownScore = Mathf.RoundToInt(_shownScore);
+            if (shownScore != _lastScore)
+            {
+                _lastScore = shownScore;
+                _score.text = shownScore.ToString("N0");
+            }
 
             // Mode panel.
             if (Game != null)
@@ -557,11 +574,20 @@ namespace Snowbound
                     GameMode.Showoff => ShowoffText(),
                     _ => Freeride.HasMarker ? "FREERIDE   MARKER SET\nR: WARP   HOLD R: MOVE MARKER" : "FREERIDE\nHOLD R: SET MARKER   R: WARP",
                 };
-                _modePanel.text = head + body;
+                _modeRefresh -= dt;
+                if (_modeRefresh <= 0f)
+                {
+                    _modeRefresh = 0.1f;
+                    _modePanel.text = head + body;
+                }
                 UpdateShowoffBar();
                 _fade.color = new Color(0, 0, 0, Game.PlayerFade);
 
-                _results.text = Game.State == RunState.Finished ? Game.ResultText : "";
+                if ((int)Game.State != _lastResultState)
+                {
+                    _lastResultState = (int)Game.State;
+                    _results.text = Game.State == RunState.Finished ? Game.ResultText : "";
+                }
                 if (Game.State == RunState.Countdown)
                 {
                     _callout.text = Game.WaitingForPeer ? "WAITING FOR\nPLAYER 2" : Mathf.CeilToInt(Game.Countdown).ToString();
@@ -589,6 +615,28 @@ namespace Snowbound
 
             _hintTimer -= dt;
             _hint.enabled = _hintTimer > 0f || Game == null || Game.State != RunState.Running;
+        }
+
+        int TickerSignature(bool combo)
+        {
+            int h = _tickerLines.Count * 31 + (combo ? 17 : 3);
+            h = h * 31 + (Tricks.IsUbering ? 7 : 0);
+            h = h * 31 + Tricks.ComboScore;
+            h = h * 31 + Mathf.RoundToInt(Tricks.Multiplier * 10f);
+            h = h * 31 + Hash(Tricks.LiveTrickName);
+            foreach (var line in _tickerLines) h = h * 31 + Hash(line);
+            return h;
+        }
+
+        static int Hash(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return 0;
+            unchecked
+            {
+                int h = 23;
+                foreach (char c in s) h = h * 31 + c;
+                return h;
+            }
         }
 
         string TickerText(bool combo)
@@ -645,6 +693,7 @@ namespace Snowbound
 
         void Callout(string msg, float duration, Color color)
         {
+            if (!GameSettings.Subtitles) return;
             _callout.text = msg;
             _callout.color = color;
             _calloutTimer = duration;

@@ -41,7 +41,7 @@ namespace Snowbound
                 AudioListener.pause = true;
                 return;
             }
-            GameSettings.ApplyVolume(GameSettings.Volume);
+            GameSettings.ApplyAudio();
             var go = new GameObject("GameAudio");
             DontDestroyOnLoad(go);
             go.AddComponent<GameAudio>();

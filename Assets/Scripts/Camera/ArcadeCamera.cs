@@ -13,7 +13,7 @@ namespace Snowbound
         public BoardController Target;
 
         /// <summary>Current camera FOV (diagnostics).</summary>
-        public float Fov => _cam != null ? _cam.fieldOfView : BaseFov;
+        public float Fov => _cam != null ? _cam.fieldOfView : GameSettings.CameraFov;
 
         public float Distance = 7.5f;
         public float Height = 2.8f;
@@ -47,7 +47,11 @@ namespace Snowbound
             if (Target != null) Target.OnLand -= Shake;
         }
 
-        void Shake(LandingInfo info) => _shake = Mathf.Clamp(0.15f + info.AirTime * 0.12f, 0f, 0.5f) * (info.Clean ? 1f : 2f);
+        void Shake(LandingInfo info)
+        {
+            float strength = GameSettings.ReducedMotion ? 0f : GameSettings.CameraShake / 100f;
+            _shake = Mathf.Clamp(0.15f + info.AirTime * 0.12f, 0f, 0.5f) * (info.Clean ? 1f : 2f) * strength;
+        }
 
         void LateUpdate()
         {
@@ -82,7 +86,9 @@ namespace Snowbound
             float speed01 = Mathf.Clamp01(Target.Speed / Target.MaxBoostSpeed);
             bool boosting = Target.Boost != null && Target.Boost.IsBoosting;
             bool ignite = Target.Boost != null && Target.Boost.IgniteActive;
-            float fov = ignite && boosting ? IgniteFov : BaseFov + SpeedFov * speed01 + (boosting ? BoostFov : 0f);
+            float motion = GameSettings.ReducedMotion ? 0.35f : 1f;
+            float fov = ignite && boosting ? IgniteFov
+                : GameSettings.CameraFov + (SpeedFov * speed01 + (boosting ? BoostFov : 0f)) * motion;
             _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, fov, 1f - Mathf.Exp(-FovSharpness * dt));
         }
 

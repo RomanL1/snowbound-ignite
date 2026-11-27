@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.InputSystem.Utilities;
 using UnityEngine.UI;
 
 namespace Snowbound
@@ -21,30 +22,52 @@ namespace Snowbound
 
         enum Item
         {
-            VSync, FpsCap, Quality, Audio, Controls, ResetRivalries, Resume, Restart, NextMode, MainMenu, Quit,
+            VSync, FpsCap, Quality, Display, Audio, Camera, Accessibility, Controls, Remap, ResetRivalries, Resume,
+            Restart, NextMode, MainMenu, Quit,
+            // display page
+            Fullscreen, Resolution,
             // audio page
-            Volume, Music, MusicVolume, RiderVolume, RivalVolume, Back,
+            Volume, Music, MusicVolume, MixMusic, MixSfx, MixWind, MixFoley, RiderVolume, RivalVolume,
+            // camera / accessibility pages
+            Fov, Shake, ReducedMotion, Colorblind, Subtitles,
+            Back,
         }
 
         static readonly Item[] MainItems =
         {
-            Item.VSync, Item.FpsCap, Item.Quality, Item.Audio, Item.Controls, Item.ResetRivalries, Item.Resume,
-            Item.Restart, Item.NextMode, Item.MainMenu, Item.Quit,
+            Item.Display, Item.Audio, Item.Camera, Item.Accessibility, Item.Controls, Item.Remap, Item.ResetRivalries,
+            Item.Resume, Item.Restart, Item.NextMode, Item.MainMenu, Item.Quit,
         };
+        static readonly Item[] DisplayItems =
+            { Item.Fullscreen, Item.Resolution, Item.VSync, Item.FpsCap, Item.Quality, Item.Back };
         static readonly Item[] AudioItems =
-            { Item.Volume, Item.Music, Item.MusicVolume, Item.RiderVolume, Item.RivalVolume, Item.Back };
+        {
+            Item.Volume, Item.Music, Item.MusicVolume, Item.MixMusic, Item.MixSfx, Item.MixWind, Item.MixFoley,
+            Item.RiderVolume, Item.RivalVolume, Item.Back,
+        };
+        static readonly Item[] CameraItems = { Item.Fov, Item.Shake, Item.Back };
+        static readonly Item[] AccessibilityItems = { Item.ReducedMotion, Item.Colorblind, Item.Subtitles, Item.Back };
 
         static bool IsValue(Item i) => i is Item.VSync or Item.FpsCap or Item.Quality or Item.Volume or Item.Music
-            or Item.MusicVolume or Item.RiderVolume or Item.RivalVolume;
+            or Item.MusicVolume or Item.MixMusic or Item.MixSfx or Item.MixWind or Item.MixFoley
+            or Item.RiderVolume or Item.RivalVolume or Item.Fullscreen or Item.Resolution or Item.Fov or Item.Shake
+            or Item.ReducedMotion or Item.Colorblind or Item.Subtitles;
 
         public static bool IsOpen { get; private set; }
 
         Font _font;
-        GameObject _panel, _mainBox, _audioBox, _controlsBox;
+        GameObject _panel, _mainBox, _audioBox, _displayBox, _cameraBox, _a11yBox, _controlsBox, _remapBox;
         readonly System.Collections.Generic.Dictionary<Item, Image> _rowBg = new();
         readonly System.Collections.Generic.Dictionary<Item, Text> _rowValue = new();
         Item[] _items = MainItems; // rows of the page shown
+        Item _parentItem = Item.Display;
         int _selected;
+        // Remap page state.
+        int _remapIndex, _remapColumn;
+        bool _capturing;
+        Text[,] _remapCells;
+        readonly System.Collections.Generic.List<Image> _remapRows = new();
+        IDisposable _anyButtonSub;
         InputAction _toggle, _up, _down, _left, _right, _submit, _back;
         PlayerInputSource[] _pausedInputs = Array.Empty<PlayerInputSource>();
 
@@ -70,6 +93,7 @@ namespace Snowbound
             _toggle.Enable();
             Build();
             _panel.SetActive(false);
+            _anyButtonSub = InputSystem.onAnyButtonPress.Call(OnAnyButtonPress);
         }
 
         static InputAction Button(params string[] paths)
@@ -83,6 +107,7 @@ namespace Snowbound
 
         void OnDestroy()
         {
+            _anyButtonSub?.Dispose();
             if (IsOpen) Close();
             _toggle.Dispose();
             foreach (var a in NavActions()) a.Dispose();
@@ -117,17 +142,34 @@ namespace Snowbound
         void Update()
         {
             bool controlsShown = IsOpen && _controlsBox.activeSelf;
-            bool subPage = IsOpen && _audioBox.activeSelf;
+            bool remapShown = IsOpen && _remapBox.activeSelf;
+            bool subPage = IsOpen && _items != MainItems;
             // Front end: Esc is "back" there; the pause menu only opens from its main screen.
             if (_toggle.WasPressedThisFrame() && !(!IsOpen && FrontEndMenu.Active && !FrontEndMenu.AtMain))
             {
                 if (controlsShown) ShowControls(false);
-                else if (subPage) ShowPage(MainItems, Item.Audio);
+                else if (remapShown) { CancelCapture(); ShowPage(MainItems, Item.Remap); }
+                else if (subPage) ShowPage(MainItems, _parentItem);
                 else if (IsOpen) Close();
                 else Open();
                 return;
             }
             if (!IsOpen) return;
+            if (remapShown)
+            {
+                if (_capturing)
+                {
+                    if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) CancelCapture();
+                    return;
+                }
+                if (_back.WasPressedThisFrame()) { ShowPage(MainItems, Item.Remap); return; }
+                if (_up.WasPressedThisFrame()) SelectRemap(_remapIndex - 1);
+                if (_down.WasPressedThisFrame()) SelectRemap(_remapIndex + 1);
+                if (_left.WasPressedThisFrame()) { _remapColumn = 0; RefreshRemap(); }
+                if (_right.WasPressedThisFrame()) { _remapColumn = 1; RefreshRemap(); }
+                if (_submit.WasPressedThisFrame()) StartCapture();
+                return;
+            }
             if (controlsShown)
             {
                 if (_back.WasPressedThisFrame() || _submit.WasPressedThisFrame()) ShowControls(false);
@@ -135,7 +177,7 @@ namespace Snowbound
             }
             if (_back.WasPressedThisFrame())
             {
-                if (subPage) ShowPage(MainItems, Item.Audio);
+                if (subPage) ShowPage(MainItems, _parentItem);
                 else Close();
                 return;
             }
@@ -151,6 +193,10 @@ namespace Snowbound
             _controlsBox.SetActive(show);
             _mainBox.SetActive(!show);
             _audioBox.SetActive(false);
+            _displayBox.SetActive(false);
+            _cameraBox.SetActive(false);
+            _a11yBox.SetActive(false);
+            if (_remapBox != null) _remapBox.SetActive(false);
             _items = MainItems;
             Deselect();
         }
@@ -159,11 +205,62 @@ namespace Snowbound
         {
             _items = items;
             _controlsBox.SetActive(false);
+            if (_remapBox != null) _remapBox.SetActive(false);
             _mainBox.SetActive(items == MainItems);
+            _displayBox.SetActive(items == DisplayItems);
             _audioBox.SetActive(items == AudioItems);
+            _cameraBox.SetActive(items == CameraItems);
+            _a11yBox.SetActive(items == AccessibilityItems);
+            _parentItem = items == DisplayItems ? Item.Display
+                : items == AudioItems ? Item.Audio
+                : items == CameraItems ? Item.Camera
+                : items == AccessibilityItems ? Item.Accessibility : Item.Display;
             _selected = Mathf.Max(0, Array.IndexOf(items, select));
+            _items = items;
             Deselect();
             Refresh();
+        }
+
+        // ------------------------------------------------------------------ remap page
+        void SelectRemap(int i)
+        {
+            _remapIndex = (i + InputBindings.Count) % InputBindings.Count;
+            RefreshRemap();
+        }
+
+        void StartCapture()
+        {
+            _capturing = true;
+            RefreshRemap();
+        }
+
+        void CancelCapture()
+        {
+            _capturing = false;
+            RefreshRemap();
+        }
+
+        void OnAnyButtonPress(InputControl control)
+        {
+            if (!_capturing || !IsOpen || _remapBox == null || !_remapBox.activeSelf) return;
+            string path = null;
+            if (control.device is Keyboard) path = "<Keyboard>/" + control.name;
+            else if (control.device is Gamepad)
+            {
+                string p = control.path;
+                int idx = p.IndexOf("/Gamepad/", StringComparison.OrdinalIgnoreCase);
+                if (idx >= 0) path = "<Gamepad>/" + p.Substring(idx + "/Gamepad/".Length);
+            }
+            if (path == null) return;
+            var action = InputBindings.Actions[_remapIndex];
+            if (_remapColumn == 0)
+            {
+                if (path.StartsWith("<Keyboard>/")) InputBindings.SetKey(action, path);
+            }
+            else if (path.StartsWith("<Gamepad>/")) InputBindings.SetPad(action, path);
+            _capturing = false;
+            foreach (var p in FindObjectsByType<PlayerInputSource>(FindObjectsInactive.Exclude)) p.ReloadBindings();
+            RefreshRemap();
         }
 
         void Select(int i)
@@ -191,6 +288,27 @@ namespace Snowbound
                 case Item.Quality:
                     GameSettings.SetQuality(Mathf.Clamp(GameSettings.Quality + dir, 0, GameSettings.QualityCount - 1));
                     break;
+                case Item.Fullscreen:
+                    GameSettings.SetFullscreen(!GameSettings.Fullscreen);
+                    break;
+                case Item.Resolution:
+                    GameSettings.SetResolution(GameSettings.ResolutionIndex + dir);
+                    break;
+                case Item.Fov:
+                    GameSettings.SetCameraFov(GameSettings.CameraFov + dir * 5f);
+                    break;
+                case Item.Shake:
+                    GameSettings.SetCameraShake(GameSettings.CameraShake + dir * 10);
+                    break;
+                case Item.ReducedMotion:
+                    GameSettings.SetReducedMotion(!GameSettings.ReducedMotion);
+                    break;
+                case Item.Colorblind:
+                    GameSettings.SetColorblind(!GameSettings.Colorblind);
+                    break;
+                case Item.Subtitles:
+                    GameSettings.SetSubtitles(!GameSettings.Subtitles);
+                    break;
                 case Item.Volume:
                     GameSettings.SetVolume(GameSettings.Volume + dir);
                     break;
@@ -200,6 +318,10 @@ namespace Snowbound
                 case Item.MusicVolume: Step(GameSettings.Channel.Music, dir); break;
                 case Item.RiderVolume: Step(GameSettings.Channel.Rider, dir); break;
                 case Item.RivalVolume: Step(GameSettings.Channel.Rivals, dir); break;
+                case Item.MixMusic: StepMix(GameSettings.MixGroup.Music, dir); break;
+                case Item.MixSfx: StepMix(GameSettings.MixGroup.Sfx, dir); break;
+                case Item.MixWind: StepMix(GameSettings.MixGroup.Wind, dir); break;
+                case Item.MixFoley: StepMix(GameSettings.MixGroup.Foley, dir); break;
             }
             Refresh();
         }
@@ -207,14 +329,21 @@ namespace Snowbound
         static void Step(GameSettings.Channel c, int dir) =>
             GameSettings.SetChannelVolume(c, GameSettings.ChannelVolume(c) + dir);
 
+        static void StepMix(GameSettings.MixGroup g, int dir) =>
+            GameSettings.SetMixVolume(g, GameSettings.MixVolume(g) + dir);
+
         static string Percent(int step) => step == 0 ? "MUTE" : $"{step * 100 / GameSettings.VolumeSteps}%";
 
         void Activate(Item item)
         {
             switch (item)
             {
+                case Item.Display: ShowPage(DisplayItems, Item.Fullscreen); break;
                 case Item.Audio: ShowPage(AudioItems, Item.Volume); break;
-                case Item.Back: ShowPage(MainItems, Item.Audio); break;
+                case Item.Camera: ShowPage(CameraItems, Item.Fov); break;
+                case Item.Accessibility: ShowPage(AccessibilityItems, Item.ReducedMotion); break;
+                case Item.Remap: ShowRemap(); break;
+                case Item.Back: ShowPage(MainItems, _parentItem); break;
                 case Item.Controls: ShowControls(true); break;
                 case Item.ResetRivalries: GrudgeStore.Reset(); break; // D3.9
                 case Item.Resume: Close(); break;
@@ -244,9 +373,20 @@ namespace Snowbound
                     Item.VSync => GameSettings.VSync ? "ON" : "OFF",
                     Item.FpsCap => GameSettings.VSync ? $"{GameSettings.FpsCap}  (VSYNC ON)" : GameSettings.FpsCap.ToString(),
                     Item.Quality => GameSettings.QualityName(GameSettings.Quality),
+                    Item.Fullscreen => GameSettings.Fullscreen ? "FULLSCREEN" : "WINDOWED",
+                    Item.Resolution => GameSettings.ResolutionLabel,
+                    Item.Fov => $"{GameSettings.CameraFov:0}°",
+                    Item.Shake => Percent(GameSettings.CameraShake),
+                    Item.ReducedMotion => GameSettings.ReducedMotion ? "ON" : "OFF",
+                    Item.Colorblind => GameSettings.Colorblind ? "ON" : "OFF",
+                    Item.Subtitles => GameSettings.Subtitles ? "ON" : "OFF",
                     Item.Volume => Percent(GameSettings.Volume),
                     Item.Music => GameSettings.MusicOn ? "ON" : "OFF",
                     Item.MusicVolume => Percent(GameSettings.ChannelVolume(GameSettings.Channel.Music)),
+                    Item.MixMusic => Percent(GameSettings.MixVolume(GameSettings.MixGroup.Music)),
+                    Item.MixSfx => Percent(GameSettings.MixVolume(GameSettings.MixGroup.Sfx)),
+                    Item.MixWind => Percent(GameSettings.MixVolume(GameSettings.MixGroup.Wind)),
+                    Item.MixFoley => Percent(GameSettings.MixVolume(GameSettings.MixGroup.Foley)),
                     Item.RiderVolume => Percent(GameSettings.ChannelVolume(GameSettings.Channel.Rider)),
                     Item.RivalVolume => Percent(GameSettings.ChannelVolume(GameSettings.Channel.Rivals)),
                     _ => "",
@@ -284,11 +424,21 @@ namespace Snowbound
 
             _mainBox = BuildPage(dim.rectTransform, "PAUSED", MainItems,
                 "UP/DOWN select · LEFT/RIGHT change · ENTER confirm · ESC resume");
+            _displayBox = BuildPage(dim.rectTransform, "DISPLAY", DisplayItems,
+                "UP/DOWN select · LEFT/RIGHT change · ESC / B back");
+            _displayBox.SetActive(false);
             _audioBox = BuildPage(dim.rectTransform, "AUDIO", AudioItems,
                 "UP/DOWN select · LEFT/RIGHT change · ESC / B back");
             _audioBox.SetActive(false);
+            _cameraBox = BuildPage(dim.rectTransform, "CAMERA", CameraItems,
+                "UP/DOWN select · LEFT/RIGHT change · ESC / B back");
+            _cameraBox.SetActive(false);
+            _a11yBox = BuildPage(dim.rectTransform, "ACCESSIBILITY", AccessibilityItems,
+                "UP/DOWN select · LEFT/RIGHT change · ESC / B back");
+            _a11yBox.SetActive(false);
 
             BuildControls(dim.rectTransform);
+            BuildRemap(dim.rectTransform);
         }
 
         GameObject BuildPage(RectTransform parent, string heading, Item[] items, string hintText)
@@ -317,10 +467,25 @@ namespace Snowbound
                     Item.VSync => "VSYNC",
                     Item.FpsCap => "FRAME CAP",
                     Item.Quality => "GRAPHICS",
+                    Item.Display => "DISPLAY",
                     Item.Audio => "AUDIO",
+                    Item.Camera => "CAMERA",
+                    Item.Accessibility => "ACCESSIBILITY",
+                    Item.Remap => "REMAP CONTROLS",
+                    Item.Fullscreen => "WINDOW MODE",
+                    Item.Resolution => "RESOLUTION",
+                    Item.Fov => "FIELD OF VIEW",
+                    Item.Shake => "LANDING SHAKE",
+                    Item.ReducedMotion => "REDUCED MOTION",
+                    Item.Colorblind => "COLORBLIND PALETTE",
+                    Item.Subtitles => "CALLOUT SUBTITLES",
                     Item.Volume => "MASTER",
                     Item.Music => "MUSIC",
-                    Item.MusicVolume => "MUSIC VOLUME",
+                    Item.MusicVolume => "MUSIC LEVEL",
+                    Item.MixMusic => "MIXER: MUSIC",
+                    Item.MixSfx => "MIXER: SFX",
+                    Item.MixWind => "MIXER: WIND",
+                    Item.MixFoley => "MIXER: FOLEY",
                     Item.RiderVolume => "YOUR RIDER",
                     Item.RivalVolume => "OPPONENTS",
                     Item.Back => "BACK",
@@ -426,6 +591,100 @@ namespace Snowbound
 
             var hint = NewText("Hint", box.rectTransform, "ESC / ENTER / B back", 22, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
             Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-180, 50), new Vector2(320, 40));
+        }
+
+        // ------------------------------------------------------------------ remap page (Phase 8)
+        void ShowRemap()
+        {
+            _mainBox.SetActive(false);
+            _displayBox.SetActive(false);
+            _audioBox.SetActive(false);
+            _cameraBox.SetActive(false);
+            _a11yBox.SetActive(false);
+            _controlsBox.SetActive(false);
+            _remapBox.SetActive(true);
+            _remapIndex = 0;
+            _remapColumn = 0;
+            _capturing = false;
+            RefreshRemap();
+        }
+
+        void BuildRemap(RectTransform parent)
+        {
+            int rows = InputBindings.Count;
+            const float rowH = 42f, width = 1180f, top = 170f;
+            float height = top + rows * rowH + 100f;
+            var box = NewImage("Remap", parent, Panel);
+            Place(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height));
+            _remapBox = box.gameObject;
+            _remapBox.SetActive(false);
+
+            var title = NewText("Title", box.rectTransform, "REMAP CONTROLS", 58, TextAnchor.MiddleCenter, Ember);
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(width, 80));
+
+            float[] colX = { -330f, 130f, 390f };
+            float[] colW = { 430f, 300f, 360f };
+            TextAnchor[] colAlign = { TextAnchor.MiddleLeft, TextAnchor.MiddleCenter, TextAnchor.MiddleCenter };
+            string[] header = { "ACTION", "KEYBOARD", "GAMEPAD" };
+            for (int c = 0; c < 3; c++)
+            {
+                var h = NewText("Header", box.rectTransform, header[c], 24, colAlign[c], Ember);
+                Place(h.rectTransform, new Vector2(0.5f, 1f), new Vector2(colX[c], -top + 18f), new Vector2(colW[c], 34f));
+            }
+
+            _remapCells = new Text[rows, 2];
+            _remapRows.Clear();
+            for (int r = 0; r < rows; r++)
+            {
+                float y = -top - 20f - r * rowH - rowH / 2f;
+                var bg = NewImage("Row", box.rectTransform, Row);
+                bg.raycastTarget = true;
+                Place(bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(width - 80f, rowH));
+                _remapRows.Add(bg);
+                var label = NewText("Action", bg.rectTransform, InputBindings.Name(InputBindings.Actions[r]), 26, TextAnchor.MiddleLeft, Color.white);
+                Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(colX[0], 0), new Vector2(colW[0], rowH));
+                for (int c = 0; c < 2; c++)
+                {
+                    _remapCells[r, c] = NewText("Binding", bg.rectTransform, "", 26, TextAnchor.MiddleCenter, Color.white);
+                    Place(_remapCells[r, c].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(colX[c + 1], 0), new Vector2(colW[c + 1], rowH));
+                }
+                int index = r;
+                var btn = bg.gameObject.AddComponent<Button>();
+                btn.transition = Selectable.Transition.None;
+                btn.navigation = new Navigation { mode = Navigation.Mode.None };
+                btn.onClick.AddListener(() => { _remapIndex = index; _remapColumn = 0; StartCapture(); Deselect(); });
+            }
+
+            var back = NewImage("Back", box.rectTransform, RowSelected);
+            back.raycastTarget = true;
+            Place(back.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 48), new Vector2(300, 50));
+            var backText = NewText("Label", back.rectTransform, "BACK", 28, TextAnchor.MiddleCenter, Color.white);
+            Stretch(backText.rectTransform);
+            var backButton = back.gameObject.AddComponent<Button>();
+            backButton.transition = Selectable.Transition.None;
+            backButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            backButton.onClick.AddListener(() => { CancelCapture(); ShowPage(MainItems, Item.Remap); });
+
+            var hint = NewText("Hint", box.rectTransform,
+                "UP/DOWN select · LEFT/RIGHT keyboard or gamepad · ENTER rebind · ESC back", 22,
+                TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
+            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 10), new Vector2(width, 30));
+        }
+
+        void RefreshRemap()
+        {
+            if (_remapCells == null) return;
+            for (int r = 0; r < InputBindings.Count; r++)
+            {
+                _remapRows[r].color = r == _remapIndex ? RowSelected : Row;
+                var a = InputBindings.Actions[r];
+                _remapCells[r, 0].text = _capturing && r == _remapIndex && _remapColumn == 0
+                    ? "PRESS A KEY" : InputBindings.Label(InputBindings.Key(a));
+                _remapCells[r, 1].text = _capturing && r == _remapIndex && _remapColumn == 1
+                    ? "PRESS A BUTTON" : InputBindings.Label(InputBindings.Pad(a));
+                _remapCells[r, 0].color = _remapColumn == 0 ? Ember : Color.white;
+                _remapCells[r, 1].color = _remapColumn == 1 ? Ember : Color.white;
+            }
         }
 
         void ArrowButton(RectTransform parent, string glyph, Vector2 pos, Action onClick)

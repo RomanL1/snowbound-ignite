@@ -14,7 +14,11 @@ namespace Snowbound
         public const string MusicGroup = "Music", SfxGroup = "SFX", WindGroup = "Wind", FoleyGroup = "Foley";
         public static readonly string[] Groups = { MusicGroup, SfxGroup, WindGroup, FoleyGroup };
         public const string GroundSnapshot = "Ground", AirSnapshot = "Air";
-        public const string MasterParam = "MasterVolume", MusicParam = "MusicVolume";
+        public const string MasterParam = "MasterVolume", MusicParam = "MusicVolume",
+            SfxParam = "SfxVolume", WindParam = "WindVolume", FoleyParam = "FoleyVolume";
+        /// <summary>The exposed volume parameter for a mixer group (D6.2, Phase 8 settings).</summary>
+        public static string ParamFor(string group) => group == MusicGroup ? MusicParam
+            : group == SfxGroup ? SfxParam : group == WindGroup ? WindParam : FoleyParam;
 
         static AudioMixer _mixer;
         static bool _loaded;
