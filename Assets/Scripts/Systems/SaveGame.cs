@@ -113,13 +113,28 @@ namespace Snowbound
 
         public static string ToJson(SaveData d) => JsonUtility.ToJson(d, true);
 
-        /// <summary>Parses a save; null when it is unreadable or of another version.</summary>
+        /// <summary>
+        /// Parses a save. Version 2 is current; version 1 (dev-era grudge-only file, D5.11) is migrated in place by
+        /// keeping its grudge list and defaulting the Phase 5/8 fields; unreadable or unknown versions return null.
+        /// </summary>
         public static SaveData FromJson(string json)
         {
             try
             {
                 var d = JsonUtility.FromJson<SaveData>(json);
                 if (d == null) return null;
+                if (d.Version == 1)
+                {
+                    if (d.Grudges == null) d.Grudges = new List<GrudgeEntry>();
+                    d.Version = Version;
+                    d.Tracks ??= new List<TrackRecord>();
+                    d.BeatenChallengers ??= new List<string>();
+                    d.SelectedRider ??= "";
+                    d.SelectedBoard ??= "";
+                    d.SelectedOutfit ??= "";
+                    Debug.Log($"[Snowbound] save.json migrated v1 -> v2 ({d.Grudges.Count} grudge entries)");
+                    return d;
+                }
                 if (d.Version != Version)
                 {
                     Debug.Log($"[Snowbound] save.json version {d.Version} discarded (current {Version})");
@@ -128,6 +143,8 @@ namespace Snowbound
                 d.Grudges ??= new List<GrudgeEntry>();
                 d.Tracks ??= new List<TrackRecord>();
                 d.BeatenChallengers ??= new List<string>();
+                d.SelectedRider ??= "";
+                d.SelectedBoard ??= "";
                 d.SelectedOutfit ??= "";
                 return d;
             }
