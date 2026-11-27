@@ -177,6 +177,15 @@ namespace Snowbound
         /// <summary>World direction into the course frame at distance z (x across, z downhill).</summary>
         public Vector3 DirectionToLocal(Vector3 dir, float z) => Quaternion.Inverse(RotationAt(z)) * dir;
 
+        /// <summary>Shortcut lane target at z for a rider with this skill (D7.5); false on the main line.</summary>
+        public bool TryShortcutLane(float z, float skill, out float x, out float halfWidth)
+        {
+            if (Shape != null) return Shape.TryShortcutLane(z, skill, out x, out halfWidth);
+            x = 0f;
+            halfWidth = 0f;
+            return false;
+        }
+
         /// <summary>Metres travelled down the course.</summary>
         public float Progress(Vector3 world) => ToLocal(world).z;
         public float Progress01(Vector3 world) => Mathf.Clamp01(Progress(world) / Length);

@@ -29,8 +29,25 @@ namespace Snowbound
             public float Z0, Z1;
         }
 
+        /// <summary>
+        /// A risky shortcut (D7.5): a narrow ice lane that tapers off the main line, runs through a rock tunnel and
+        /// merges back. It stays inside the course width, so race progress, gates and respawns keep their meaning.
+        /// </summary>
+        [Serializable]
+        public struct Shortcut
+        {
+            public string Name;
+            [Tooltip("Tunnel core: lane start/end distance (m).")] public float Z0, Z1;
+            [Tooltip("Entry and exit taper length (m).")] public float Merge;
+            [Tooltip("Lane centre offset at the core (+ = right).")] public float X;
+            [Tooltip("Half the lane width at the core (m).")] public float HalfWidth;
+            [Range(0f, 1f)] public float AiSkill;
+            public SurfaceType Surface;
+        }
+
         public Node[] Nodes = { new Node { Z = 0f, Yaw = 0f, Pitch = 14f, Bank = 0f, HalfWidth = 45f } };
         public Zone[] FeatureZones = new Zone[0];
+        [Tooltip("Race shortcuts (D7.5). Empty on Showoff courses.")] public Shortcut[] Shortcuts = new Shortcut[0];
         [Tooltip("Sampled from this distance (behind the start line) ...")] public float From = -60f;
         [Tooltip("... to this one (past the finish).")] public float To = 1700f;
         public float Step = 2f;
@@ -99,6 +116,58 @@ namespace Snowbound
                 var n = ValuesAt(z);
                 return Quaternion.Euler(n.Pitch, n.Yaw, 0f) * Vector3.forward;
             }
+        }
+
+        /// <summary>
+        /// Lane centre and half-width at distance z. The lane leaves the main line over <see cref="Shortcut.Merge"/>,
+        /// holds its offset through the tunnel and blends back afterwards. At the taper ends the lane is centred and
+        /// wider than the core, so it overlaps the main slab.
+        /// </summary>
+        public static bool Lane(Shortcut s, float z, out float x, out float halfWidth)
+        {
+            x = 0f;
+            halfWidth = 0f;
+            if (s.HalfWidth <= 0f || s.Z1 <= s.Z0) return false;
+            float merge = Mathf.Max(1f, s.Merge);
+            if (z < s.Z0 - merge || z > s.Z1 + merge) return false;
+
+            if (z < s.Z0)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(s.Z0 - merge, s.Z0, z));
+                x = s.X * t;
+                halfWidth = Mathf.Lerp(s.HalfWidth * 1.8f, s.HalfWidth, t);
+            }
+            else if (z > s.Z1)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(s.Z1 + merge, s.Z1, z));
+                x = s.X * t;
+                halfWidth = Mathf.Lerp(s.HalfWidth * 1.8f, s.HalfWidth, t);
+            }
+            else
+            {
+                x = s.X;
+                halfWidth = s.HalfWidth;
+            }
+            return true;
+        }
+
+        /// <summary>Lane target for a rider with this skill: the first shortcut it is willing to take at z.</summary>
+        public bool TryShortcutLane(float z, float skill, out float x, out float halfWidth)
+        {
+            if (Shortcuts == null)
+            {
+                x = 0f;
+                halfWidth = 0f;
+                return false;
+            }
+            foreach (var s in Shortcuts)
+            {
+                if (skill + 1e-4f < s.AiSkill) continue;
+                if (Lane(s, z, out x, out halfWidth)) return true;
+            }
+            x = 0f;
+            halfWidth = 0f;
+            return false;
         }
 
         public bool InFeatureZone(float z0, float z1)

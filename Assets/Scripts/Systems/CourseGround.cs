@@ -7,9 +7,9 @@ namespace Snowbound
 {
     /// <summary>
     /// The rideable ground of a shaped course (D7.9–D7.11): the slab as a ribbon along the <see cref="CourseInfo"/>
-    /// centreline, invisible walls along both edges and at both ends, and powder/ice strips (GDD §1.2). Generated on load
-    /// (and in the editor) from the shape, so scenes carry no large collider meshes. Kickers, rails and gates stay
-    /// builder-placed objects.
+    /// centreline, invisible walls along both edges and at both ends, powder/ice strips (GDD §1.2) and the D7.5
+    /// shortcut ice lanes with their rock tunnels. Generated on load (and in the editor) from the shape, so scenes
+    /// carry no large collider meshes. Kickers, rails and gates stay builder-placed objects.
     /// </summary>
     [ExecuteAlways]
     [RequireComponent(typeof(CourseInfo))]
@@ -27,11 +27,20 @@ namespace Snowbound
         public Material SnowMaterial;
         public Patch[] Patches = new Patch[0];
 
+        [Header("Shortcuts (D7.5)")]
+        [Tooltip("Ice lane surface; falls back to Resources/Materials/ShortcutIce.")]
+        public Material ShortcutMaterial;
+        [Tooltip("Rock tunnel shell; falls back to Resources/Materials/TunnelRock.")]
+        public Material TunnelMaterial;
+        [Tooltip("Glowing entrance arch; falls back to Resources/Materials/ShortcutGlow.")]
+        public Material ShortcutArchMaterial;
+
         const float Step = 2f;          // rows along the course
         const int Across = 8;           // columns across (banked surfaces stay flat across, but walls need edges)
         const float WallHeight = 6f;
         const float WallDepth = 10f;    // walls reach well below the slab, so nothing slips under an edge
         const float PatchLift = 0.005f; // proud of the slab, so the ground probe hits it first
+        const float LaneLift = 0.02f;   // above surface patches so the shortcut ice owns the ground probe
 
         readonly List<UnityEngine.Object> _owned = new List<UnityEngine.Object>();
         bool _built;
@@ -54,6 +63,7 @@ namespace Snowbound
                 var p = Patches[i];
                 Spawn($"{p.Type}_{i}", Ribbon(course, p.Z0, p.Z1, PatchLift), p.Material, true, p.Type);
             }
+            BuildShortcuts(course);
             _built = true;
         }
 
@@ -130,6 +140,136 @@ namespace Snowbound
             go.transform.SetPositionAndRotation(course.ToWorld(local), course.RotationAt(local.z));
             go.layer = parent.gameObject.layer;
             go.AddComponent<BoxCollider>().size = size;
+        }
+
+        // ------------------------------------------------------------------ shortcuts (D7.5)
+        void BuildShortcuts(CourseInfo course)
+        {
+            var shape = course.Shape;
+            if (shape == null || shape.Shortcuts == null || shape.Shortcuts.Length == 0) return;
+
+            var ice = ShortcutMaterial != null ? ShortcutMaterial : Resources.Load<Material>("Materials/ShortcutIce");
+            var rock = TunnelMaterial != null ? TunnelMaterial : Resources.Load<Material>("Materials/TunnelRock");
+            var glow = ShortcutArchMaterial != null ? ShortcutArchMaterial : Resources.Load<Material>("Materials/ShortcutGlow");
+            foreach (var s in shape.Shortcuts) BuildShortcut(course, s, ice, rock, glow);
+        }
+
+        void BuildShortcut(CourseInfo course, CourseShape.Shortcut s, Material ice, Material rock, Material glow)
+        {
+            if (s.HalfWidth <= 0f || s.Z1 <= s.Z0) return;
+            Spawn($"{s.Name}_Lane", LaneRibbon(course, s), ice, true, s.Surface);
+            Spawn($"{s.Name}_Tunnel", TunnelShell(course, s), rock, false, null);
+            TunnelWalls(course, s);
+            TunnelArches(course, s, rock, glow);
+        }
+
+        /// <summary>Narrow ice ribbon that leaves the main line, runs through the tunnel and merges back.</summary>
+        Mesh LaneRibbon(CourseInfo course, CourseShape.Shortcut s)
+        {
+            float z0 = s.Z0 - Mathf.Max(1f, s.Merge), z1 = s.Z1 + Mathf.Max(1f, s.Merge);
+            int rows = Mathf.Max(1, Mathf.CeilToInt((z1 - z0) / Step));
+            const int Across = 4;
+            var v = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var t = new List<int>();
+            for (int r = 0; r <= rows; r++)
+            {
+                float z = Mathf.Lerp(z0, z1, (float)r / rows);
+                CourseShape.Lane(s, z, out float x, out float hw);
+                for (int c = 0; c <= Across; c++)
+                {
+                    float lx = x + Mathf.Lerp(-hw, hw, (float)c / Across);
+                    v.Add(Local(course.ToWorld(new Vector3(lx, LaneLift, z))));
+                    uv.Add(new Vector2((float)c / Across, z / 10f));
+                }
+            }
+            for (int r = 0; r < rows; r++)
+            for (int c = 0; c < Across; c++)
+            {
+                int a = r * (Across + 1) + c, b = a + 1, d = a + Across + 1, e = d + 1;
+                t.AddRange(new[] { a, d, e, a, e, b });
+            }
+            return MakeMesh($"{s.Name}_Lane", v, uv, t);
+        }
+
+        /// <summary>Half-arch rock shell over the tunnel core, rendered from both sides.</summary>
+        Mesh TunnelShell(CourseInfo course, CourseShape.Shortcut s)
+        {
+            const int segs = 12;
+            int rows = Mathf.Max(2, Mathf.CeilToInt((s.Z1 - s.Z0) / 3f));
+            float half = s.HalfWidth + 0.8f;
+            float height = Mathf.Max(4.5f, s.HalfWidth * 1.2f + 1.5f);
+            var md = new MountainScenery.MeshData();
+
+            Vector3[] Row(float z)
+            {
+                var row = new Vector3[segs + 1];
+                for (int k = 0; k <= segs; k++)
+                {
+                    float a = Mathf.PI * k / segs;
+                    row[k] = Local(course.ToWorld(new Vector3(s.X + Mathf.Cos(a) * half, Mathf.Sin(a) * height, z)));
+                }
+                return row;
+            }
+
+            for (int r = 0; r < rows; r++)
+            {
+                float za = Mathf.Lerp(s.Z0, s.Z1, (float)r / rows);
+                float zb = Mathf.Lerp(s.Z0, s.Z1, (float)(r + 1) / rows);
+                var a = Row(za);
+                var b = Row(zb);
+                Vector3 axis = Local(course.ToWorld(new Vector3(s.X, height * 0.4f, (za + zb) * 0.5f)));
+                for (int k = 0; k < segs; k++)
+                {
+                    Vector3 mid = (a[k] + a[k + 1] + b[k] + b[k + 1]) * 0.25f;
+                    Vector3 inward = axis - mid;
+                    PropMeshes.QuadFacing(md, a[k], a[k + 1], b[k + 1], b[k], inward, Color.white);
+                    PropMeshes.QuadFacing(md, a[k], a[k + 1], b[k + 1], b[k], -inward, Color.white);
+                }
+            }
+            return md.ToMesh($"{s.Name}_Tunnel");
+        }
+
+        /// <summary>
+        /// Invisible collision walls just inside the rock shell, with open ends for entry and exit. The roof stays
+        /// visual-only: the chase camera's terrain-avoidance raycast treats any roof collider as ground and lifts the
+        /// camera above the tunnel.
+        /// </summary>
+        void TunnelWalls(CourseInfo course, CourseShape.Shortcut s)
+        {
+            const float piece = 8f, thick = 1.2f, height = 6.5f;
+            var root = new GameObject($"{s.Name}_Walls") { hideFlags = HideFlags.DontSave };
+            root.transform.SetParent(transform, false);
+            _owned.Add(root);
+            for (int side = -1; side <= 1; side += 2)
+                for (float z = s.Z0; z < s.Z1; z += piece)
+                {
+                    float zc = Mathf.Min(z + piece * 0.5f, s.Z1);
+                    float x = s.X + side * (s.HalfWidth + 0.5f + thick * 0.5f);
+                    Box(root.transform, side < 0 ? "ShortcutWallL" : "ShortcutWallR", course, new Vector3(x, height * 0.5f, zc),
+                        new Vector3(thick, height, piece + 1f));
+                }
+        }
+
+        /// <summary>Rock arches frame the lane; the entry arch glows so the shortcut reads from a distance.</summary>
+        void TunnelArches(CourseInfo course, CourseShape.Shortcut s, Material rock, Material glow)
+        {
+            float half = s.HalfWidth + 1.2f;
+            float height = Mathf.Max(4.5f, s.HalfWidth * 1.2f + 1.5f);
+            var mesh = PropMeshes.Arch(half, height, 0.65f);
+            int count = Mathf.Max(1, Mathf.RoundToInt((s.Z1 - s.Z0) / 15f));
+            for (int i = 0; i <= count; i++)
+            {
+                float z = Mathf.Lerp(s.Z0, s.Z1, (float)i / count);
+                var go = new GameObject($"{s.Name}_Arch{i}") { hideFlags = HideFlags.DontSave };
+                go.transform.SetParent(transform, false);
+                go.transform.SetPositionAndRotation(course.ToWorld(new Vector3(s.X, 0f, z)), course.RotationAt(z));
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = i == 0 ? glow : rock;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                _owned.Add(go);
+            }
         }
 
         Vector3 Local(Vector3 world) => transform.InverseTransformPoint(world);

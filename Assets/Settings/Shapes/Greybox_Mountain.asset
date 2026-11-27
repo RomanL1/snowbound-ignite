@@ -74,6 +74,15 @@ MonoBehaviour:
     Z1: 1325
   - Z0: 1445
     Z1: 1735
+  Shortcuts:
+  - Name: Berm Cut
+    Z0: 905
+    Z1: 960
+    Merge: 25
+    X: -20
+    HalfWidth: 4.5
+    AiSkill: 0.7
+    Surface: 2
   From: -60
   To: 2000
   Step: 2

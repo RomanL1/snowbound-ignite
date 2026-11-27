@@ -781,6 +781,35 @@ namespace Snowbound
             foreach (float lip in c.KickerLipsZ) lipsInZones &= shape.InFeatureZone(lip - 1f, lip + 1f);
             Case("kicker lips in feature zones", lipsInZones);
 
+            // D7.5 shortcuts: lanes inside the run, on solid ground, clear of gates, and gated by AI skill.
+            var shortcuts = shape.Shortcuts;
+            bool shortcutData = true, shortcutInside = true, shortcutGround = true, shortcutClear = true;
+            bool shortcutPassable = true;
+            if (shortcuts != null)
+                foreach (var s in shortcuts)
+                {
+                    shortcutData &= s.Z1 > s.Z0 && s.Merge > 0f && s.HalfWidth >= 3f && s.AiSkill > 0f;
+                    shortcutClear &= layout == null || System.Array.TrueForAll(layout.Gates,
+                        g => g.Z <= s.Z0 - s.Merge || g.Z >= s.Z1 + s.Merge);
+                    bool highTakes = shape.TryShortcutLane((s.Z0 + s.Z1) * 0.5f, 1f, out _, out _);
+                    bool lowIgnores = !shape.TryShortcutLane((s.Z0 + s.Z1) * 0.5f, 0f, out _, out _);
+                    shortcutData &= highTakes && lowIgnores;
+                    for (float z = s.Z0; z <= s.Z1; z += 2f)
+                    {
+                        CourseShape.Lane(s, z, out float x, out float hw);
+                        shortcutInside &= Mathf.Abs(x) + hw <= c.HalfWidthAt(z) - 1f;
+                        Vector3 from = c.ToWorld(new Vector3(x, 3f, z));
+                        shortcutGround &= Physics.Raycast(from, -c.UpAt(z), 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                        Vector3 head = c.ToWorld(new Vector3(x, 1.2f, z));
+                        shortcutPassable &= !Physics.CheckSphere(head, 0.55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                    }
+                }
+            Case("shortcut data and AI skill gate", shortcutData);
+            Case("shortcut lanes inside the run", shortcutInside);
+            Case("shortcut lanes have ground", shortcutGround);
+            Case("shortcut lanes clear of checkpoints", shortcutClear);
+            Case("shortcut lanes are passable", shortcutPassable);
+
             // The run must be closed: solid ground to the last metre of slab, and an end wall right behind it.
             var ground = c.GetComponent<CourseGround>();
             Case("course has generated ground", ground != null);
@@ -836,6 +865,13 @@ namespace Snowbound
             Case("badge none at 60%", HUDController.FreshnessBadge(t.FreshnessFor(1)) == "");
             Case("badge STALE at 30%", HUDController.FreshnessBadge(t.FreshnessFor(2)) == "STALE");
             Case("badge STALE at floor", HUDController.FreshnessBadge(t.FreshnessFor(9)) == "STALE");
+
+            var ticker = new List<string> { "one", "two", "three", "four" };
+            HUDController.TrimTickerLines(ticker);
+            Case("ticker keeps the last two tricks", ticker.Count == 2 && ticker[0] == "three" && ticker[1] == "four");
+            Case("ticker shows at most two tricks",
+                 HUDController.TickerHistoryShown(4, false) == 2 && HUDController.TickerHistoryShown(4, true) == 1
+                 && HUDController.TickerHistoryShown(0, true) == 0);
 
             Case("boost cyan", HUDController.BoostColor(false, false) == HUDController.BoostCyan);
             Case("boost gold when supercharged", HUDController.BoostColor(false, true) == HUDController.BoostGold);

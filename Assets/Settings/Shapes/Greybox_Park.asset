@@ -62,6 +62,7 @@ MonoBehaviour:
     Z1: 995
   - Z0: 1125
     Z1: 1655
+  Shortcuts: []
   From: -60
   To: 1960
   Step: 2

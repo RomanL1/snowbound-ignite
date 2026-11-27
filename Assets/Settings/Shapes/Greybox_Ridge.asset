@@ -79,6 +79,15 @@ MonoBehaviour:
     Z1: 1345
   - Z0: 1465
     Z1: 1755
+  Shortcuts:
+  - Name: Tree Line
+    Z0: 220
+    Z1: 300
+    Merge: 35
+    X: -20
+    HalfWidth: 5
+    AiSkill: 0.65
+    Surface: 2
   From: -60
   To: 2050
   Step: 2

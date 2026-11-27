@@ -88,6 +88,10 @@ namespace Snowbound
                 float half = Mathf.Max(0f, course.HalfWidthAt(look) - 6f);
                 targetX = Mathf.Clamp(targetX, -half, half);
                 if (GameModeManager.Instance != null) targetX = GameModeManager.Instance.SteerIntoGate(Self, local.z, targetX);
+                // D7.5: skilled riders take the narrow ice tunnel when one is near; everyone else holds the main line.
+                if (course.TryShortcutLane(local.z, Skill, out float shortcutX, out _) ||
+                    course.TryShortcutLane(look, Skill, out shortcutX, out _))
+                    targetX = shortcutX;
                 float desiredYaw = Mathf.Clamp((targetX - local.x) * 3f, -35f, 35f);
                 float yaw = Mathf.Atan2(headingLocal.x, headingLocal.z) * Mathf.Rad2Deg;
                 s.Move.x = Mathf.Clamp((desiredYaw - yaw) / 25f, -1f, 1f);

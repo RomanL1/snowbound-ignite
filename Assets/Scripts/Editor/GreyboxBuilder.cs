@@ -59,8 +59,15 @@ namespace Snowbound.EditorTools
             public (string name, float x, float z, char size)[] Kickers;
             public (string name, float x, float y, float z, float length)[] Rails;
             public (string name, float z0, float z1, SurfaceType type, string mat)[] Surfaces;
+            public ShortcutSpec[] Shortcuts = new ShortcutSpec[0];
             public string ScenePath => $"Assets/Scenes/{Scene}.unity";
             public float SlabEnd => Finish + SlabPastFinish;
+        }
+
+        struct ShortcutSpec
+        {
+            public string Name;
+            public float Z0, Z1, Merge, X, HalfWidth, Skill;
         }
 
         static readonly TrackSpec[] Tracks =
@@ -89,6 +96,7 @@ namespace Snowbound.EditorTools
                 },
                 Rails = new[] { ("Rail_A", -16f, 1.0f, 290f, 50f), ("Rail_B", 14f, 1.2f, 760f, 60f) },
                 Surfaces = new[] { ("Powder_Chute", 530f, 610f, SurfaceType.Powder, "Powder"), ("Ice_KickerL", 1080f, 1148f, SurfaceType.Ice, "Ice") },
+                Shortcuts = new[] { new ShortcutSpec { Name = "Berm Cut", Z0 = 905f, Z1 = 960f, Merge = 25f, X = -20f, HalfWidth = 4.5f, Skill = 0.7f } },
             },
             // t1-2 Ridge Run (Race): S-bends, a right berm, a steep narrow powder chute.
             new TrackSpec
@@ -115,6 +123,7 @@ namespace Snowbound.EditorTools
                 },
                 Rails = new[] { ("Rail_A", 16f, 1.0f, 440f, 60f), ("Rail_B", -12f, 1.2f, 1125f, 70f) },
                 Surfaces = new[] { ("Ice_KickerL1", 730f, 788f, SurfaceType.Ice, "Ice"), ("Powder_Chute", 1000f, 1060f, SurfaceType.Powder, "Powder") },
+                Shortcuts = new[] { new ShortcutSpec { Name = "Tree Line", Z0 = 220f, Z1 = 300f, Merge = 35f, X = -20f, HalfWidth = 5f, Skill = 0.65f } },
             },
             // t1-3 Big Air Park (Showoff): wide and gentle, four L kickers and four rails, one left berm.
             new TrackSpec
@@ -271,6 +280,9 @@ namespace Snowbound.EditorTools
             ground.SlabStart = SlabStart;
             ground.SlabEnd = spec.SlabEnd;
             ground.SnowMaterial = Mats["Snow"];
+            ground.ShortcutMaterial = Mats["ShortcutIce"];
+            ground.TunnelMaterial = Mats["Rock"];
+            ground.ShortcutArchMaterial = Mats["ShortcutGlow"];
             var patches = new List<CourseGround.Patch>();
             foreach (var p in spec.Surfaces) patches.Add(new CourseGround.Patch { Z0 = p.z0, Z1 = p.z1, Type = p.type, Material = Mats[p.mat] });
             ground.Patches = patches.ToArray();
@@ -695,6 +707,16 @@ namespace Snowbound.EditorTools
             }
             shape.Nodes = nodes.ToArray();
             shape.FeatureZones = zones.ToArray();
+            shape.Shortcuts = new CourseShape.Shortcut[spec.Shortcuts.Length];
+            for (int i = 0; i < spec.Shortcuts.Length; i++)
+            {
+                var s = spec.Shortcuts[i];
+                shape.Shortcuts[i] = new CourseShape.Shortcut
+                {
+                    Name = s.Name, Z0 = s.Z0, Z1 = s.Z1, Merge = s.Merge, X = s.X, HalfWidth = s.HalfWidth,
+                    AiSkill = s.Skill, Surface = SurfaceType.Ice,
+                };
+            }
             shape.From = -60f;
             shape.To = spec.SlabEnd + 300f;
             shape.Step = 2f;
@@ -717,6 +739,15 @@ namespace Snowbound.EditorTools
                 if (p.type == SurfaceType.Ice)
                     for (float z = p.z0; z <= p.z1; z += 2f)
                         if (Mathf.Abs(shape.ValuesAt(z).Bank) > 0.5f) { errors.Add($"{p.name}: ice on a berm"); break; }
+            foreach (var s in spec.Shortcuts)
+            {
+                if (s.Z1 <= s.Z0 || s.Merge <= 0f || s.HalfWidth < 3f) errors.Add($"{s.Name}: invalid shortcut range");
+                for (float z = s.Z0; z <= s.Z1; z += 2f)
+                    if (Mathf.Abs(s.X) + s.HalfWidth > shape.ValuesAt(z).HalfWidth - 1f)
+                    { errors.Add($"{s.Name}: lane outside the run at z={z:0}"); break; }
+                foreach (var k in spec.Kickers)
+                    if (k.z > s.Z0 - s.Merge && k.z < s.Z1 + s.Merge) errors.Add($"{s.Name}: overlaps {k.name}");
+            }
             if (errors.Count > 0) throw new System.Exception($"[Snowbound] {spec.Scene}: " + string.Join("; ", errors));
         }
 
@@ -864,6 +895,10 @@ namespace Snowbound.EditorTools
             StyMat("Snowflake", new Color(1f, 0.82f, 0.25f), shade, m => { Glow(m, 0.5f); m.SetFloat("_RimStrength", 0.5f); });
             StyMat("CheckerLine", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(90f, 2f, 0f, 0f)));
             StyMat("CheckerBanner", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(24f, 2f, 0f, 0f)));
+            // D7.5 shortcut: dark rock tunnel, bright ice lane, glowing entry arch.
+            StyMat("Rock", new Color(0.22f, 0.23f, 0.28f), shade, m => { m.SetFloat("_GrainStrength", 0.18f); m.SetFloat("_GrainScale", 0.6f); m.SetFloat("_RimStrength", 0.05f); });
+            StyMat("ShortcutIce", new Color(0.55f, 0.82f, 1f), shade, m => { m.SetFloat("_RimStrength", 0.3f); m.SetFloat("_Sparkle", 0.35f); Glow(m, 0.05f); });
+            StyMat("ShortcutGlow", new Color(1f, 0.45f, 0.1f), shade, m => Glow(m, 0.6f));
         }
 
         /// <summary>Saves a generated mesh as an asset (reusing the asset if it exists, so scene references hold).</summary>
