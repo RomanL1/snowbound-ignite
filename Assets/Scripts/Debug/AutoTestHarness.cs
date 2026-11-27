@@ -47,9 +47,9 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress", "presentation", "course" };
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress", "presentation", "course", "settings", "remap", "migration", "perf" };
         /// <summary>Need their own run: "-mode Showoff -checks showoff" / "-mode Freeride -checks freeride".</summary>
-        static readonly string[] ModeChecks = { "lan", "showoff", "freeride" };
+        static readonly string[] ModeChecks = { "lan", "showoff", "freeride", "soak" };
         bool? _pointsRule, _grudgeRule;
         int _shovesLanded, _knockdowns, _staged;
         RivalSystem _playerRival, _stageVictim;
@@ -75,6 +75,19 @@ namespace Snowbound
         float _markerAt;
         Vector3 _markerPos;
         float _markerSpeed;
+        // Phase 8 checks.
+        bool? _settingsRule, _remapRule, _migrationRule, _perfRule;
+        bool _remapMapOk, _remapDriven;
+        int _remapPhase;
+        float _remapAt;
+        RiderInputSource _remapBoardPrev, _remapBoostPrev;
+        string _remapOldKey, _remapOldPad;
+        int _perfPhase;
+        float _perfAt;
+        long _perfStart;
+        int _perfFrames;
+        string _lastModeText = "";
+        int _perfLogCount;
 
         void Awake()
         {
@@ -304,9 +317,15 @@ namespace Snowbound
             if (ahead > 15f || ahead < 2f || _board.State == RiderState.Wipeout) return;
             _gateStaged = true;
             _stagedGate = 2;
-            Vector3 off = new Vector3(g.X + g.Width * 0.5f + 8f, local.y + 0.5f, local.z);
+            // Put the rider outside the gate only 2 m before its line, and pick the side that is still inside the run:
+            // on the shaped tracks the other side is outside the wall, so the rider was reset to the centreline and
+            // the gate counted as passed. With 15 m of run-up the AI also steered back in.
+            float hw = course.HalfWidthAt(g.Z) - 2f;
+            float xl = g.X - (g.Width * 0.5f + 6f), xr = g.X + (g.Width * 0.5f + 6f);
+            float x = Mathf.Abs(xl) <= hw ? xl : xr;
+            Vector3 off = new Vector3(x, local.y + 0.5f, g.Z - 2f);
             _board.Teleport(course.ToWorld(off), course.DownhillAt(off.z), _board.Speed);
-            Debug.Log($"[AUTOTEST] staged gate miss: moved to x={off.x:0.0}, {ahead:0} m before checkpoint 3");
+            Debug.Log($"[AUTOTEST] staged gate miss: moved to x={off.x:0.0} (gate {g.X:0.0} +/-{g.Width * 0.5f:0.0}, run +/-{hw:0.0}), 2 m before checkpoint 3");
         }
 
         bool GatesHold()
@@ -676,7 +695,8 @@ namespace Snowbound
             Case("circuit points from medals", Progression.CircuitPoints(g, s, 10) == 100);
             var back = SaveGame.FromJson(SaveGame.ToJson(s));
             Case("v2 save round-trips", back != null && Progression.Best(back, t1[2].Id) == Medal.Gold && back.BeatenChallengers.Contains(challenger.Id));
-            Case("v1 save discarded", SaveGame.FromJson("{\"Version\":1,\"Grudges\":[]}") == null);
+            var v1 = SaveGame.FromJson("{\"Version\":1,\"Grudges\":[{\"Holder\":\"Player\",\"Target\":\"Kaito\",\"Value\":42}]}");
+            Case("v1 save migrates to v2", v1 != null && v1.Version == SaveGame.Version && v1.Grudges.Count == 1);
             Progression.Pending.Clear();
             return ok;
         }
@@ -913,6 +933,181 @@ namespace Snowbound
             return ok;
         }
 
+        /// <summary>
+        /// Phase 8 settings: display, per-group mixer levels, camera FOV/shake, accessibility palettes, subtitles and
+        /// persistence. PlayerPrefs values are restored after the probe.
+        /// </summary>
+        bool SettingsRulesHold()
+        {
+            bool ok = true;
+            void Case(string name, bool hit)
+            {
+                ok &= hit;
+                Debug.Log($"[AUTOTEST] settings '{name}' {(hit ? "ok" : " MISMATCH")}");
+            }
+            int oldFs = PlayerPrefs.GetInt("settings.fullscreen", 0);
+            int oldRes = PlayerPrefs.GetInt("settings.resolution", 2);
+            float oldFov = PlayerPrefs.GetFloat("settings.camera.fov", 65f);
+            int oldShake = PlayerPrefs.GetInt("settings.camera.shake", 100);
+            int oldRm = PlayerPrefs.GetInt("settings.a11y.reducedMotion", 0);
+            int oldCb = PlayerPrefs.GetInt("settings.a11y.colorblind", 0);
+            int oldSub = PlayerPrefs.GetInt("settings.a11y.subtitles", 1);
+            int oldSfx = PlayerPrefs.GetInt("settings.mix.sfx", 10);
+
+            Case("resolution table", GameSettings.Resolutions.Length >= 3);
+            GameSettings.SetResolution(GameSettings.Resolutions.Length - 1);
+            Case("resolution persists", GameSettings.ResolutionIndex == GameSettings.Resolutions.Length - 1);
+            GameSettings.SetFullscreen(true);
+            Case("fullscreen persists", GameSettings.Fullscreen);
+            GameSettings.SetCameraFov(72f);
+            GameSettings.SetCameraShake(40);
+            Case("camera fov persists", Mathf.Abs(GameSettings.CameraFov - 72f) < 1e-3f);
+            Case("camera shake persists", GameSettings.CameraShake == 40);
+            GameSettings.SetReducedMotion(true);
+            Case("reduced motion persists", GameSettings.ReducedMotion);
+            GameSettings.SetSubtitles(false);
+            Case("subtitles off hides callouts", !HUDController.SubtitlesVisible);
+            GameSettings.SetColorblind(true);
+            Case("colorblind boost palette", HUDController.BoostColor(false, false) == GameSettings.BoostColor(false, false)
+                                            && HUDController.BoostColor(false, false) != HUDController.BoostCyan);
+            Case("colorblind freshness palette", GameSettings.FreshColor != new Color(0.37f, 0.88f, 1f));
+            GameSettings.SetColorblind(false);
+            Case("standard boost palette", HUDController.BoostColor(false, false) == HUDController.BoostCyan);
+
+            GameSettings.SetMixVolume(GameSettings.MixGroup.Sfx, 3);
+            Case("mixer group persists", GameSettings.MixVolume(GameSettings.MixGroup.Sfx) == 3);
+            var mixer = AudioMix.Mixer;
+            bool exposed = mixer != null && mixer.GetFloat(AudioMix.MasterParam, out _)
+                           && mixer.GetFloat(AudioMix.MusicParam, out _) && mixer.GetFloat(AudioMix.SfxParam, out _)
+                           && mixer.GetFloat(AudioMix.WindParam, out _) && mixer.GetFloat(AudioMix.FoleyParam, out _);
+            Case("mixer exposes per-group volumes", exposed);
+            if (mixer != null && mixer.GetFloat(AudioMix.SfxParam, out float sfxDb))
+                Case($"sfx gain follows the slider ({sfxDb:0.0} dB)", sfxDb < -8f && sfxDb > -14f);
+
+            PlayerPrefs.SetInt("settings.fullscreen", oldFs);
+            PlayerPrefs.SetInt("settings.resolution", oldRes);
+            PlayerPrefs.SetFloat("settings.camera.fov", oldFov);
+            PlayerPrefs.SetInt("settings.camera.shake", oldShake);
+            PlayerPrefs.SetInt("settings.a11y.reducedMotion", oldRm);
+            PlayerPrefs.SetInt("settings.a11y.colorblind", oldCb);
+            PlayerPrefs.SetInt("settings.a11y.subtitles", oldSub);
+            PlayerPrefs.SetInt("settings.mix.sfx", oldSfx);
+            PlayerPrefs.Save();
+            GameSettings.ApplyAudio();
+            return ok;
+        }
+
+        /// <summary>
+        /// Phase 8 remap: a binding changed in the table reaches the live InputActions and a synthetic press of the new
+        /// key drives the board (jump is charging from the remapped key). The board's input source is restored after.
+        /// </summary>
+        bool RemapRulesHold()
+        {
+            if (_remapRule.HasValue) return _remapRule.Value;
+            var src = Player.GetComponent<PlayerInputSource>();
+            if (src == null) { _remapRule = false; return false; }
+            if (_remapPhase == 0)
+            {
+                _remapOldKey = InputBindings.Key(GameAction.Jump);
+                _remapOldPad = InputBindings.Pad(GameAction.Boost);
+                InputBindings.SetKey(GameAction.Jump, "<Keyboard>/f");
+                InputBindings.SetPad(GameAction.Boost, "<Gamepad>/rightShoulder");
+                _remapMapOk = InputBindings.MatchesKey(GameAction.Jump, UnityEngine.InputSystem.Key.F)
+                              && !InputBindings.MatchesKey(GameAction.Jump, UnityEngine.InputSystem.Key.Space)
+                              && InputBindings.Pad(GameAction.Boost).EndsWith("rightShoulder");
+                src.ReloadBindings();
+                _remapBoardPrev = _board.InputSource;
+                _remapBoostPrev = _boost.InputSource;
+                _board.InputSource = src;
+                _boost.InputSource = src;
+                src.TestPress(UnityEngine.InputSystem.Key.F, true);
+                _remapAt = Time.time;
+                _remapPhase = 1;
+                Debug.Log($"[AUTOTEST] remap staged jump=F mapOk={_remapMapOk}");
+                return false;
+            }
+            if (_remapPhase == 1)
+            {
+                if (Time.time - _remapAt < 0.35f) return false;
+                _remapDriven = _board.CurrentInput.JumpHeld
+                               && (_board.ChargeTime > 0.01f || _board.State == RiderState.Air || _board.Speed > 1f);
+                src.TestPress(UnityEngine.InputSystem.Key.F, false);
+                _board.InputSource = _remapBoardPrev;
+                _boost.InputSource = _remapBoostPrev;
+                InputBindings.SetKey(GameAction.Jump, _remapOldKey);
+                InputBindings.SetPad(GameAction.Boost, _remapOldPad);
+                src.ReloadBindings();
+                _remapRule = _remapMapOk && _remapDriven;
+                _remapPhase = 2;
+                Debug.Log($"[AUTOTEST] remap driven={_remapDriven} result={_remapRule.Value}");
+                return _remapRule.Value;
+            }
+            return _remapRule ?? false;
+        }
+
+        /// <summary>Phase 8 fixtures: a v1 grudge-only save migrates into the current version, v2 round-trips, unknown versions drop.</summary>
+        bool MigrationRulesHold()
+        {
+            bool ok = true;
+            void Case(string name, bool hit)
+            {
+                ok &= hit;
+                Debug.Log($"[AUTOTEST] migration '{name}' {(hit ? "ok" : " MISMATCH")}");
+            }
+            const string v1 = "{\"Version\":1,\"Grudges\":[{\"Holder\":\"Player\",\"Target\":\"Kaito\",\"Value\":42.5},"
+                              + "{\"Holder\":\"Kaito\",\"Target\":\"Player\",\"Value\":15}]}";
+            var a = SaveGame.FromJson(v1);
+            Case("v1 loads", a != null);
+            if (a != null)
+            {
+                Case("v1 version upgraded", a.Version == SaveGame.Version);
+                Case("v1 grudges kept", a.Grudges.Count == 2 && Mathf.Abs(a.Grudges[0].Value - 42.5f) < 1e-3f);
+                Case("v1 new fields defaulted", a.Tracks.Count == 0 && a.SelectedOutfit == "");
+            }
+            const string v2 = "{\"Version\":2,\"SelectedRider\":\"Mira\",\"SelectedBoard\":\"rocket\",\"SelectedOutfit\":\"neon\","
+                              + "\"BeatenChallengers\":[\"Blaze\"],\"Tracks\":[{\"Id\":\"t1-1\",\"Medal\":2,\"Score\":1234,\"Time\":61.5}]}";
+            var b = SaveGame.FromJson(v2);
+            Case("v2 loads", b != null && b.Version == 2 && b.SelectedRider == "Mira" && b.SelectedBoard == "rocket");
+            Case("v2 records load", b != null && b.Tracks.Count == 1 && b.Record("t1-1").Score == 1234);
+            Case("v2 challengers load", b != null && b.BeatenChallengers.Contains("Blaze"));
+            Case("v3 is rejected", SaveGame.FromJson("{\"Version\":3}") == null);
+            Case("garbage is rejected", SaveGame.FromJson("not json") == null);
+            _migrationRule = ok;
+            return ok;
+        }
+
+        /// <summary>
+        /// Phase 8 headless perf: frame rate and managed heap growth over a five-second window after the run settles.
+        /// Real-hardware profiling still belongs to Metal System Trace (HUMAN_TODO).
+        /// </summary>
+        bool PerfHolds()
+        {
+            if (_perfRule.HasValue) return _perfRule.Value;
+            float t = Time.timeSinceLevelLoad;
+            if (_perfPhase == 0)
+            {
+                if (t < 20f) return false;
+                System.GC.Collect();
+                _perfStart = System.GC.GetTotalMemory(true);
+                _perfAt = t;
+                _perfFrames = 0;
+                _perfPhase = 1;
+                Debug.Log($"[AUTOTEST] perf window started heap={_perfStart / 1024} KB");
+                return false;
+            }
+            _perfFrames++;
+            if (t - _perfAt < 5f) return false;
+            long heap = System.GC.GetTotalMemory(false);
+            float seconds = t - _perfAt;
+            float fps = _perfFrames / seconds;
+            long growth = heap - _perfStart;
+            bool ok = fps > 25f && growth < 16L * 1024 * 1024;
+            Debug.Log($"[AUTOTEST] perf frames={_perfFrames} fps={fps:0.0} heapGrowth={growth / 1024} KB ok={ok}");
+            _perfRule = ok;
+            _perfPhase = 2;
+            return ok;
+        }
+
         bool Passed(string check)
         {
             switch (check)
@@ -935,8 +1130,14 @@ namespace Snowbound
                 case "progress": return _progressRule ??= ProgressionHolds();
                 case "presentation": return _presentationRule ??= PresentationHolds();
                 case "course": return _courseRule ??= CourseHolds();
+                case "settings": return _settingsRule ??= SettingsRulesHold();
+                case "remap": return RemapRulesHold();
+                case "migration": return _migrationRule ??= MigrationRulesHold();
+                case "perf": return PerfHolds();
                 case "showoff": return ShowoffHolds();
                 case "freeride": return FreerideHolds();
+                // Long-run endurance gate for scripts/soak.sh: the run must survive 55 s without a harness failure.
+                case "soak": return Time.timeSinceLevelLoad >= 55f;
                 case "letters": return _letters >= TrickSystem.IgniteWord.Length && _letterBonusOk;
                 default: return false;
             }

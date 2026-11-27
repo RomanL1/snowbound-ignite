@@ -45,8 +45,15 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod "$BUILD_METHOD
 # Smoke test the built player with the bot, no window (prints an [AUTOTEST] summary)
 "$PLAYER" -batchmode -nographics -autopilot -autoquit 60 -logFile "$PWD/autotest.log"
 
-# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry, gates, chain, stats, progress, presentation (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
+# Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry, gates, chain, stats, progress, presentation, course, settings, remap, migration, perf (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
 "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$PWD/autotest.log"
+
+# Per-track content check (race and showoff parks; the showoff parks need their own mode)
+"$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -track t3-1 -checks all -autoquit 220 -logFile "$PWD/autotest_t31.log"
+"$PLAYER" -batchmode -nographics -autopilot -cheatboost -mode Showoff -track t3-3 -checks showoff,course,lap -autoquit 200 -logFile "$PWD/autotest_t33.log"
+
+# Long crash/performance soak across all 12 tracks and the modes (exceptions or failing perf = exit 1)
+./scripts/soak.sh 60
 
 # Mode checks need their own run (or use scripts/run.sh --modes for Race + Showoff + Freeride)
 "$PLAYER" -batchmode -nographics -autopilot -cheatboost -mode Showoff -checks showoff,lap -autoquit 150 -logFile "$PWD/autotest_showoff.log"
@@ -55,6 +62,10 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod "$BUILD_METHOD
 
 LAN mode (`-mode Lan`) has its own check, not part of `all`: `scripts/run.sh --lan` starts two headless copies that
 pair over loopback, race and trade one network shove; both must print `RESULT PASS`.
+
+`soak` is the long-run gate used by `scripts/soak.sh`: it passes once the player has survived 55 s; the script also
+runs the `perf` probe (fps + managed heap growth) on every track and mode. Run only one player at a time for `perf`;
+three concurrent players can starve the frame loop.
 
 Any harness flag skips the front end and loads Tier 1's first track. `-track t1-2` (Ridge Run) or `-track t1-3` (Big Air
 Park) picks another; `-rider <Id>` / `-board <id>` pick the loadout (default: first starter on the Standard board).
