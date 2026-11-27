@@ -181,7 +181,7 @@ boost colours, split gaps, radar order, sprites, surface sounds and the D7.13 fi
 
 ## Phase 7 — Content & art (open-ended, 6–10 weeks)
 
-- 🟡 **Curved courses** (D7.9–D7.12). *Steps 1–7 in place: `CourseShape`, spline `CourseInfo`, `CourseGround`, curved scenery, three curved Summit tracks, `course` check (16/16 on t1-1, t1-2, t1-3). End-of-run gap fixed (box walls overlap the slab end; checked by `course`). Showoff and Freeride pass on curves. Open: LAN not re-run on curves; playtest.* Order matters: each step keeps every headless check green.
+- 🟡 **Curved courses** (D7.9–D7.12). *Steps 1–7 in place: `CourseShape`, spline `CourseInfo`, `CourseGround`, curved scenery, three curved Summit tracks, `course` check (16/16 on t1-1, t1-2, t1-3). End-of-run gap fixed (box walls overlap the slab end; checked by `course`). Showoff and Freeride pass on curves. LAN re-run on the curved tracks passes (2026-11-27); open: course-feel playtest.* Order matters: each step keeps every headless check green.
   1. **Course shape data.** A `CourseShape` asset: control points along the run (distance, bend, pitch, bank, width),
      sampled into frames every 2 m (position, downhill, across, up, half-width). Shapes are generated from a seed plus
      hand-placed berms and feature zones.
@@ -205,7 +205,11 @@ boost colours, split gaps, radar order, sprites, surface sounds and the D7.13 fi
   orange edge stripes and a glowing lip, round rail pipes on posts, inflatable checkpoint/start/finish arches,
   checkered finish banner and line, torus rings, star snowflakes. Fire shaders done (D7.13): `Snowbound/Fire` for the
   IGNITE trail, embers, hand aura and light; `Snowbound/UIFire` for the lit letters, flame bridge and SUPERCHARGED
-  border. Fire playtest passed 2026-11-27. Still to do: the race shortcut (D7.5); full mountain playtest.*
+  border. Fire playtest passed 2026-11-27. Shortcuts done (D7.5): **Berm Cut** on Summit Run and **Tree Line** on
+  Ridge Run, both ice tunnels with high-skill AI entry. Still to do: full mountain playtest (including the shortcuts).*
+- ✅ **Display typeface and two-trick ticker** (D7.14–D7.15). `Snowbound Display` is generated from
+  `scripts/font/build_display_font.py` and used by the HUD, pause menu and front end; the trick ticker shows at most
+  two trick names at once.
 - ⬜ **Mountains 2–4** (Glacier Cavern, Neon Timberline, Meltdown Caldera). Each with its own surface mix, lighting, and ambient palette.
 - ⬜ **Rider art and animation.** Board pose states, tuck, carve lean, grab poses, uber animations (3–4 Tier-1 per rider).
 - ✅ **Roster.** Settled by D5.2: 6 starters + 4 rival challengers.
@@ -213,8 +217,8 @@ boost colours, split gaps, radar order, sprites, surface sounds and the D7.13 fi
 
 Greybox geometry stays the default until a track passes playtest; the builder remains the regeneration path.
 
-Decisions: `DECISIONS.md` D7.1–D7.13 (procedural art, Summit Peaks first, curved courses, fire shaders, one shortcut
-per race track).
+Decisions: `DECISIONS.md` D7.1–D7.15 (procedural art, Summit Peaks first, curved courses, fire shaders, one shortcut
+per race track, display typeface and two-trick ticker). Shortcut implementation notes live under the Phase 7 interpretations.
 
 **Exit criteria:** all 12 tracks real (no placeholder scenes), each passes headless checks and playtest; riders have
 final poses, ubers and outfits.

@@ -84,11 +84,14 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
   - Rivals make the same surface sounds in 3D. Check they don't drown out your own.
 - *(Phase 6)* The HUD reads well at 1080p and on a 14" MacBook Pro. Check the boost arc colours, the FRESH!/STALE
   badges, the position and time gaps, the radar and the Nemesis skull.
+  - *(Phase 7)* The custom `Snowbound Display` font: are the I-G-N-I-T-E letters, speed digits, ticker and menu text
+    legible at 1080p and on the 14" screen? Lowercase renders as capitals; does any label look cramped or misaligned?
   - Boost arc colours: cyan, then gold with a flickering amber-white border when SUPERCHARGED, then plasma white-blue
     in IGNITE. Can you tell the three states apart at speed?
   - The arc fills from the left, over the top, to the right.
-  - The ticker shows the combo's last 4 tricks, then the live trick, then score and ×multiplier. Check it doesn't run
-    into the centre callouts during a long combo, and that it clears when the combo banks or is lost.
+  - The ticker shows at most two trick names (the live trick plus the previous landed trick, or the last two landed
+    tricks between tricks), then score and ×multiplier. Check it doesn't run into the centre callouts during a long
+    combo, and that it clears when the combo banks or is lost.
   - Badges: FRESH! on a trick's first use, nothing on the second (60%), STALE from the third (30%) on. Is a STALE
     warning on the third use too early?
   - Race panel: `1ST / 6` plus ahead and behind gaps in seconds (`--` when nobody is there). Compare the gaps with how
@@ -99,3 +102,17 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
     the rider's dot on the radar.
   - The ESC hint moved to top-centre. Check it doesn't clash with anything.
   - Layout at other window sizes and aspect ratios: the arc, the letter arc and the radar overlap nothing.
+
+## Shortcuts
+
+- *(Phase 7, D7.5)* **Berm Cut** (Summit Run, 905–960 m, inside of the left berm) and **Tree Line** (Ridge Run,
+  220–300 m, inside of the left sweep). The glowing rock arch and blue ice lane should read as an optional line in
+  time to set up for it at speed.
+- *(Phase 7, D7.5)* The ice is faster but low-grip; the rock walls and narrow entrance are the risk. Does the reward
+  feel worth it, or is the tunnel too punishing/easy?
+- *(Phase 7, D7.5)* High-skill AI (Mira, Blaze, Frost, Onyx, Sora on Summit; Nova and up on Ridge) should take the
+  tunnel; low-skill AI should stay on the main line. Watch for AI clipping the entrance wall or getting stuck.
+- *(Phase 7, D7.5)* Camera inside the tunnel: does the rock shell clip the camera, and can you see the exit? Is the
+  lane wide enough to line up a landing/next trick?
+- *(Phase 7, D7.5)* Race gates still pass on both lines and the merge is smooth — no missed-checkpoint reset, no ice
+  lip or wall at the merge.

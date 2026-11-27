@@ -299,9 +299,9 @@ Implementation choices made without an explicit owner call. Change them here if 
   takeoff point. Blend times and the low-pass cutoff are starting values to tune by ear (Phase 6 playtest).
 - **Ducking hold.** Once ducked, the music stays muffled for the rest of that airtime, even below 6 m; touchdown, a grind
   or a wipeout releases it (0.35 s in, 0.12 s out). The Air snapshot also lifts Wind by 3 dB so the rush takes over.
-- **Freshness badges.** FRESH! at 100% (first use), nothing at 60%, STALE at 30% and the 10% floor. The ticker keeps the
-  combo's last 4 tricks with points and badge, then the live trick, then combo score and multiplier; it clears when the
-  combo banks or is lost.
+- **Freshness badges.** FRESH! at 100% (first use), nothing at 60%, STALE at 30% and the 10% floor. The ticker keeps
+  landed tricks with points and badge, then the live trick, then combo score and multiplier; it clears when the combo
+  banks or is lost, and shows at most two trick names at once (D7.14).
 - **Layout.** With the boost bar gone the right column holds only the letter arc and timers (timers widened to 144 px).
   The radar strip sits on the right edge, 560 px tall; rivals are dots in their rider colour, the player a larger
   white dot. The ESC hint moved to top-centre because bottom-centre is the boost arc. Speed stays bottom-left and score
@@ -341,7 +341,8 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **D7.11 Width varies.** The run is 35–80 m wide, as data along the course: narrow chutes for shove fights, wide
   bowls around kicker sections.
 - **D7.12 Rollout.** One spline course system for every track; a straight course is a spline with no bends. All three
-  Summit Peaks tracks are rebuilt curved and their layouts re-placed.
+  Summit Peaks tracks are rebuilt curved and their layouts re-placed. LAN was re-run on the curved tracks
+  (2026-11-27): both copies pair, race and trade a shove, `RESULT PASS`.
 - **D7.13 Fire shaders.** (2026-11-27.) Replaces the D6.9 greybox fire with two procedural HLSL shaders (no
   imported fire textures):
   Snowbound/Fire (alpha-blended ribbon, particle and aura-shell modes) for the IGNITE board trail, hand trails,
@@ -349,6 +350,14 @@ Implementation choices made without an explicit owner call. Change them here if 
   I-G-N-I-T-E letter tongues, flame bridge and SUPERCHARGED boost border. Materials live in Resources/FX so the
   shaders stay in player builds; the code-drawn HUD sprites remain as masks. Alpha rather than additive keeps the
   orange/red hue readable over bright snow.
+- **D7.14 Trick ticker limit.** (2026-11-27.) At most **two trick names** are visible at once: the live trick plus the
+  most recent landed trick, or the two most recent landed tricks between tricks. The combo score and multiplier still
+  follow. Supersedes the "last 4 tricks then the live trick" note in the Phase 6 interpretations.
+- **D7.15 Display typeface.** (2026-11-27.) HUD, pause menu and front end text use **Snowbound Display**
+  (`Assets/Resources/Fonts/SnowboundDisplay.ttf`), a chiselled all-caps display face generated from
+  `scripts/font/build_display_font.py`; lowercase maps to capitals. `GameFont` loads it and falls back to
+  `LegacyRuntime.ttf` only when the asset is missing. The TTF ships with the project because Unity imports it as the
+  runtime font. First pass; tune the glyphs/weight in a windowed run.
 
 ### Phase 7 interpretations
 
@@ -381,3 +390,10 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **Fire shader playtest.** (2026-11-27.) D7.13 passed the windowed pass: the IGNITE trail reads as fire at speed,
   the blue boost trail stays distinct, the hand aura and point light warm the snow without washing out the rider, the
   HUD letter tongues, bridge and SUPERCHARGED border animate and stay readable, and six-rider IGNITE holds frame rate.
+- **Shortcut implementation (D7.5).** (2026-11-27.) One shortcut per race track, stored on `CourseShape.Shortcut`:
+  a narrow ice lane tapers off the main line at `Z0 - Merge`, runs through a rock tunnel to `Z1`, and merges back.
+  It stays inside the normal course width, so race progress, gates and respawn keep their meaning. `CourseGround`
+  generates the lane, walls, arched rock shell and glowing entry arch from the shape; `AIInputSource` only takes it
+  when `Skill >= AiSkill`. Summit Run gets **Berm Cut** (905–960, −20 m, merge 25, skill 0.7); Ridge Run gets
+  **Tree Line** (220–300, −20 m, merge 35, skill 0.65). The `course` check verifies lane bounds, ground, passability
+  and gate clearance.
