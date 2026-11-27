@@ -68,33 +68,33 @@ MonoBehaviour:
     Tracks:
     - Id: t3-1
       Name: Pine Circuit
-      Scene: Greybox_Mountain
+      Scene: Greybox_PineCircuit
       Rules: 1
-      Placeholder: 1
+      Placeholder: 0
     - Id: t3-2
       Name: Lumber Line
-      Scene: Greybox_Ridge
+      Scene: Greybox_LumberLine
       Rules: 1
-      Placeholder: 1
+      Placeholder: 0
     - Id: t3-3
       Name: Neon Park
-      Scene: Greybox_Park
+      Scene: Greybox_NeonPark
       Rules: 2
-      Placeholder: 1
+      Placeholder: 0
   - Name: Meltdown Caldera
     Tracks:
     - Id: t4-1
       Name: Lava Chute
-      Scene: Greybox_Mountain
+      Scene: Greybox_LavaChute
       Rules: 1
-      Placeholder: 1
+      Placeholder: 0
     - Id: t4-2
       Name: Ash Run
-      Scene: Greybox_Ridge
+      Scene: Greybox_AshRun
       Rules: 1
-      Placeholder: 1
+      Placeholder: 0
     - Id: t4-3
       Name: Caldera Park
-      Scene: Greybox_Park
+      Scene: Greybox_CalderaPark
       Rules: 2
-      Placeholder: 1
+      Placeholder: 0

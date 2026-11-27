@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de67a09d4698f4a0b808b27f2672abcf, type: 3}
+  m_Name: Greybox_LavaChute
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseShape
+  Nodes:
+  - Z: 0
+    Yaw: 0
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 34
+  - Z: 80
+    Yaw: 0
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 34
+  - Z: 120
+    Yaw: 0
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 32
+  - Z: 320
+    Yaw: 0
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 32
+  - Z: 440
+    Yaw: 30
+    Pitch: 24
+    Bank: 0
+    HalfWidth: 24
+  - Z: 700
+    Yaw: 30
+    Pitch: 24
+    Bank: 0
+    HalfWidth: 24
+  - Z: 750
+    Yaw: 10
+    Pitch: 23
+    Bank: -10
+    HalfWidth: 26
+  - Z: 800
+    Yaw: -10
+    Pitch: 22
+    Bank: 0
+    HalfWidth: 28
+  - Z: 1040
+    Yaw: -10
+    Pitch: 22
+    Bank: 0
+    HalfWidth: 28
+  - Z: 1100
+    Yaw: -10
+    Pitch: 18
+    Bank: 0
+    HalfWidth: 34
+  - Z: 1560
+    Yaw: -10
+    Pitch: 18
+    Bank: 0
+    HalfWidth: 34
+  FeatureZones:
+  - Z0: 5
+    Z1: 75
+  - Z0: 125
+    Z1: 315
+  - Z0: 445
+    Z1: 695
+  - Z0: 805
+    Z1: 1035
+  - Z0: 1105
+    Z1: 1555
+  Shortcuts:
+  - Name: The Fissure
+    Z0: 660
+    Z1: 705
+    Merge: 30
+    X: -13
+    HalfWidth: 3.8
+    AiSkill: 0.8
+    Surface: 2
+  From: -60
+  To: 1960
+  Step: 2

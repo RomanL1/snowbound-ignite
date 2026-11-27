@@ -45,6 +45,20 @@ namespace Snowbound
         public Color PineNeedles = new Color(0.07f, 0.27f, 0.2f);
         public Color PineSnow = new Color(0.9f, 0.94f, 1f);
         public Color Trunk = new Color(0.33f, 0.22f, 0.15f);
+        [Tooltip("Neon Timberline magenta (string lights, signs, rail edges).")]
+        public Color Neon = new Color(1f, 0.25f, 0.64f);
+        [Tooltip("Neon Timberline electric cyan.")]
+        public Color NeonAlt = new Color(0.25f, 0.91f, 1f);
+        [Tooltip("Warm cabin / lodge amber.")]
+        public Color Warm = new Color(1f, 0.7f, 0.37f);
+        [Tooltip("Meltdown Caldera lava.")]
+        public Color Lava = new Color(1f, 0.42f, 0.12f);
+        [Tooltip("Meltdown Caldera hot ember.")]
+        public Color LavaHot = new Color(1f, 0.82f, 0.35f);
+        [Tooltip("Meltdown Caldera ash.")]
+        public Color Ash = new Color(0.29f, 0.27f, 0.28f);
+        [Tooltip("Meltdown Caldera steam.")]
+        public Color Steam = new Color(1f, 0.95f, 0.9f);
 
         [Header("Scenery")]
         [Tooltip("Bank trees per side, across the whole slope.")]

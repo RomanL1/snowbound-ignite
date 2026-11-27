@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Sky_NeonTimberline
+  m_Shader: {fileID: 4800000, guid: b1391a6bacf8a4ea68920cc2f5312298, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _CloudAmount: 0.16
+    - _CloudScale: 2.5
+    - _HorizonSharpness: 2.5
+    - _SunHalo: 0.5
+    - _SunSize: 0.025
+    m_Colors:
+    - _BottomColor: {r: 0.015, g: 0.025, b: 0.07, a: 1}
+    - _CloudColor: {r: 0.35, g: 0.4, b: 0.62, a: 1}
+    - _HorizonColor: {r: 0.15, g: 0.06, b: 0.26, a: 1}
+    - _SunColor: {r: 0.72, g: 0.8, b: 1, a: 1}
+    - _SunDir: {r: 0.47552824, g: 0.309017, b: 0.82363915, a: 0}
+    - _TopColor: {r: 0.01, g: 0.015, b: 0.07, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

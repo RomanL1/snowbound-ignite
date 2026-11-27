@@ -26,6 +26,7 @@ namespace Snowbound
         static readonly Look Powder = new Look(new Color(1f, 1f, 1f, 0.9f), 90f, 0.4f, 4f, 0.9f, 0.25f);
         static readonly Look Ice = new Look(new Color(0.6f, 0.9f, 1f, 1f), 60f, 0.06f, 6f, 0.3f, 1f);
         static readonly Look Rail = new Look(new Color(1f, 0.8f, 0.25f, 1f), 80f, 0.05f, 5f, 0.25f, 1.2f);
+        static readonly Look Slush = new Look(new Color(0.62f, 0.55f, 0.48f, 0.95f), 70f, 0.26f, 3.2f, 0.7f, 0.8f);
 
         ParticleSystem _ps;
 
@@ -70,7 +71,9 @@ namespace Snowbound
 
         void HandleLand(LandingInfo info)
         {
-            var look = info.Surface == SurfaceType.Powder ? Powder : info.Surface == SurfaceType.Ice ? Ice : Packed;
+            var look = info.Surface == SurfaceType.Powder ? Powder
+                : info.Surface == SurfaceType.Ice ? Ice
+                : info.Surface == SurfaceType.Slush ? Slush : Packed;
             Burst(look, Mathf.RoundToInt(Mathf.Lerp(12f, 45f, Mathf.InverseLerp(0.2f, 1.5f, info.AirTime)) * (info.Surface == SurfaceType.Powder ? 2f : 1f)));
         }
 
@@ -94,7 +97,10 @@ namespace Snowbound
             if (Board == null || _ps == null) return;
             bool grinding = Board.State == RiderState.Grinding;
             bool active = (Board.State == RiderState.Grounded || grinding) && Board.Speed > 4f && !Board.IsFrozen;
-            Look look = grinding ? Rail : Board.Surface == SurfaceType.Powder ? Powder : Board.Surface == SurfaceType.Ice ? Ice : Packed;
+            Look look = grinding ? Rail
+                : Board.Surface == SurfaceType.Powder ? Powder
+                : Board.Surface == SurfaceType.Ice ? Ice
+                : Board.Surface == SurfaceType.Slush ? Slush : Packed;
 
             float speed01 = Mathf.Clamp01(Board.Speed / Mathf.Max(1f, Board.MaxSpeed));
             float carve = Board.IsBraking ? 2f : 1f + Mathf.Abs(Board.CurrentInput.Move.x);

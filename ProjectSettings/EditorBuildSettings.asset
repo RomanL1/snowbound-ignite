@@ -26,5 +26,23 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Greybox_FrozenFalls.unity
     guid: 35cd194c8ce7d4050ba8b2e54a2f0e23
+  - enabled: 1
+    path: Assets/Scenes/Greybox_PineCircuit.unity
+    guid: 993eafa923a0798a5b1105c928993648
+  - enabled: 1
+    path: Assets/Scenes/Greybox_LumberLine.unity
+    guid: 61749fa0f1c84c0dcae9420eb1f0299b
+  - enabled: 1
+    path: Assets/Scenes/Greybox_NeonPark.unity
+    guid: 2b7f4d95d110ea4dd8d55a0457f2b5f4
+  - enabled: 1
+    path: Assets/Scenes/Greybox_LavaChute.unity
+    guid: 59d691470a1e52abfa4e55bd07ebe21a
+  - enabled: 1
+    path: Assets/Scenes/Greybox_AshRun.unity
+    guid: 4b4cc6ade362c3c41addfd957c252608
+  - enabled: 1
+    path: Assets/Scenes/Greybox_CalderaPark.unity
+    guid: 5c85af2a774b38e4ab304fd7222be9a2
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

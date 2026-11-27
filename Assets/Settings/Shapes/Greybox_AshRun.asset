@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de67a09d4698f4a0b808b27f2672abcf, type: 3}
+  m_Name: Greybox_AshRun
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseShape
+  Nodes:
+  - Z: 0
+    Yaw: 0
+    Pitch: 14
+    Bank: 0
+    HalfWidth: 40
+  - Z: 100
+    Yaw: 0
+    Pitch: 14
+    Bank: 0
+    HalfWidth: 40
+  - Z: 160
+    Yaw: 0
+    Pitch: 18
+    Bank: 0
+    HalfWidth: 40
+  - Z: 460
+    Yaw: 0
+    Pitch: 18
+    Bank: 0
+    HalfWidth: 40
+  - Z: 600
+    Yaw: -35
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 38
+  - Z: 960
+    Yaw: -35
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 38
+  - Z: 1010
+    Yaw: -12.5
+    Pitch: 18
+    Bank: 12
+    HalfWidth: 35
+  - Z: 1060
+    Yaw: 10
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 32
+  - Z: 1360
+    Yaw: 10
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 32
+  - Z: 1440
+    Yaw: -10
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 40
+  - Z: 1740
+    Yaw: -10
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 40
+  FeatureZones:
+  - Z0: 5
+    Z1: 95
+  - Z0: 165
+    Z1: 455
+  - Z0: 605
+    Z1: 955
+  - Z0: 1065
+    Z1: 1355
+  - Z0: 1445
+    Z1: 1735
+  Shortcuts:
+  - Name: The Vent
+    Z0: 780
+    Z1: 840
+    Merge: 25
+    X: -15
+    HalfWidth: 4.2
+    AiSkill: 0.82
+    Surface: 2
+  From: -60
+  To: 2140
+  Step: 2

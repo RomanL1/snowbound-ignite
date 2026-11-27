@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de67a09d4698f4a0b808b27f2672abcf, type: 3}
+  m_Name: Greybox_LumberLine
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseShape
+  Nodes:
+  - Z: 0
+    Yaw: 0
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 36
+  - Z: 90
+    Yaw: 0
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 36
+  - Z: 140
+    Yaw: 0
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 34
+  - Z: 400
+    Yaw: 0
+    Pitch: 20
+    Bank: 0
+    HalfWidth: 34
+  - Z: 465
+    Yaw: 20
+    Pitch: 19.5
+    Bank: 12
+    HalfWidth: 31
+  - Z: 530
+    Yaw: 40
+    Pitch: 19
+    Bank: 0
+    HalfWidth: 28
+  - Z: 810
+    Yaw: 40
+    Pitch: 19
+    Bank: 0
+    HalfWidth: 28
+  - Z: 870
+    Yaw: 40
+    Pitch: 23
+    Bank: 0
+    HalfWidth: 26
+  - Z: 1110
+    Yaw: 40
+    Pitch: 23
+    Bank: 0
+    HalfWidth: 26
+  - Z: 1230
+    Yaw: 10
+    Pitch: 17
+    Bank: 0
+    HalfWidth: 34
+  - Z: 1600
+    Yaw: 10
+    Pitch: 17
+    Bank: 0
+    HalfWidth: 34
+  FeatureZones:
+  - Z0: 5
+    Z1: 85
+  - Z0: 145
+    Z1: 395
+  - Z0: 535
+    Z1: 805
+  - Z0: 875
+    Z1: 1105
+  - Z0: 1235
+    Z1: 1595
+  Shortcuts:
+  - Name: Ghost Train
+    Z0: 620
+    Z1: 690
+    Merge: 25
+    X: -13
+    HalfWidth: 4
+    AiSkill: 0.74
+    Surface: 2
+  From: -60
+  To: 2000
+  Step: 2

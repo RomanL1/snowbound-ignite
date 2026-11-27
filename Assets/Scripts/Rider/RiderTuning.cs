@@ -30,6 +30,8 @@ namespace Snowbound
         public SurfaceProfile PackedSnow = new SurfaceProfile(1f, 1f, 1f);
         public SurfaceProfile Powder = new SurfaceProfile(1.35f, 0.82f, 1.15f);
         public SurfaceProfile Ice = new SurfaceProfile(0.45f, 1.12f, 0.55f);
+        [Tooltip("Meltdown Caldera slush (MOUNTAINS.md): high drag, lower top speed, slightly more grip than powder.")]
+        public SurfaceProfile Slush = new SurfaceProfile(1.45f, 0.78f, 1.05f);
         [Tooltip("Rails are spline-locked, so TurnGrip is unused.")]
         public SurfaceProfile Rail = new SurfaceProfile(0.15f, 1.05f, 1f);
         [Tooltip("How fast handling blends to a new surface (1/s). Avoids a hard step at surface edges.")]
@@ -206,6 +208,7 @@ namespace Snowbound
                 case SurfaceType.Powder: return Powder;
                 case SurfaceType.Ice: return Ice;
                 case SurfaceType.Rail: return Rail;
+                case SurfaceType.Slush: return Slush;
                 default: return PackedSnow;
             }
         }

@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de67a09d4698f4a0b808b27f2672abcf, type: 3}
+  m_Name: Greybox_CalderaPark
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseShape
+  Nodes:
+  - Z: 0
+    Yaw: 0
+    Pitch: 13
+    Bank: 0
+    HalfWidth: 40
+  - Z: 100
+    Yaw: 0
+    Pitch: 13
+    Bank: 0
+    HalfWidth: 40
+  - Z: 150
+    Yaw: 0
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 40
+  - Z: 580
+    Yaw: 0
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 40
+  - Z: 700
+    Yaw: 30
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 38
+  - Z: 1120
+    Yaw: 30
+    Pitch: 16
+    Bank: 0
+    HalfWidth: 38
+  - Z: 1180
+    Yaw: 10
+    Pitch: 15.5
+    Bank: -10
+    HalfWidth: 37
+  - Z: 1240
+    Yaw: -10
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 36
+  - Z: 1620
+    Yaw: -10
+    Pitch: 15
+    Bank: 0
+    HalfWidth: 36
+  FeatureZones:
+  - Z0: 5
+    Z1: 95
+  - Z0: 155
+    Z1: 575
+  - Z0: 705
+    Z1: 1115
+  - Z0: 1245
+    Z1: 1615
+  Shortcuts: []
+  From: -60
+  To: 2020
+  Step: 2

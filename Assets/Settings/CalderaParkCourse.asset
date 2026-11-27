@@ -1,0 +1,140 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c63394adb28a40f6b51408335d72360, type: 3}
+  m_Name: CalderaParkCourse
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
+  Gates:
+  - Z: 268
+    X: 3.5
+    Width: 40
+  - Z: 374
+    X: -7
+    Width: 40
+  - Z: 466
+    X: 7.5
+    Width: 40
+  - Z: 636
+    X: -9
+    Width: 40
+  - Z: 834
+    X: 5
+    Width: 40
+  - Z: 1096
+    X: -5
+    Width: 40
+  - Z: 1346
+    X: 7.5
+    Width: 40
+  - Z: 1475
+    X: -3.5
+    Width: 40
+  Rings:
+  - Z: 362
+    X: -5
+    Height: 13
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 470
+    X: 3
+    Height: 17.5
+    Radius: 1.75
+    Multiplier: 5
+  - Z: 550
+    X: 0
+    Height: 17.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 802
+    X: -6
+    Height: 13
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 950
+    X: 4
+    Height: 17.5
+    Radius: 1.75
+    Multiplier: 5
+  - Z: 1330
+    X: -2
+    Height: 17.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1442
+    X: 5
+    Height: 13
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 1570
+    X: 0
+    Height: 17.5
+    Radius: 1.75
+    Multiplier: 5
+  - Z: 221
+    X: -17
+    Height: 6.5
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 491
+    X: 16
+    Height: 6.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 766
+    X: -16
+    Height: 6.5
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 1041
+    X: 15
+    Height: 6.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1476
+    X: -14
+    Height: 6.5
+    Radius: 3.5
+    Multiplier: 2
+  Snowflakes:
+  - Z: 229
+    X: 0
+    Height: 4
+  - Z: 180
+    X: -17
+    Height: 2.6
+  - Z: 460
+    X: 16
+    Height: 2.8000002
+  - Z: 730
+    X: -16
+    Height: 2.7
+  - Z: 1000
+    X: 15
+    Height: 2.6
+  - Z: 1440
+    X: -14
+    Height: 2.6
+  - Z: 450
+    X: 29
+    Height: 1.5
+  - Z: 750
+    X: -29
+    Height: 1.5
+  - Z: 1050
+    X: 29
+    Height: 1.5
+  - Z: 1350
+    X: -29
+    Height: 1.5
+  ShowoffBronze: 100000
+  ShowoffSilver: 200000
+  ShowoffGold: 400000
+  ShowoffTargetTime: 75

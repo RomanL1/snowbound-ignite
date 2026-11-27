@@ -25,6 +25,10 @@ namespace Snowbound
         public Material TerrainMaterial, PineMaterial, PeakMaterial;
         [Tooltip("Vertex-coloured ice for glacier seracs (uses the same shader as the cave shell).")]
         public Material IceMaterial;
+        [Header("Neon Timberline props (D7.3)")]
+        public Material NeonMaterial, NeonAltMaterial, WarmMaterial;
+        [Header("Meltdown Caldera props (D7.3)")]
+        public Material LavaMaterial, LavaHotMaterial, BasaltMaterial, AshMaterial, SteamMaterial;
 
         const float ChunkLength = 300f;   // forest and band chunks along the course, for culling
         const float NearReach = 60f;      // near band width past the edge on straights
@@ -95,6 +99,8 @@ namespace Snowbound
             BuildFarGrid();
             BuildForest(rnd);
             if (Theme.Style == MountainStyle.Glacier) BuildSeracs(rnd);
+            if (Theme.Style == MountainStyle.Neon) BuildNeon(rnd);
+            if (Theme.Style == MountainStyle.Caldera) BuildCaldera(rnd);
             BuildCrowdStands(new System.Random(Seed * 977 + 5));
             BuildPeaks(rnd);
         }
@@ -598,6 +604,302 @@ namespace Snowbound
                     PropMeshes.TriFacing(md, a, b, apex, outward, col);
                 }
             }
+        }
+
+        // ------------------------------------------------------------------ neon timberline (D7.3)
+        /// <summary>
+        /// Neon Timberline: string lights slung between bank posts, a lit roadside sign, a lodge with amber windows, a
+        /// gondola tower and a carpet of small valley lights. Visual only, like the rest of the scenery; a handful of
+        /// point lights carry the neon glow without one light per bulb.
+        /// </summary>
+        void BuildNeon(System.Random rnd)
+        {
+            var magenta = new MeshData();
+            var cyan = new MeshData();
+            var warm = new MeshData();
+            var dark = new MeshData();
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 prev = default;
+                bool hasPrev = false;
+                bool flip = false;
+                for (float z = 35f; z < CourseLength - 20f; z += 42f)
+                {
+                    float reach = Reach(z, side);
+                    float d = 6.5f + (float)rnd.NextDouble() * 7f;
+                    if (d > reach - 2f) { hasPrev = false; continue; }
+                    Vector3 baseP = BankPoint(z, side, d, reach);
+                    float h = 4.2f + (float)rnd.NextDouble() * 2.6f;
+                    AddBox(dark, baseP + Vector3.up * (h * 0.5f), new Vector3(0.14f, h, 0.14f));
+                    Vector3 top = baseP + Vector3.up * h;
+                    if (hasPrev)
+                    {
+                        var points = new Vector3[6];
+                        for (int i = 0; i < points.Length; i++)
+                        {
+                            float t = i / (float)(points.Length - 1);
+                            points[i] = Vector3.Lerp(prev, top, t) - Vector3.up * (Mathf.Sin(t * Mathf.PI) * 1.2f);
+                        }
+                        AddTube(flip ? cyan : magenta, points, 0.045f);
+                        AddBox(flip ? cyan : magenta, top, new Vector3(0.22f, 0.22f, 0.22f));
+                        AddBox(flip ? magenta : cyan, prev, new Vector3(0.22f, 0.22f, 0.22f));
+                    }
+                    prev = top;
+                    hasPrev = true;
+                    flip = !flip;
+                }
+            }
+
+            // Light towers: tall poles with a glowing head, three of them carry a real point light.
+            float[] towerZ = { 230f, 540f, 860f, 1180f, 1460f };
+            for (int i = 0; i < towerZ.Length; i++)
+            {
+                float z = towerZ[i];
+                int side = i % 2 == 0 ? -1 : 1;
+                float reach = Reach(z, side);
+                Vector3 baseP = BankPoint(z, side, Mathf.Min(14f, reach - 3f), reach);
+                float h = 13f;
+                AddBox(dark, baseP + Vector3.up * (h * 0.5f), new Vector3(0.45f, h, 0.45f));
+                AddBox(cyan, baseP + Vector3.up * (h + 0.25f), new Vector3(3.2f, 0.5f, 0.8f));
+                AddBox(magenta, baseP + Vector3.up * (h - 0.6f), new Vector3(0.7f, 0.35f, 0.7f));
+                if (i % 2 == 0) AddLight($"NeonTower{i}", baseP + Vector3.up * h, Theme.NeonAlt, 1.7f, 55f);
+            }
+
+            // Big roadside sign at the overlook.
+            {
+                float z = 760f;
+                float reach = Reach(z, 1);
+                Vector3 baseP = BankPoint(z, 1, Mathf.Min(17f, reach - 4f), reach);
+                for (int s = -1; s <= 1; s += 2)
+                    AddBox(dark, baseP + Vector3.up * 4.5f + Vector3.right * (s * 4.2f), new Vector3(0.35f, 9f, 0.35f));
+                AddBox(magenta, baseP + Vector3.up * 7.4f, new Vector3(10f, 4.2f, 0.35f));
+                AddBox(cyan, baseP + Vector3.up * 7.4f + Vector3.back * 0.22f, new Vector3(8.6f, 2.8f, 0.12f));
+                for (int i = 0; i < 4; i++)
+                    AddBox(warm, baseP + Vector3.up * (8.5f - i * 0.65f) + Vector3.back * 0.32f + Vector3.left * 2.6f,
+                        new Vector3(3.2f, 0.16f, 0.08f));
+                AddLight("NeonSignLight", baseP + Vector3.up * 6.5f, Theme.Neon, 2.2f, 38f);
+            }
+
+            // Lodge with amber windows on the final straight.
+            {
+                float z = 1380f;
+                float reach = Reach(z, -1);
+                Vector3 baseP = BankPoint(z, -1, Mathf.Min(24f, reach - 6f), reach);
+                AddBox(dark, baseP + Vector3.up * 3.2f, new Vector3(15f, 6.4f, 10f));
+                AddBox(dark, baseP + Vector3.up * 7.1f, new Vector3(16.5f, 1.6f, 11.5f));
+                for (int i = 0; i < 4; i++)
+                for (int row = 0; row < 2; row++)
+                    AddBox(warm, baseP + Vector3.up * (2.4f + row * 2.2f) + Vector3.right * (-5.2f + i * 3.4f) + Vector3.back * 5.12f,
+                        new Vector3(1.7f, 1.1f, 0.08f));
+                AddLight("NeonLodge", baseP + Vector3.up * 3.5f + Vector3.back * 6f, Theme.Warm, 2.4f, 42f);
+            }
+
+            // Gondola tower and cabin.
+            {
+                float z = 500f;
+                float reach = Reach(z, -1);
+                Vector3 a = BankPoint(z, -1, Mathf.Min(26f, reach - 5f), reach);
+                Vector3 b = BankPoint(z + 75f, -1, Mathf.Min(26f, reach - 5f), reach);
+                foreach (var p in new[] { a, b })
+                {
+                    AddBox(dark, p + Vector3.up * 8f, new Vector3(0.5f, 16f, 0.5f));
+                    AddBox(dark, p + Vector3.up * 15.5f, new Vector3(3.4f, 0.35f, 0.35f));
+                }
+                AddTube(cyan, new[] { a + Vector3.up * 15.5f, Vector3.Lerp(a, b, 0.5f) + Vector3.up * 14.2f, b + Vector3.up * 15.5f }, 0.06f);
+                Vector3 cabin = Vector3.Lerp(a, b, 0.5f) + Vector3.up * 11.6f;
+                AddBox(warm, cabin, new Vector3(1.8f, 2.2f, 1.8f));
+                AddBox(dark, cabin + Vector3.up * 1.25f, new Vector3(2.1f, 0.2f, 2.1f));
+                AddLight("NeonGondola", cabin, Theme.Warm, 1.3f, 24f);
+            }
+
+            // A carpet of valley lights out on the far bank.
+            for (int i = 0; i < 90; i++)
+            {
+                float z = Mathf.Lerp(0f, CourseLength, (float)rnd.NextDouble());
+                int side = rnd.NextDouble() < 0.5 ? -1 : 1;
+                float d = 90f + (float)rnd.NextDouble() * 320f;
+                Edge(z, side, out var edge, out var outward);
+                Vector3 p = edge + outward * d + Vector3.up * (BankHeight(d, z, side) + 1.2f);
+                AddBox(rnd.NextDouble() < 0.35 ? warm : cyan, p, Vector3.one * (0.5f + (float)rnd.NextDouble() * 0.8f));
+            }
+
+            Spawn("NeonLights", transform, magenta, NeonMaterial, ShadowCastingMode.Off);
+            Spawn("NeonLightsAlt", transform, cyan, NeonAltMaterial, ShadowCastingMode.Off);
+            Spawn("NeonWarm", transform, warm, WarmMaterial, ShadowCastingMode.Off);
+            Spawn("NeonFrames", transform, dark, BasaltMaterial != null ? BasaltMaterial : TerrainMaterial, ShadowCastingMode.Off);
+        }
+
+        // ------------------------------------------------------------------ meltdown caldera (D7.3)
+        /// <summary>
+        /// Meltdown Caldera: lava fissures glowing through the banks, basalt columns, steam vents, ruined lift towers,
+        /// snow bridges with dark edges and a caldera lake. The lava is presentation only: the run stays continuous.
+        /// </summary>
+        void BuildCaldera(System.Random rnd)
+        {
+            var lava = new MeshData();
+            var hot = new MeshData();
+            var basalt = new MeshData();
+            var ash = new MeshData();
+            var steam = new MeshData();
+            int lavaLights = 0;
+
+            // Fissures down both banks, plus a hot core.
+            for (int side = -1; side <= 1; side += 2)
+            for (float z = 110f; z < CourseLength - 50f; z += 150f)
+            {
+                float reach = Reach(z, side);
+                if (reach < 18f) continue;
+                float d0 = 8f, d1 = Mathf.Min(reach * 0.8f, 27f);
+                Vector3 a = BankPoint(z - 9f, side, d0, reach), b = BankPoint(z - 9f, side, d1, reach);
+                Vector3 c = BankPoint(z + 9f, side, d1, reach), d = BankPoint(z + 9f, side, d0, reach);
+                PropMeshes.QuadFacing(lava, L(a + Vector3.up * 0.05f), L(b + Vector3.up * 0.05f), L(c + Vector3.up * 0.05f), L(d + Vector3.up * 0.05f), Vector3.up, Color.white);
+                Vector3 h0 = BankPoint(z - 4f, side, d0 + 5f, reach), h1 = BankPoint(z - 4f, side, d1 - 4f, reach);
+                Vector3 h2 = BankPoint(z + 4f, side, d1 - 4f, reach), h3 = BankPoint(z + 4f, side, d0 + 5f, reach);
+                PropMeshes.QuadFacing(hot, L(h0 + Vector3.up * 0.07f), L(h1 + Vector3.up * 0.07f), L(h2 + Vector3.up * 0.07f), L(h3 + Vector3.up * 0.07f), Vector3.up, Color.white);
+                if (lavaLights < 5)
+                {
+                    AddLight($"LavaGlow{lavaLights}", (a + c) * 0.5f + Vector3.up * 1.2f, Theme.Lava, 2.2f, 34f);
+                    lavaLights++;
+                }
+            }
+
+            // Basalt columns and obsidian shards.
+            for (int side = -1; side <= 1; side += 2)
+            for (int i = 0; i < 26; i++)
+            {
+                float z = Mathf.Lerp(10f, CourseLength - 10f, (float)rnd.NextDouble());
+                float reach = Reach(z, side);
+                float d = 9f + (float)rnd.NextDouble() * Mathf.Max(4f, reach - 14f);
+                if (d > reach - 3f) continue;
+                Vector3 p = BankPoint(z, side, d, reach) + Vector3.down * 0.4f;
+                float radius = 0.7f + (float)rnd.NextDouble() * 1.6f;
+                float height = 2.5f + (float)rnd.NextDouble() * 7f;
+                AddColumn(rnd.NextDouble() < 0.35 ? ash : basalt, p, radius, height, (float)rnd.NextDouble() * 360f);
+                if (rnd.NextDouble() < 0.18)
+                    AddColumn(basalt, p + new Vector3(1.2f, 0f, 0.6f), radius * 0.55f, height * 0.7f, (float)rnd.NextDouble() * 360f);
+            }
+
+            // Steam vents: a pale, faceted plume.
+            for (int i = 0; i < 8; i++)
+            {
+                float z = Mathf.Lerp(80f, CourseLength - 80f, (i + 0.5f) / 8f);
+                int side = i % 2 == 0 ? -1 : 1;
+                float reach = Reach(z, side);
+                Vector3 p = BankPoint(z, side, Mathf.Min(16f, reach - 3f), reach);
+                for (int k = 0; k < 3; k++)
+                    AddCone(steam, p + Vector3.up * (1.2f + k * 2.4f) + new Vector3((float)rnd.NextDouble() - 0.5f, 0f, (float)rnd.NextDouble() - 0.5f) * (k * 0.6f),
+                        1.4f - k * 0.25f, 3.2f, steam: true);
+            }
+
+            // Ruined lift towers with a slack cable.
+            {
+                float z = 320f;
+                float reach = Reach(z, 1);
+                Vector3 a = BankPoint(z, 1, Mathf.Min(24f, reach - 4f), reach);
+                Vector3 b = BankPoint(z + 120f, 1, Mathf.Min(24f, reach - 4f), reach);
+                var tilt = Quaternion.Euler(0f, 0f, 18f);
+                AddBox(basalt, a + Vector3.up * 7f, new Vector3(0.55f, 15f, 0.55f), tilt);
+                AddBox(basalt, b + Vector3.up * 8f, new Vector3(0.55f, 17f, 0.55f), Quaternion.Euler(0f, 0f, -8f));
+                AddTube(basalt, new[] { a + Vector3.up * 13f, Vector3.Lerp(a, b, 0.5f) + Vector3.up * 10.5f, b + Vector3.up * 15f }, 0.09f);
+                AddBox(hot, a + Vector3.up * 14f, new Vector3(1.2f, 0.3f, 0.3f));
+            }
+
+            // Snow bridges over the fissures: dark basalt edges, a pale deck. No collider; the slab carries the rider.
+            foreach (float z in new[] { 520f, 700f, 1180f, 1460f })
+            {
+                float hw = _course.HalfWidthAt(z);
+                Vector3 centre = _course.ToWorld(new Vector3(0f, 0.035f, z));
+                Quaternion rot = _course.RotationAt(z);
+                PropMeshes.Box(ash, L(centre), new Vector3(hw * 2f, 0.07f, 6.5f), Quaternion.Inverse(transform.rotation) * rot, Color.white);
+                foreach (int s in new[] { -1, 1 })
+                {
+                    Vector3 edge = centre + rot * new Vector3(s * (hw - 0.4f), 0f, 0f);
+                    PropMeshes.Box(basalt, L(edge), new Vector3(0.8f, 0.2f, 6.5f), Quaternion.Inverse(transform.rotation) * rot, Color.white);
+                }
+            }
+
+            // The caldera lake: a wide lava plane on the outside of the last bend, well below the run.
+            {
+                float z = 1150f;
+                Edge(z, 1, out var edge, out var outward);
+                Vector3 centre = edge + outward * 80f + Vector3.down * 16f;
+                Vector3 across = Vector3.Cross(Vector3.up, outward).normalized;
+                PropMeshes.QuadFacing(lava, L(centre - across * 90f - outward * 55f), L(centre + across * 90f - outward * 55f),
+                    L(centre + across * 90f + outward * 55f), L(centre - across * 90f + outward * 55f), Vector3.up, Color.white);
+                PropMeshes.QuadFacing(hot, L(centre - across * 40f - outward * 24f), L(centre + across * 40f - outward * 24f),
+                    L(centre + across * 40f + outward * 24f), L(centre - across * 40f + outward * 24f), Vector3.up, Color.white);
+                AddLight("CalderaLake", centre + Vector3.up * 8f, Theme.Lava, 3.2f, 90f);
+            }
+
+            Spawn("CalderaLava", transform, lava, LavaMaterial, ShadowCastingMode.Off);
+            Spawn("CalderaLavaHot", transform, hot, LavaHotMaterial != null ? LavaHotMaterial : LavaMaterial, ShadowCastingMode.Off);
+            Spawn("CalderaBasalt", transform, basalt, BasaltMaterial, ShadowCastingMode.On);
+            Spawn("CalderaAsh", transform, ash, AshMaterial != null ? AshMaterial : TerrainMaterial, ShadowCastingMode.On);
+            Spawn("CalderaSteam", transform, steam, SteamMaterial != null ? SteamMaterial : TerrainMaterial, ShadowCastingMode.Off);
+        }
+
+        void AddBox(MeshData md, Vector3 world, Vector3 size, Quaternion? rot = null)
+        {
+            PropMeshes.Box(md, L(world), size, Quaternion.Inverse(transform.rotation) * (rot ?? Quaternion.identity), Color.white);
+        }
+
+        void AddTube(MeshData md, Vector3[] world, float radius)
+        {
+            var pts = new Vector3[world.Length];
+            for (int i = 0; i < world.Length; i++) pts[i] = L(world[i]);
+            PropMeshes.Tube(md, pts, radius, 5, Color.white, Vector3.up, false);
+        }
+
+        void AddColumn(MeshData md, Vector3 baseP, float radius, float height, float yaw)
+        {
+            const int sides = 6;
+            var rot = Quaternion.Euler(0f, yaw, 0f);
+            var bottom = new Vector3[sides];
+            var top = new Vector3[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float a = i / (float)sides * Mathf.PI * 2f;
+                bottom[i] = baseP + rot * new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius);
+                top[i] = baseP + rot * new Vector3(Mathf.Cos(a) * radius * 0.8f, height, Mathf.Sin(a) * radius * 0.8f);
+            }
+            Vector3 centre = baseP + Vector3.up * height * 0.5f;
+            for (int i = 0; i < sides; i++)
+            {
+                int j = (i + 1) % sides;
+                Vector3 mid = (bottom[i] + bottom[j] + top[i] + top[j]) * 0.25f;
+                PropMeshes.QuadFacing(md, L(bottom[i]), L(bottom[j]), L(top[j]), L(top[i]), mid - centre, Color.white);
+                PropMeshes.TriFacing(md, L(top[i]), L(top[j]), L(baseP + Vector3.up * height), Vector3.up, Color.white);
+            }
+        }
+
+        void AddCone(MeshData md, Vector3 baseP, float radius, float height, bool steam)
+        {
+            const int sides = 7;
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i / (float)sides * Mathf.PI * 2f, a1 = (i + 1) / (float)sides * Mathf.PI * 2f;
+                Vector3 p0 = baseP + new Vector3(Mathf.Cos(a0) * radius, 0f, Mathf.Sin(a0) * radius);
+                Vector3 p1 = baseP + new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
+                Vector3 tip = baseP + Vector3.up * height + (steam ? new Vector3(Mathf.Cos(a0 * 2f) * radius * 0.4f, 0f, Mathf.Sin(a1 * 2f) * radius * 0.4f) : Vector3.zero);
+                Vector3 outward = (p0 + p1) * 0.5f - baseP;
+                PropMeshes.TriFacing(md, L(p0), L(p1), L(tip), outward, Color.white);
+            }
+        }
+
+        void AddLight(string name, Vector3 world, Color color, float intensity, float range)
+        {
+            var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(transform, false);
+            go.transform.position = world;
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = color;
+            light.intensity = intensity;
+            light.range = range;
+            light.shadows = LightShadows.None;
+            light.renderMode = LightRenderMode.ForcePixel;
+            _owned.Add(go);
         }
 
         /// <summary>

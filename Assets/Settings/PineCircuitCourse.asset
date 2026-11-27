@@ -1,0 +1,132 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c63394adb28a40f6b51408335d72360, type: 3}
+  m_Name: PineCircuitCourse
+  m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
+  Gates:
+  - Z: 274
+    X: 5.5
+    Width: 40
+  - Z: 476
+    X: -5.5
+    Width: 40
+  - Z: 665
+    X: 7.5
+    Width: 40
+  - Z: 754
+    X: -3.5
+    Width: 40
+  - Z: 972
+    X: 3.5
+    Width: 40
+  - Z: 1124
+    X: -6.5
+    Width: 40
+  - Z: 1276
+    X: 8
+    Width: 40
+  - Z: 1441
+    X: -7.5
+    Width: 40
+  Rings:
+  - Z: 252
+    X: -4
+    Height: 13
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 380
+    X: 3
+    Height: 17.5
+    Radius: 1.75
+    Multiplier: 5
+  - Z: 742
+    X: 5
+    Height: 13
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 850
+    X: 0
+    Height: 17.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1122
+    X: -5
+    Height: 13
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 1210
+    X: 4
+    Height: 17.5
+    Radius: 1.75
+    Multiplier: 5
+  - Z: 1430
+    X: 0
+    Height: 17.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1532
+    X: -3
+    Height: 13
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 423
+    X: -15
+    Height: 6.5
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 666
+    X: 14
+    Height: 6.5
+    Radius: 2.5
+    Multiplier: 3
+  - Z: 1076
+    X: -13
+    Height: 6.5
+    Radius: 3.5
+    Multiplier: 2
+  - Z: 1396
+    X: 12
+    Height: 6.5
+    Radius: 2.5
+    Multiplier: 3
+  Snowflakes:
+  - Z: 629
+    X: -2
+    Height: 4
+  - Z: 385
+    X: -15
+    Height: 2.6
+  - Z: 620
+    X: 14
+    Height: 2.8000002
+  - Z: 1030
+    X: -13
+    Height: 2.6
+  - Z: 1360
+    X: 12
+    Height: 2.7
+  - Z: 450
+    X: 29
+    Height: 1.5
+  - Z: 750
+    X: -29
+    Height: 1.5
+  - Z: 1050
+    X: 25
+    Height: 1.5
+  - Z: 1350
+    X: -27
+    Height: 1.5
+  ShowoffBronze: 100000
+  ShowoffSilver: 200000
+  ShowoffGold: 400000
+  ShowoffTargetTime: 75

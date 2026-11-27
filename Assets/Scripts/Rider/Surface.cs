@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Snowbound
 {
-    public enum SurfaceType { PackedSnow, Powder, Ice, Rail }
+    public enum SurfaceType { PackedSnow, Powder, Ice, Rail, Slush }
 
     /// <summary>Handling modifiers for one surface (GDD §1.2). Values in <see cref="RiderTuning"/>.</summary>
     [Serializable]

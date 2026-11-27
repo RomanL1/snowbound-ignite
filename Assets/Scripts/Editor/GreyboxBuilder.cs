@@ -285,6 +285,249 @@ namespace Snowbound.EditorTools
                 },
                 Caves = new[] { (670f, 750f, 20f) },
             },
+            // t3-1 Pine Circuit (Race, D7.3/D7.4): night forest, neon tree gates, a rail garden and a lodge straight.
+            new TrackSpec
+            {
+                Scene = "Greybox_PineCircuit", LayoutPath = "Assets/Settings/PineCircuitCourse.asset",
+                Tier = "Neon Timberline", Theme = "NeonTimberline", TreeSeed = 53,
+                StartPitch = 13f, StartHalfWidth = 38f, Finish = 1580f,
+                Segs = new[]
+                {
+                    Feature(100f),                      // 0-100 start deck
+                    Flow(60f, 0f, 18f, 36f),            // 100-160 pitch step
+                    Feature(270f),                      // 160-430 slalom and neon tree gates
+                    Flow(140f, -35f, 19f, 34f),         // 430-570 left sweep
+                    Feature(300f),                      // 570-870 rail garden
+                    Flow(120f, 45f, 17f, 30f, 10f),     // 870-990 banked right berm
+                    Feature(240f),                      // 990-1230 overlook
+                    Flow(100f, -25f, 20f, 32f),         // 1230-1330 left sweep
+                    Feature(350f),                      // 1330-1680 lodge straight, finish
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_M1", -4f, 210f, 'M'), ("Kicker_L1", 3f, 330f, 'L'),
+                    ("Kicker_S1", -2f, 610f, 'S'), ("Kicker_M2", 5f, 700f, 'M'), ("Kicker_L2", 0f, 800f, 'L'),
+                    ("Kicker_M3", -5f, 1080f, 'M'), ("Kicker_L3", 4f, 1160f, 'L'),
+                    ("Kicker_L4", 0f, 1380f, 'L'), ("Kicker_M4", -3f, 1490f, 'M'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -15f, 1.0f, 385f, 44f), ("Rail_B", 14f, 1.2f, 620f, 60f),
+                    ("Rail_C", -13f, 1.0f, 1030f, 60f), ("Rail_D", 12f, 1.1f, 1360f, 40f),
+                },
+                Surfaces = new[]
+                {
+                    ("Ice_Garden", 575f, 610f, SurfaceType.Ice, "Ice"),
+                    ("Powder_Berm", 900f, 940f, SurfaceType.Powder, "Powder"),
+                    ("Powder_Overlook", 1240f, 1270f, SurfaceType.Powder, "Powder"),
+                    ("Ice_Lodge", 1335f, 1365f, SurfaceType.Ice, "Ice"),
+                },
+                Shortcuts = new[] { new ShortcutSpec { Name = "The Flume", Z0 = 880f, Z1 = 935f, Merge = 25f, X = -16f, HalfWidth = 4.5f, Skill = 0.70f } },
+            },
+            // t3-2 Lumber Line (Race): old logging railway, long trestle rails, a ravine and a dark tunnel.
+            new TrackSpec
+            {
+                Scene = "Greybox_LumberLine", LayoutPath = "Assets/Settings/LumberLineCourse.asset",
+                Tier = "Neon Timberline", Theme = "NeonTimberline", TreeSeed = 59,
+                StartPitch = 15f, StartHalfWidth = 36f, Finish = 1600f,
+                Segs = new[]
+                {
+                    Feature(90f),                       // 0-90 start
+                    Flow(50f, 0f, 20f, 34f),            // 90-140 pitch step
+                    Feature(260f),                      // 140-400 trestle rails and kickers A
+                    Flow(130f, 40f, 19f, 28f, 12f),     // 400-530 banked right berm
+                    Feature(280f),                      // 530-810 ravine jump
+                    Flow(60f, 0f, 23f, 26f),            // 810-870 dark tunnel
+                    Feature(240f),                      // 870-1110 signal posts and kickers C
+                    Flow(120f, -30f, 17f, 34f),         // 1110-1230 left sweep
+                    Feature(370f),                      // 1230-1600 finish straight
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_M1", -4f, 180f, 'M'), ("Kicker_L1", 3f, 300f, 'L'),
+                    ("Kicker_S1", -2f, 550f, 'S'), ("Kicker_M2", 5f, 750f, 'M'),
+                    ("Kicker_S2", 0f, 900f, 'S'), ("Kicker_M3", -5f, 980f, 'M'), ("Kicker_L2", 3f, 1040f, 'L'),
+                    ("Kicker_L3", 0f, 1290f, 'L'), ("Kicker_M4", -4f, 1420f, 'M'), ("Kicker_L4", 4f, 1510f, 'L'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -14f, 1.0f, 350f, 50f), ("Rail_B", 12f, 1.2f, 770f, 20f),
+                    ("Rail_D", 15f, 1.1f, 930f, 40f), ("Rail_E", -15f, 1.0f, 1070f, 20f),
+                    ("Rail_F", 14f, 1.2f, 1370f, 40f),
+                    ("Rail_G", -12f, 1.0f, 1460f, 40f), ("Rail_H", 10f, 1.0f, 1560f, 30f),
+                },
+                Surfaces = new[]
+                {
+                    ("Ice_Trestle", 150f, 190f, SurfaceType.Ice, "Ice"),
+                    ("Powder_Berm", 450f, 490f, SurfaceType.Powder, "Powder"),
+                    ("Ice_Ravine", 900f, 940f, SurfaceType.Ice, "Ice"),
+                    ("Powder_Chute", 1120f, 1160f, SurfaceType.Powder, "Powder"),
+                    ("Ice_Finish", 1340f, 1380f, SurfaceType.Ice, "Ice"),
+                },
+                Caves = new[] { (815f, 875f, 14f) },
+                Shortcuts = new[] { new ShortcutSpec { Name = "Ghost Train", Z0 = 620f, Z1 = 690f, Merge = 25f, X = -13f, HalfWidth = 4f, Skill = 0.74f } },
+            },
+            // t3-3 Neon Park (Showoff): wide clearing, neon kickers and rails around a big lit sign.
+            new TrackSpec
+            {
+                Scene = "Greybox_NeonPark", LayoutPath = "Assets/Settings/NeonParkCourse.asset",
+                Tier = "Neon Timberline", Theme = "NeonTimberline", TreeSeed = 61,
+                StartPitch = 13f, StartHalfWidth = 40f, Finish = 1640f,
+                Segs = new[]
+                {
+                    Feature(100f),                      // 0-100 start
+                    Flow(50f, 0f, 16f, 40f),            // 100-150 pitch step
+                    Feature(430f),                      // 150-580 park A
+                    Flow(120f, 30f, 15f, 38f),          // 580-700 right sweep
+                    Feature(400f),                      // 700-1100 park B
+                    Flow(120f, -45f, 14f, 36f, -10f),   // 1100-1220 banked left berm
+                    Feature(420f),                      // 1220-1640 park C, finish
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_S1", 0f, 220f, 'S'), ("Kicker_M1", -5f, 320f, 'M'), ("Kicker_L1", 3f, 420f, 'L'),
+                    ("Kicker_L2", 0f, 720f, 'L'), ("Kicker_M2", -6f, 820f, 'M'), ("Kicker_L3", 4f, 930f, 'L'),
+                    ("Kicker_L4", -2f, 1250f, 'L'), ("Kicker_M3", 5f, 1370f, 'M'), ("Kicker_L5", 0f, 1500f, 'L'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -17f, 1.0f, 180f, 50f), ("Rail_B", 16f, 1.2f, 530f, 60f),
+                    ("Rail_C", -16f, 1.1f, 1030f, 60f), ("Rail_D", 15f, 1.0f, 1450f, 40f),
+                },
+                Surfaces = new[]
+                {
+                    ("Ice_ParkA", 190f, 230f, SurfaceType.Ice, "Ice"),
+                    ("Powder_Berm", 610f, 650f, SurfaceType.Powder, "Powder"),
+                    ("Ice_ParkB", 760f, 800f, SurfaceType.Ice, "Ice"),
+                    ("Powder_BermB", 1130f, 1170f, SurfaceType.Powder, "Powder"),
+                    ("Ice_ParkC", 1400f, 1440f, SurfaceType.Ice, "Ice"),
+                },
+            },
+            // t4-1 Lava Chute (Race): a narrow basalt chute above a lava river, bridges and a lava tube.
+            new TrackSpec
+            {
+                Scene = "Greybox_LavaChute", LayoutPath = "Assets/Settings/LavaChuteCourse.asset",
+                Tier = "Meltdown Caldera", Theme = "MeltdownCaldera", TreeSeed = 71,
+                StartPitch = 16f, StartHalfWidth = 34f, Finish = 1560f,
+                Segs = new[]
+                {
+                    Feature(80f),                       // 0-80 start
+                    Flow(40f, 0f, 20f, 32f),            // 80-120 pitch step
+                    Feature(200f),                      // 120-320 basalt chute kickers
+                    Flow(120f, 30f, 24f, 24f),          // 320-440 narrow 24 degree chute
+                    Feature(260f),                      // 440-700 bridge crossings
+                    Flow(100f, -40f, 22f, 28f, -10f),   // 700-800 banked left berm
+                    Feature(240f),                      // 800-1040 lava tube
+                    Flow(60f, 0f, 18f, 34f),            // 1040-1100 open out
+                    Feature(460f),                      // 1100-1560 finish
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_M1", -4f, 150f, 'M'), ("Kicker_L1", 3f, 240f, 'L'),
+                    ("Kicker_M2", 4f, 550f, 'M'), ("Kicker_L2", -2f, 630f, 'L'),
+                    ("Kicker_S1", 0f, 820f, 'S'), ("Kicker_M3", -5f, 960f, 'M'),
+                    ("Kicker_L3", 3f, 1200f, 'L'), ("Kicker_M4", -3f, 1400f, 'M'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -13f, 1.0f, 280f, 40f), ("Rail_B", 12f, 1.2f, 480f, 50f),
+                    ("Rail_C", 14f, 1.0f, 890f, 60f), ("Rail_D", -12f, 1.1f, 1150f, 50f),
+                    ("Rail_E", 13f, 1.0f, 1450f, 50f),
+                },
+                Surfaces = new[]
+                {
+                    ("Slush_Chute", 180f, 240f, SurfaceType.Slush, "Slush"),
+                    ("Ice_Chute", 330f, 360f, SurfaceType.Ice, "Ice"),
+                    ("Slush_Bridge", 500f, 560f, SurfaceType.Slush, "Slush"),
+                    ("Powder_Berm", 740f, 770f, SurfaceType.Powder, "Powder"),
+                    ("Slush_Tube", 860f, 920f, SurfaceType.Slush, "Slush"),
+                    ("Ice_Open", 1050f, 1080f, SurfaceType.Ice, "Ice"),
+                    ("Slush_FinishA", 1250f, 1310f, SurfaceType.Slush, "Slush"),
+                    ("Slush_FinishB", 1420f, 1480f, SurfaceType.Slush, "Slush"),
+                },
+                Caves = new[] { (900f, 960f, 14f) },
+                Shortcuts = new[] { new ShortcutSpec { Name = "The Fissure", Z0 = 660f, Z1 = 705f, Merge = 30f, X = -13f, HalfWidth = 3.8f, Skill = 0.80f } },
+            },
+            // t4-2 Ash Run (Race): wide outer-cone ash field, ruined lift towers and a caldera lake bridge.
+            new TrackSpec
+            {
+                Scene = "Greybox_AshRun", LayoutPath = "Assets/Settings/AshRunCourse.asset",
+                Tier = "Meltdown Caldera", Theme = "MeltdownCaldera", TreeSeed = 73,
+                StartPitch = 14f, StartHalfWidth = 40f, Finish = 1740f,
+                Segs = new[]
+                {
+                    Feature(100f),                      // 0-100 start
+                    Flow(60f, 0f, 18f, 40f),            // 100-160 pitch step
+                    Feature(300f),                      // 160-460 ash field kickers
+                    Flow(140f, -35f, 16f, 38f),         // 460-600 left sweep
+                    Feature(360f),                      // 600-960 long traverse
+                    Flow(100f, 45f, 20f, 32f, 12f),     // 960-1060 banked right berm
+                    Feature(300f),                      // 1060-1360 caldera lake bridge
+                    Flow(80f, -20f, 15f, 40f),          // 1360-1440 open out
+                    Feature(300f),                      // 1440-1740 finish
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_M1", -5f, 210f, 'M'), ("Kicker_L1", 3f, 330f, 'L'),
+                    ("Kicker_S1", 0f, 640f, 'S'), ("Kicker_M2", -5f, 740f, 'M'), ("Kicker_L2", 3f, 880f, 'L'),
+                    ("Kicker_L3", 0f, 1140f, 'L'), ("Kicker_M3", -4f, 1240f, 'M'),
+                    ("Kicker_L4", 4f, 1520f, 'L'), ("Kicker_M4", -3f, 1640f, 'M'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -15f, 1.0f, 400f, 50f), ("Rail_B", 14f, 1.2f, 700f, 40f),
+                    ("Rail_C", -14f, 1.0f, 1090f, 50f), ("Rail_D", 12f, 1.1f, 1480f, 60f),
+                },
+                Surfaces = new[]
+                {
+                    ("Slush_AshA", 240f, 300f, SurfaceType.Slush, "Slush"),
+                    ("Powder_Sweep", 500f, 540f, SurfaceType.Powder, "Powder"),
+                    ("Slush_Traverse", 700f, 760f, SurfaceType.Slush, "Slush"),
+                    ("Slush_Lake", 1140f, 1200f, SurfaceType.Slush, "Slush"),
+                    ("Ice_Open", 1340f, 1370f, SurfaceType.Ice, "Ice"),
+                    ("Slush_Finish", 1540f, 1600f, SurfaceType.Slush, "Slush"),
+                },
+                Caves = new[] { (910f, 960f, 13f) },
+                Shortcuts = new[] { new ShortcutSpec { Name = "The Vent", Z0 = 780f, Z1 = 840f, Merge = 25f, X = -15f, HalfWidth = 4.2f, Skill = 0.82f } },
+            },
+            // t4-3 Caldera Park (Showoff): inside the crater rim, steam vents, basalt kickers and rails over lava.
+            new TrackSpec
+            {
+                Scene = "Greybox_CalderaPark", LayoutPath = "Assets/Settings/CalderaParkCourse.asset",
+                Tier = "Meltdown Caldera", Theme = "MeltdownCaldera", TreeSeed = 79,
+                StartPitch = 13f, StartHalfWidth = 40f, Finish = 1620f,
+                Segs = new[]
+                {
+                    Feature(100f),                      // 0-100 start
+                    Flow(50f, 0f, 15f, 40f),            // 100-150 pitch step
+                    Feature(430f),                      // 150-580 park A
+                    Flow(120f, 30f, 16f, 38f),          // 580-700 right sweep
+                    Feature(420f),                      // 700-1120 park B
+                    Flow(120f, -40f, 15f, 36f, -10f),   // 1120-1240 banked left berm
+                    Feature(380f),                      // 1240-1620 park C, finish
+                },
+                Kickers = new[]
+                {
+                    ("Kicker_S1", 0f, 210f, 'S'), ("Kicker_M1", -5f, 320f, 'M'), ("Kicker_L1", 3f, 420f, 'L'),
+                    ("Kicker_L2", 0f, 500f, 'L'), ("Kicker_M2", -6f, 760f, 'M'), ("Kicker_L3", 4f, 900f, 'L'),
+                    ("Kicker_L4", -2f, 1280f, 'L'), ("Kicker_M3", 5f, 1400f, 'M'), ("Kicker_L5", 0f, 1520f, 'L'),
+                },
+                Rails = new[]
+                {
+                    ("Rail_A", -17f, 1.0f, 180f, 50f), ("Rail_B", 16f, 1.2f, 460f, 30f),
+                    ("Rail_C", -16f, 1.1f, 730f, 40f), ("Rail_D", 15f, 1.0f, 1000f, 50f),
+                    ("Rail_E", -14f, 1.0f, 1440f, 40f),
+                },
+                Surfaces = new[]
+                {
+                    ("Slush_ParkA", 240f, 300f, SurfaceType.Slush, "Slush"),
+                    ("Powder_Berm", 610f, 650f, SurfaceType.Powder, "Powder"),
+                    ("Ice_ParkB", 780f, 820f, SurfaceType.Ice, "Ice"),
+                    ("Slush_ParkC", 1170f, 1210f, SurfaceType.Slush, "Slush"),
+                    ("Ice_Crater", 1300f, 1330f, SurfaceType.Ice, "Ice"),
+                    ("Slush_Finish", 1480f, 1540f, SurfaceType.Slush, "Slush"),
+                },
+            },
         };
 
         static (float width, float length, float angle) KickerSize(char size) => size switch
@@ -293,6 +536,16 @@ namespace Snowbound.EditorTools
             'M' => (16f, 9f, 25f),
             _ => (20f, 12f, 30f),
         };
+
+        /// <summary>Update GameData's tier → scene links without rebuilding the scenes (used after authoring a mountain).</summary>
+        [MenuItem("Snowbound/Sync GameData")]
+        public static void SyncOnly()
+        {
+            var game = AssetDatabase.LoadAssetAtPath<GameData>(GameDataPath);
+            Debug.Log($"[Snowbound] sync only: game={(game != null)} tiers={(game != null && game.Tiers != null ? game.Tiers.Length : -1)}");
+            SyncGameData(game);
+            AssetDatabase.SaveAssets();
+        }
 
         [MenuItem("Snowbound/Build Greybox Scene")]
         public static void Build()
@@ -441,6 +694,14 @@ namespace Snowbound.EditorTools
             scenery.PineMaterial = Mats["PineStylized"];
             scenery.PeakMaterial = Mats["Peaks"];
             scenery.IceMaterial = Mats["Cave"];
+            scenery.NeonMaterial = Mats["NeonMagenta"];
+            scenery.NeonAltMaterial = Mats["NeonCyan"];
+            scenery.WarmMaterial = Mats["WarmGlow"];
+            scenery.LavaMaterial = Mats["Lava"];
+            scenery.LavaHotMaterial = Mats["LavaHot"];
+            scenery.BasaltMaterial = Mats["Basalt"];
+            scenery.AshMaterial = Mats["Ash"];
+            scenery.SteamMaterial = Mats["Steam"];
 
             float startHw = info.HalfWidthAt(14f);
             Place(Box("StartLine", ct, Vector3.zero, new Vector3(startHw * 2f, 0.02f, 0.6f), "Gate", collider: false), info, new Vector3(0, 0.01f, 14f));
@@ -583,6 +844,8 @@ namespace Snowbound.EditorTools
                         z = before - (lip + 12f) >= (b.z - 12f) - after ? before : after;
                     else if (canBefore) z = before;
                     else if (canAfter) z = after;
+                    else if (hi + 2f < b.z - 10f) z = hi + 2f; // just past the merge (Ash Run's Vent is tight)
+                    else z = lo - 2f;
                 }
                 float x = (a.x + b.x) / 2f + (i % 2 == 0 ? 6f : -6f);
                 // Coming off a rail just before the gate, its line must lie inside the gate (6 m from the edge).
@@ -781,16 +1044,18 @@ namespace Snowbound.EditorTools
                 Board("spindeck", "Spin Deck", new Color(0.6f, 0.3f, 1f), 0, 0, 2, -1, 2),
                 Board("tank", "Tank", new Color(0.45f, 0.5f, 0.3f), -1, 0, 0, 2, 3),
             };
-            // A tier uses its own tracks once they exist; unimplemented tiers reuse Summit as placeholders (D5.1).
+            // Every tier now has its own three tracks (D7.8). A tier still falls back to Summit while a mountain is
+            // being authored, but the final build must carry no placeholder scenes.
             var summitScenes = TierScenes("Summit Peaks", out bool summitReady);
             var glacierScenes = TierScenes("Glacier Cavern", out bool glacierReady);
-            var placeholderScenes = TierScenes("Neon Timberline", out _); // unreleased tiers reuse Summit's scenes
+            var neonScenes = TierScenes("Neon Timberline", out bool neonReady);
+            var calderaScenes = TierScenes("Meltdown Caldera", out bool calderaReady);
             g.Tiers = new[]
             {
                 Tier("Summit Peaks", 1, summitScenes, !summitReady, "Summit Run", "Ridge Run", "Big Air Park"),
                 Tier("Glacier Cavern", 2, glacierScenes, !glacierReady, "Ice Shelf", "Crevasse Dash", "Frozen Falls Park"),
-                Tier("Neon Timberline", 3, placeholderScenes, true, "Pine Circuit", "Lumber Line", "Neon Park"),
-                Tier("Meltdown Caldera", 4, placeholderScenes, true, "Lava Chute", "Ash Run", "Caldera Park"),
+                Tier("Neon Timberline", 3, neonScenes, !neonReady, "Pine Circuit", "Lumber Line", "Neon Park"),
+                Tier("Meltdown Caldera", 4, calderaScenes, !calderaReady, "Lava Chute", "Ash Run", "Caldera Park"),
             };
             return g;
 
@@ -828,6 +1093,7 @@ namespace Snowbound.EditorTools
                 var specs = new List<TrackSpec>();
                 foreach (var spec in Tracks)
                     if (spec.Tier == tier.Name) specs.Add(spec);
+                Debug.Log($"[Snowbound] sync tier '{tier.Name}': {specs.Count} specs, {tier.Tracks.Length} tracks");
                 if (specs.Count != tier.Tracks.Length || specs.Count == 0) continue;
                 for (int i = 0; i < tier.Tracks.Length; i++)
                 {
@@ -1131,6 +1397,73 @@ namespace Snowbound.EditorTools
                 t.PeakHeightMin = 450f;
                 t.PeakHeightMax = 900f;
             }
+            else if (name == "NeonTimberline")
+            {
+                // MOUNTAINS.md §3: deep indigo night, a low silver moon, neon magenta/cyan and warm cabin amber.
+                t.Style = MountainStyle.Neon;
+                t.SunEuler = new Vector3(18f, 210f, 0f);
+                t.SunColor = new Color(0.72f, 0.8f, 1f);
+                t.SunIntensity = 0.5f;
+                t.SkyTop = new Color(0.01f, 0.015f, 0.07f);
+                t.SkyHorizon = new Color(0.15f, 0.06f, 0.26f);
+                t.SkyBelow = new Color(0.015f, 0.025f, 0.07f);
+                t.CloudAmount = 0.16f;
+                t.CloudColor = new Color(0.35f, 0.4f, 0.62f);
+                t.FogColor = new Color(0.055f, 0.08f, 0.16f);
+                t.FogDensity = 0.0032f;
+                t.AmbientSky = new Color(0.2f, 0.25f, 0.42f);
+                t.AmbientEquator = new Color(0.14f, 0.16f, 0.3f);
+                t.AmbientGround = new Color(0.04f, 0.05f, 0.11f);
+                t.Snow = new Color(0.72f, 0.81f, 0.96f);
+                t.SnowShade = new Color(0.24f, 0.3f, 0.58f);
+                t.Ice = new Color(0.25f, 0.91f, 1f);
+                t.Rock = new Color(0.07f, 0.09f, 0.12f);
+                t.PineNeedles = new Color(0.025f, 0.11f, 0.085f);
+                t.PineSnow = new Color(0.58f, 0.7f, 0.9f);
+                t.Trunk = new Color(0.09f, 0.075f, 0.06f);
+                t.Neon = new Color(1f, 0.25f, 0.64f);
+                t.NeonAlt = new Color(0.25f, 0.91f, 1f);
+                t.Warm = new Color(1f, 0.7f, 0.37f);
+                t.ForestTrees = 1900;
+                t.RidgeHeight = 210f;
+                t.DistantPeaks = 12;
+                t.PeakHeightMin = 320f;
+                t.PeakHeightMax = 640f;
+            }
+            else if (name == "MeltdownCaldera")
+            {
+                // MOUNTAINS.md §4: burnt-orange sunset, purple shadows, black basalt and lava glow.
+                t.Style = MountainStyle.Caldera;
+                t.SunEuler = new Vector3(12f, 250f, 0f);
+                t.SunColor = new Color(1f, 0.58f, 0.28f);
+                t.SunIntensity = 0.95f;
+                t.SkyTop = new Color(0.16f, 0.05f, 0.13f);
+                t.SkyHorizon = new Color(0.88f, 0.3f, 0.08f);
+                t.SkyBelow = new Color(0.16f, 0.04f, 0.04f);
+                t.CloudAmount = 0.28f;
+                t.CloudColor = new Color(0.55f, 0.28f, 0.22f);
+                t.FogColor = new Color(0.3f, 0.13f, 0.1f);
+                t.FogDensity = 0.0038f;
+                t.AmbientSky = new Color(0.36f, 0.2f, 0.22f);
+                t.AmbientEquator = new Color(0.36f, 0.19f, 0.15f);
+                t.AmbientGround = new Color(0.12f, 0.07f, 0.06f);
+                t.Snow = new Color(0.88f, 0.84f, 0.8f);
+                t.SnowShade = new Color(0.35f, 0.28f, 0.34f);
+                t.Ice = new Color(0.55f, 0.75f, 0.85f);
+                t.Rock = new Color(0.1f, 0.09f, 0.1f);
+                t.PineNeedles = new Color(0.05f, 0.1f, 0.08f);
+                t.PineSnow = new Color(0.7f, 0.65f, 0.62f);
+                t.Trunk = new Color(0.15f, 0.1f, 0.08f);
+                t.Lava = new Color(1f, 0.42f, 0.12f);
+                t.LavaHot = new Color(1f, 0.82f, 0.35f);
+                t.Ash = new Color(0.29f, 0.27f, 0.28f);
+                t.Steam = new Color(1f, 0.95f, 0.9f);
+                t.ForestTrees = 420;
+                t.RidgeHeight = 270f;
+                t.DistantPeaks = 10;
+                t.PeakHeightMin = 330f;
+                t.PeakHeightMax = 720f;
+            }
             return t;
         }
 
@@ -1149,6 +1482,9 @@ namespace Snowbound.EditorTools
             string id = t.name;
             StyMat("Snow", $"Snow_{id}", t.Snow * 0.9f, t.SnowShade, m => { m.SetFloat("_GrainStrength", 0.1f); m.SetFloat("_GrainScale", 0.05f); m.SetFloat("_Sparkle", 0.8f); });
             StyMat("Powder", $"Powder_{id}", Color.white, t.SnowShade, m => { m.SetFloat("_GrainStrength", 0.14f); m.SetFloat("_GrainScale", 0.35f); m.SetFloat("_Sparkle", 1.2f); m.SetFloat("_SparkleDensity", 9f); });
+            StyMat("Ice", $"Ice_{id}", Color.Lerp(t.Ice, Color.white, 0.2f), t.SnowShade, m => { m.SetFloat("_RimStrength", 0.28f); m.SetFloat("_Sparkle", 0.5f); });
+            StyMat("Slush", $"Slush_{id}", Color.Lerp(t.Ash, t.Snow, 0.55f), Color.Lerp(t.SnowShade, t.Ash, 0.6f),
+                m => { m.SetFloat("_GrainStrength", 0.22f); m.SetFloat("_GrainScale", 0.8f); m.SetFloat("_Sparkle", 0.1f); m.SetFloat("_RimStrength", 0f); });
             StyMat("Terrain", $"Terrain_{id}", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_Sparkle", 0.5f); });
             StyMat("PineStylized", $"PineStylized_{id}", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_RampSoftness", 0.35f); });
             StyMat("Peaks", $"Peaks_{id}", Color.white, t.SnowShade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_FogScale", 0.3f); m.SetFloat("_RimStrength", 0f); });
@@ -1172,7 +1508,9 @@ namespace Snowbound.EditorTools
             string id = t.name;
             StyMat("Kicker", $"Kicker_{id}", Color.white, shade, m => { m.SetFloat("_VertexColorWeight", 1f); m.SetFloat("_GrainStrength", 0.06f); m.SetFloat("_GrainScale", 0.4f); });
             StyMat("KickerLip", $"KickerLip_{id}", new Color(1f, 0.25f, 0.08f), shade, m => Glow(m, 0.35f));
-            StyMat("Rail", $"Rail_{id}", new Color(1f, 0.82f, 0.12f), shade, m => { m.SetFloat("_RimStrength", 0.45f); m.SetFloat("_RimPower", 2.5f); Glow(m, 0.1f); });
+            bool neon = t.Style == MountainStyle.Neon;
+            StyMat("Rail", $"Rail_{id}", neon ? t.NeonAlt : new Color(1f, 0.82f, 0.12f), shade,
+                m => { m.SetFloat("_RimStrength", neon ? 0.9f : 0.45f); m.SetFloat("_RimPower", 2.5f); Glow(m, neon ? 0.8f : 0.1f); });
             StyMat("Post", $"Post_{id}", new Color(0.22f, 0.24f, 0.3f), shade, m => { });
             StyMat("Gate", $"Gate_{id}", new Color(0.1f, 0.6f, 1f), shade, m => Glow(m, 0.15f));
             StyMat("GateAlt", $"GateAlt_{id}", new Color(1f, 0.15f, 0.35f), shade, m => Glow(m, 0.15f));
@@ -1185,16 +1523,26 @@ namespace Snowbound.EditorTools
             StyMat("CheckerBanner", $"CheckerBanner_{id}", Color.white, shade, m => m.SetVector("_CheckerCount", new Vector4(24f, 2f, 0f, 0f)));
             // D7.5 shortcut: dark rock tunnel, bright ice lane, glowing entry arch.
             StyMat("Rock", $"Rock_{id}", new Color(0.22f, 0.23f, 0.28f), shade, m => { m.SetFloat("_GrainStrength", 0.18f); m.SetFloat("_GrainScale", 0.6f); m.SetFloat("_RimStrength", 0.05f); });
-            StyMat("ShortcutIce", $"ShortcutIce_{id}", new Color(0.55f, 0.82f, 1f), shade, m => { m.SetFloat("_RimStrength", 0.3f); m.SetFloat("_Sparkle", 0.35f); Glow(m, 0.05f); });
-            StyMat("ShortcutGlow", $"ShortcutGlow_{id}", new Color(1f, 0.45f, 0.1f), shade, m => Glow(m, 0.6f));
+            StyMat("ShortcutIce", $"ShortcutIce_{id}", t.Ice, shade, m => { m.SetFloat("_RimStrength", 0.3f); m.SetFloat("_Sparkle", 0.35f); Glow(m, 0.05f); });
+            StyMat("ShortcutGlow", $"ShortcutGlow_{id}", t.Style == MountainStyle.Caldera ? t.LavaHot : new Color(1f, 0.45f, 0.1f), shade, m => Glow(m, 0.6f));
             // D7.18 glacier cave shell and seracs: per-face vertex colours, no texture.
             StyMat("Cave", $"Cave_{id}", Color.white, shade, m =>
             {
                 m.SetFloat("_VertexColorWeight", 1f);
                 m.SetFloat("_RampSoftness", 0.45f);
-                m.SetFloat("_Sparkle", 0.65f);
+                m.SetFloat("_Sparkle", t.Style == MountainStyle.Caldera ? 0.1f : 0.65f);
                 m.SetFloat("_RimStrength", 0.12f);
             });
+            // D7.3 signature props: neon string lights/signs for Neon Timberline, lava/basalt/steam for Caldera.
+            StyMat("NeonMagenta", $"NeonMagenta_{id}", t.Neon, shade, m => { m.SetFloat("_RimStrength", 0.9f); Glow(m, 2.6f); });
+            StyMat("NeonCyan", $"NeonCyan_{id}", t.NeonAlt, shade, m => { m.SetFloat("_RimStrength", 0.9f); Glow(m, 2.6f); });
+            StyMat("WarmGlow", $"WarmGlow_{id}", t.Warm, shade, m => { m.SetFloat("_RimStrength", 0.2f); Glow(m, 2.2f); });
+            StyMat("Lava", $"Lava_{id}", t.Lava, shade, m => { m.SetFloat("_RimStrength", 0f); Glow(m, 2.4f); });
+            StyMat("LavaHot", $"LavaHot_{id}", t.LavaHot, shade, m => { m.SetFloat("_RimStrength", 0f); Glow(m, 3.4f); });
+            StyMat("Basalt", $"Basalt_{id}", Color.Lerp(t.Rock, Color.black, 0.25f), shade,
+                m => { m.SetFloat("_GrainStrength", 0.16f); m.SetFloat("_GrainScale", 0.9f); m.SetFloat("_RimStrength", 0.04f); });
+            StyMat("Ash", $"Ash_{id}", t.Ash, shade, m => { m.SetFloat("_GrainStrength", 0.22f); m.SetFloat("_GrainScale", 0.5f); m.SetFloat("_Sparkle", 0.05f); });
+            StyMat("Steam", $"Steam_{id}", t.Steam, shade, m => { m.SetFloat("_AmbientStrength", 0.95f); m.SetFloat("_RimStrength", 0.15f); Glow(m, 0.15f); });
         }
 
         /// <summary>Saves a generated mesh as an asset (reusing the asset if it exists, so scene references hold).</summary>
