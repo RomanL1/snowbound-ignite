@@ -396,4 +396,5 @@ Implementation choices made without an explicit owner call. Change them here if 
   generates the lane, walls, arched rock shell and glowing entry arch from the shape; `AIInputSource` only takes it
   when `Skill >= AiSkill`. Summit Run gets **Berm Cut** (905–960, −20 m, merge 25, skill 0.7); Ridge Run gets
   **Tree Line** (220–300, −20 m, merge 35, skill 0.65). The `course` check verifies lane bounds, ground, passability
-  and gate clearance.
+  and gate clearance. The tunnel roof is visual-only: a roof collider is hit by the chase camera's terrain raycast,
+  which lifts the camera on top of the shell.

@@ -122,9 +122,10 @@ or grudge).
 ### Courses and shortcuts
 `CourseShape` stores the centreline nodes, feature zones and, since D7.5, race shortcuts. `CourseInfo` samples the
 spline and exposes the shortcut lane (`TryShortcutLane`); `CourseGround` builds the narrow ice lane, rock shell,
-collision walls and glowing entry arch at load. A shortcut stays inside the normal width, so progress, gates and
-respawns are unchanged. `AIInputSource` targets the lane only when its `Skill` meets the shortcut's `AiSkill`; the
-player can always choose it.
+collision walls and glowing entry arch at load. The shell's roof is visual-only so the chase camera's terrain raycast
+does not lift it onto the tunnel. A shortcut stays inside the normal width, so progress, gates and respawns are
+unchanged. `AIInputSource` targets the lane only when its `Skill` meets the shortcut's `AiSkill`; the player can
+always choose it.
 
 ### `GameModeManager`
 States: `Countdown → Running → Finished`. Modes:
