@@ -31,9 +31,27 @@ namespace Snowbound
         public float IgniteFov = 88f;
         public float FovSharpness = 4f;
 
+        [Header("Speed feel (D9.4)")]
+        [Tooltip("Extra FOV kick while boosting, on top of the speed FOV.")]
+        public float BoostKickFov = 7f;
+        [Tooltip("Extra chase distance at full big-air pull-back.")]
+        public float AirPullback = 2.6f;
+        [Tooltip("Height above ground where the pull-back is at its strongest.")]
+        public float AirPullbackHeight = 18f;
+
+        /// <summary>Last big-air pull-back (0..1) for the speedfx check.</summary>
+        public float LastPullback01 { get; private set; }
+        /// <summary>Last boost FOV kick for the speedfx check.</summary>
+        public float LastBoostKick { get; private set; }
+        /// <summary>Set-piece camera treatment still running (D9.10).</summary>
+        public bool SetPieceActive => _setPieceTimer > 0f;
+        public string SetPieceKind => _setPieceKind;
+        float _setPieceTimer, _setPieceLength;
+        string _setPieceKind = "";
+
         Camera _cam;
         Vector3 _dir = Vector3.forward;
-        float _shake;
+        float _shake, _boostShake;
 
         void Awake() => _cam = GetComponent<Camera>();
 
@@ -64,8 +82,23 @@ namespace Snowbound
             // Don't whip around during air spins: direction follows travel, not the rider's yaw.
             _dir = Vector3.Slerp(_dir, desiredDir, 1f - Mathf.Exp(-3f * dt)).normalized;
 
+            // D9.4: pull back in big air; reduced motion keeps the normal chase distance.
+            LastPullback01 = SpeedFx.Pullback01(Target.HeightAboveGround, Target.AirTime, GameSettings.ReducedMotion);
+            float distance = Distance + AirPullback * LastPullback01;
+            float height = Height + AirPullback * 0.3f * LastPullback01;
+
+            // D9.10 set-piece camera: its own framing per set piece, layered on the chase.
+            if (_setPieceTimer > 0f)
+            {
+                _setPieceTimer -= dt;
+                float k = Mathf.Clamp01(_setPieceTimer / Mathf.Max(0.1f, _setPieceLength));
+                float arc = Mathf.Sin(k * Mathf.PI);
+                if (_setPieceKind == "ChasmJump") { distance += 6f * arc; height += 2.4f * arc; }
+                else if (_setPieceKind == "ChasingCollapse") { distance += 3.5f * arc; height += 3.2f * arc; }
+                else if (_setPieceKind == "RingJump") { distance += 4f * arc; height += 1.5f * arc; }
+            }
             Vector3 pivot = Target.transform.position;
-            Vector3 desiredPos = pivot - _dir * Distance + Vector3.up * Height;
+            Vector3 desiredPos = pivot - _dir * distance + Vector3.up * height;
 
             // Keep the camera above terrain.
             if (Physics.Raycast(desiredPos + Vector3.up * 20f, Vector3.down, out var hit, 40f, ~(1 << BoardController.RiderLayer), QueryTriggerInteraction.Ignore))
@@ -77,19 +110,32 @@ namespace Snowbound
             var rot = Quaternion.LookRotation(look, Vector3.up);
             transform.rotation = Quaternion.Slerp(transform.rotation, rot, 1f - Mathf.Exp(-RotationSharpness * dt));
 
-            if (_shake > 0f)
-            {
-                transform.position += Random.insideUnitSphere * _shake * 0.3f;
-                _shake = Mathf.MoveTowards(_shake, 0f, dt * 1.5f);
-            }
-
             float speed01 = Mathf.Clamp01(Target.Speed / Target.MaxBoostSpeed);
             bool boosting = Target.Boost != null && Target.Boost.IsBoosting;
             bool ignite = Target.Boost != null && Target.Boost.IgniteActive;
-            float motion = GameSettings.ReducedMotion ? 0.35f : 1f;
-            float fov = ignite && boosting ? IgniteFov
-                : GameSettings.CameraFov + (SpeedFov * speed01 + (boosting ? BoostFov : 0f)) * motion;
+            bool reduced = GameSettings.ReducedMotion;
+
+            // D9.4: boost shake and FOV kick; reduced motion and the camera-shake setting both switch them off.
+            _boostShake = SpeedFx.BoostShake(boosting, speed01, GameSettings.CameraShake, reduced);
+            LastBoostKick = SpeedFx.FovKick(boosting, speed01, reduced, BoostKickFov);
+            if (_shake > 0f || _boostShake > 0f)
+            {
+                transform.position += Random.insideUnitSphere * (_shake * 0.3f + _boostShake * 0.35f);
+                _shake = Mathf.MoveTowards(_shake, 0f, dt * 1.5f);
+            }
+
+            float setPieceFov = _setPieceTimer > 0f && _setPieceKind == "RingJump" ? 10f * Mathf.Sin(Mathf.Clamp01(_setPieceTimer / Mathf.Max(0.1f, _setPieceLength)) * Mathf.PI) : 0f;
+            float fov = !reduced && ignite && boosting ? IgniteFov
+                : GameSettings.CameraFov + (reduced ? 0f : SpeedFov * speed01 + LastBoostKick + setPieceFov + (boosting ? BoostFov : 0f));
             _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, fov, 1f - Mathf.Exp(-FovSharpness * dt));
+        }
+
+        /// <summary>D9.10: start a set-piece camera treatment.</summary>
+        public void PlaySetPiece(string kind, float duration)
+        {
+            _setPieceKind = kind;
+            _setPieceTimer = Mathf.Max(0.1f, duration);
+            _setPieceLength = _setPieceTimer;
         }
 
         /// <summary>Snap behind the target (scene start / respawn).</summary>
