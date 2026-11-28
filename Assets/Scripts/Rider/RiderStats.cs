@@ -66,5 +66,9 @@ namespace Snowbound
 
         public static RiderStats From(RiderDef rider, BoardDef board, RiderTuning t) =>
             rider == null ? Neutral : From(rider.Stats, board != null ? board.Delta : default, t);
+
+        /// <summary>D9.16: career attribute points bought on top of the rider and board stats.</summary>
+        public static RiderStats From(RiderDef rider, BoardDef board, RiderTuning t, SaveData save) =>
+            rider == null ? Neutral : From(rider.Stats + Progression.Upgrades(save), board != null ? board.Delta : default, t);
     }
 }

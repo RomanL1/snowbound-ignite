@@ -132,7 +132,9 @@ namespace Snowbound
             if (def == null) return;
             r.Def = def;
             r.Color = def.Color;
-            r.Board.Stats = RiderStats.From(def, board, r.T);
+            r.Board.Stats = r.IsPlayer
+                ? RiderStats.From(def, board, r.T, SaveGame.Data)
+                : RiderStats.From(def, board, r.T);
             RiderOutfit.Apply(r, def, outfit);
             foreach (var mr in r.GetComponentsInChildren<MeshRenderer>(true))
                 if (mr.gameObject.name == "Board") BoardArt.ApplyDeck(mr, board);

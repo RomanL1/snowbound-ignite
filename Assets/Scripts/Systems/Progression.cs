@@ -91,11 +91,31 @@ namespace Snowbound
 
             var rec = s.Record(trackId);
             if (rec == null) s.Tracks.Add(rec = new TrackRecord { Id = trackId, Time = float.MaxValue });
-            if (medal > rec.Medal) rec.Medal = medal;
+            var extra = new List<string>();
+            if (medal > rec.Medal)
+            {
+                int gain = medal switch { Medal.Bronze => 1, Medal.Silver => 2, Medal.Gold => 3, _ => 0 };
+                s.AttributePoints += gain;
+                if (gain > 0) extra.Add($"ATTRIBUTE POINTS +{gain}");
+                rec.Medal = medal;
+            }
             if (score > rec.Score) rec.Score = score;
             if (time > 0f && time < rec.Time) rec.Time = time;
 
             g.Track(trackId, out int tier, out _);
+            // D9.16: Gold on this event unlocks the tier's outfit at once (per-event, not all-three). The id fallback
+            // keeps the rule alive even if Resources/Outfits failed to load in a stripped build.
+            if (medal == Medal.Gold)
+            {
+                string fallback = tier == 0 ? "neon" : tier == 1 ? "gold" : null;
+                if (fallback != null && !s.UnlockedOutfits.Contains(fallback)) s.UnlockedOutfits.Add(fallback);
+                foreach (var o in Outfits.All)
+                    if (o != null && o.RewardTier == tier && !s.UnlockedOutfits.Contains(o.Id))
+                        s.UnlockedOutfits.Add(o.Id);
+                int beforeOutfits = before.Count;
+                if (s.UnlockedOutfits.Count > 0)
+                    extra.Add($"OUTFIT UNLOCKED: {(fallback ?? s.UnlockedOutfits[s.UnlockedOutfits.Count - 1]).ToUpper()}");
+            }
             if (beaten != null)
                 foreach (var id in beaten)
                 {
@@ -104,11 +124,28 @@ namespace Snowbound
                 }
 
             var after = Snapshot(g, s);
-            var news = new List<string>();
-            foreach (var item in after) if (!before.Contains(item)) news.Add(item);
+            var news = new List<string>(extra);
+            foreach (var item in after) if (!before.Contains(item) && !news.Contains(item)) news.Add(item);
             Pending.AddRange(news);
             return news;
         }
+
+        /// <summary>D9.16: spend one earned attribute point on a stat (0 speed, 1 edging, 2 trick, 3 toughness).</summary>
+        public static bool SpendAttributePoint(SaveData s, int stat)
+        {
+            if (s == null || s.AttributePoints <= 0) return false;
+            s.AttributePoints--;
+            switch (stat)
+            {
+                case 0: s.SpentSpeed++; break;
+                case 1: s.SpentEdging++; break;
+                case 2: s.SpentTrick++; break;
+                default: s.SpentToughness++; break;
+            }
+            return true;
+        }
+
+        public static StatLine Upgrades(SaveData s) => s == null ? default : new StatLine(s.SpentSpeed, s.SpentEdging, s.SpentTrick, s.SpentToughness);
 
         /// <summary>Every unlock currently held, as display lines (diffed by <see cref="Record"/>).</summary>
         static HashSet<string> Snapshot(GameData g, SaveData s)

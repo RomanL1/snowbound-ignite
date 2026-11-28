@@ -35,6 +35,11 @@ namespace Snowbound
         public string SelectedRider = "";
         public string SelectedBoard = "";
         public string SelectedOutfit = "";
+        [Header("Career (D9.16)")]
+        public int AttributePoints;
+        public int SpentSpeed, SpentEdging, SpentTrick, SpentToughness;
+        [Tooltip("Outfits earned by Gold on an event (D9.16: per-event unlocks).")]
+        public List<string> UnlockedOutfits = new List<string>();
 
         public TrackRecord Record(string id)
         {
@@ -49,7 +54,7 @@ namespace Snowbound
     /// </summary>
     public static class SaveGame
     {
-        public const int Version = 2;
+        public const int Version = 3;
 
         public static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
 
@@ -123,16 +128,13 @@ namespace Snowbound
             {
                 var d = JsonUtility.FromJson<SaveData>(json);
                 if (d == null) return null;
-                if (d.Version == 1)
+                if (d.Version is 1 or 2)
                 {
+                    int old = d.Version;
                     if (d.Grudges == null) d.Grudges = new List<GrudgeEntry>();
                     d.Version = Version;
-                    d.Tracks ??= new List<TrackRecord>();
-                    d.BeatenChallengers ??= new List<string>();
-                    d.SelectedRider ??= "";
-                    d.SelectedBoard ??= "";
-                    d.SelectedOutfit ??= "";
-                    Debug.Log($"[Snowbound] save.json migrated v1 -> v2 ({d.Grudges.Count} grudge entries)");
+                    Defaults(d);
+                    Debug.Log($"[Snowbound] save.json migrated v{old} -> v{Version} ({d.Grudges.Count} grudge entries)");
                     return d;
                 }
                 if (d.Version != Version)
@@ -140,12 +142,7 @@ namespace Snowbound
                     Debug.Log($"[Snowbound] save.json version {d.Version} discarded (current {Version})");
                     return null;
                 }
-                d.Grudges ??= new List<GrudgeEntry>();
-                d.Tracks ??= new List<TrackRecord>();
-                d.BeatenChallengers ??= new List<string>();
-                d.SelectedRider ??= "";
-                d.SelectedBoard ??= "";
-                d.SelectedOutfit ??= "";
+                Defaults(d);
                 return d;
             }
             catch (Exception e)
@@ -153,6 +150,17 @@ namespace Snowbound
                 Debug.LogWarning($"[Snowbound] save unreadable, starting fresh: {e.Message}");
                 return null;
             }
+        }
+
+        static void Defaults(SaveData d)
+        {
+            d.Grudges ??= new List<GrudgeEntry>();
+            d.Tracks ??= new List<TrackRecord>();
+            d.BeatenChallengers ??= new List<string>();
+            d.SelectedRider ??= "";
+            d.SelectedBoard ??= "";
+            d.SelectedOutfit ??= "";
+            d.UnlockedOutfits ??= new List<string>();
         }
 
         static SaveData Load()

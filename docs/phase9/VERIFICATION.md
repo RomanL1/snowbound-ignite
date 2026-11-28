@@ -19,3 +19,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.13 Reactive music: procedural lead/pulse layers, air duck and landing surge on a MusicLead bus; `musicstate` PASS.
 - D9.14 HUD punch: ticker/boost/letter pop scales; colourblind palettes retained; extended `presentation` PASS.
 - D9.15 Replay: best trick recorded in a fixed ring and replayed at 0.35× with a ghost; `replay` PASS.
+- D9.16 Career: save v3 attribute points, per-event outfit unlocks, v1/v2 migration; `progress` + `migration` PASS.

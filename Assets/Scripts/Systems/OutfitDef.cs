@@ -64,7 +64,8 @@ namespace Snowbound
 
         /// <summary>Team is free; every other scheme needs Gold on every track of its tier.</summary>
         public static bool Owned(GameData g, SaveData s, OutfitDef o) =>
-            o != null && (o.RewardTier < 0 || (g != null && s != null && Progression.TierGold(g, s, o.RewardTier)));
+            o != null && (o.RewardTier < 0 || (s != null && s.UnlockedOutfits.Contains(o.Id))
+                          || (g != null && s != null && Progression.TierGold(g, s, o.RewardTier)));
 
         /// <summary>The equipped scheme, falling back to the free one when the save's pick is missing or locked.</summary>
         public static OutfitDef Selected(GameData g, SaveData s)
