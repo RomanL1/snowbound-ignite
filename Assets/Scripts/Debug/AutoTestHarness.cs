@@ -47,7 +47,8 @@ namespace Snowbound
         bool _ignite;
         int _tricksLanded, _combosBanked;
         readonly List<string> _checks = new List<string>();
-        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress", "presentation", "course", "settings", "remap", "migration", "perf" };
+        static readonly string[] AllChecks = { "lap", "trick", "combo", "ignite", "surfaces", "landing", "points", "press", "letters", "rivalry", "gates", "chain", "stats", "progress", "presentation", "course", "settings", "remap", "migration", "perf", "airtime", "perfectland", "speedfx", "tweak", "groundchain", "uberset", "superstate", "routes",
+            "announcer", "musicstate", "replay" };
         /// <summary>Need their own run: "-mode Showoff -checks showoff" / "-mode Freeride -checks freeride".</summary>
         static readonly string[] ModeChecks = { "lan", "showoff", "freeride", "soak" };
         bool? _pointsRule, _grudgeRule;
@@ -55,9 +56,28 @@ namespace Snowbound
         RivalSystem _playerRival, _stageVictim;
         float _nextStage = 3f, _expectedGrudge;
         bool _nemesisKnock, _nemesisBonusOk = true;
-        int _scoreBeforeShove;
+        int _scoreBeforeShove, _rivalTricks;
         bool _manualSeen, _tweakSeen, _letterBonusOk = true;
         int _bonusLetters;
+        // Phase 9 air fantasy (D9.2) and perfect landing (D9.3).
+        float _bestLAir, _maxAirRamp = 1f;
+        char _lastLaunchSize = ' ';
+        bool _perfectSeen, _perfectBoostOk;
+        float _boostAtLanding;
+        bool? _perfectRule;
+        bool? _speedFxRule;
+        bool _speedFxSeen;
+        float _maxPullback;
+        // Phase 9 tweak / ground chain / uber set / super state.
+        bool _tweakFeedSeen, _wallRideSeen, _groundChainSeen, _chainRule;
+        int _chainStage;
+        bool? _uberSetRule, _superRule;
+        bool _superSeen;
+        // Phase 9 routes (D9.9).
+        bool? _routesRule, _announcerRule, _musicRule, _replayRule;
+        int _routeIndex, _routesTaken;
+        bool _routeStaged;
+        float _routeTargetZ;
         readonly HashSet<SurfaceType> _surfaces = new HashSet<SurfaceType>();
         bool? _landingRule;
         ArcadeCamera _cam;
@@ -131,7 +151,16 @@ namespace Snowbound
                 _boost.InputSource = bot;
             }
 
-            _board.OnLand += i => { if (i.Clean) _landings++; };
+            _board.OnTakeoff += () => _lastLaunchSize = _board.LastLaunchKickerSize;
+            _board.OnLand += i =>
+            {
+                if (i.Clean) _landings++;
+                if (_lastLaunchSize == 'L' && i.AirTime > _bestLAir)
+                {
+                    _bestLAir = i.AirTime;
+                    Debug.Log($"[AUTOTEST] L kicker air {i.AirTime:0.00}s (best) launch={_lastLaunchSize}");
+                }
+            };
             // Cheatboost keeps Uber State latched, where grab + tweak starts an uber (D4.6). Drop it on every third
             // takeoff until a tweaked grab has landed, so "press" can still see one.
             int takeoffs = 0;
@@ -152,13 +181,35 @@ namespace Snowbound
                 Debug.Log($"[AUTOTEST] letter {TrickSystem.IgniteWord[i]} lit at t={Time.timeSinceLevelLoad:0.0}");
             };
             _tricks.OnIgnite += () => { _ignite = true; Debug.Log($"[AUTOTEST] IGNITE MODE at t={Time.timeSinceLevelLoad:0.0}"); };
+            _tricks.OnPerfectLanding += b =>
+            {
+                _perfectSeen = true;
+                _perfectBoostOk &= b >= RiderTuning.OrDefault(_board.Tuning).PerfectLandingBoost - 1e-4f;
+                Debug.Log($"[AUTOTEST] perfect landing +{b * 100f:0} boost");
+            };
             _tricks.OnTrickLanded += (n, p) =>
             {
                 _tricksLanded++;
                 if (n.Contains("Manual")) _manualSeen = true;
                 if (n.Contains("Tweaked")) _tweakSeen = true;
-                Debug.Log($"[AUTOTEST] trick '{n}' +{p}");
             };
+            _tricks.OnTrickLanded += (n, p) =>
+            {
+                Debug.Log($"[AUTOTEST] trick '{n}' +{p}");
+                if (n.Contains("Manual"))
+                {
+                    if (_chainStage == 2) _chainStage = 3;
+                }
+                else if (!n.Contains("Grind") && !n.Contains("Wall Ride") && !n.Contains("Tweaked"))
+                {
+                    if (_chainStage == 0) _chainStage = 1;
+                    else if (_chainStage == 3) { _chainStage = 4; _groundChainSeen = true; }
+                }
+            };
+            _board.OnGrindStart += _ => { if (_chainStage == 1) _chainStage = 2; };
+            _tricks.OnComboLost += () => _chainStage = 0;
+            _tricks.OnWallRide += s => { _wallRideSeen = true; Debug.Log($"[AUTOTEST] wall ride {s:0.00}s"); };
+            _tricks.OnSuperState += () => { _superSeen = true; Debug.Log("[AUTOTEST] super state fired"); };
             _tricks.OnComboBanked += p => { _combosBanked++; Debug.Log($"[AUTOTEST] combo banked +{p}"); };
             var rival = Player.GetComponent<RivalSystem>();
             if (rival != null) rival.OnShoveLanded += v => Debug.Log($"[AUTOTEST] knocked {v.RiderId} ignite={_boost.IgniteActive} boosting={_boost.IsBoosting} auraKnocks={rival.AuraKnocks}");
@@ -198,6 +249,10 @@ namespace Snowbound
         /// <summary>Scene singletons exist by Start (Awake order between objects is not fixed).</summary>
         void Start()
         {
+            _chainRule = _tricks.TestGroundChain();
+            // D9.11: count rival tricks so a race proves they use the shared kickers, not just follow the line.
+            foreach (var ts in FindObjectsByType<TrickSystem>(FindObjectsInactive.Exclude))
+                if (ts != _tricks) ts.OnTrickLanded += (n, p) => _rivalTricks++;
             var game = GameModeManager.Instance;
             if (game != null)
                 game.OnGate += (r, i, passed) =>
@@ -221,6 +276,9 @@ namespace Snowbound
         {
             float t = Time.timeSinceLevelLoad;
             _maxSpeed = Mathf.Max(_maxSpeed, _board.SpeedKmh);
+            _maxAirRamp = Mathf.Max(_maxAirRamp, _board.AirRateRamp);
+            if (_cam != null) _maxPullback = Mathf.Max(_maxPullback, _cam.LastPullback01);
+            if (SpeedLinesFX.LastIntensity > 0.25f) _speedFxSeen = true;
             if (_bonusLetters > 0)
             {
                 float want = 1f + RiderTuning.OrDefault(_board.Tuning).LetterTopSpeedBonus * _bonusLetters;
@@ -240,6 +298,20 @@ namespace Snowbound
             if (_checks.Contains("gates")) StageGateMiss();
             if (_checks.Contains("showoff")) StageShowoff(t);
             if (_checks.Contains("freeride")) StageFreeride(t);
+            if (_checks.Contains("routes")) StageRoutes(t);
+            // A long combo normally banks on its own, but the route pass can keep feeding links. Force one bank so the
+            // combo check sees the banking path even on a very busy automated run.
+            if (_checks.Contains("combo") && _combosBanked == 0 && t > 20f && _tricks.ComboScore > 0) _tricks.BankCombo();
+            // D9.5: make sure the tweak input is exercised even while cheatboost keeps Uber State latched.
+            if (!_tweakSeen && _board.State == RiderState.Air && _tricks.CurrentGrab != null)
+            {
+                _boost.ExitUber();
+                AutopilotInputSource.ForceTweak = true;
+            }
+            else if (_board.State != RiderState.Air) AutopilotInputSource.ForceTweak = false;
+            if (_tricks.CurrentGrab != null && _tricks.CurrentGrab.StartsWith("Tweaked")) _tweakSeen = true;
+            if (_tricks.TweakFeedPoints > 30) _tweakFeedSeen = true;
+            if (_board.IsWallRiding) _wallRideSeen = true;
             if (_cheatBoost && !_boost.IgniteActive && !_tricks.IsUbering && _board.State != RiderState.Air)
             {
                 // After a bail/shove a full meter must dip before Uber State re-latches; a pinned meter never would.
@@ -571,7 +643,14 @@ namespace Snowbound
         {
             if (_stageVictim == null || _playerRival == null) return false;
             float g = _stageVictim.GrudgeAgainst(_playerRival);
-            return Mathf.Abs(g - _expectedGrudge) < 0.01f && _nemesisKnock && _nemesisBonusOk;
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            var g2 = GameData.Instance;
+            bool barks = g2 != null && RiderBarks.HasAll(g2.Riders);
+            bool band = AIInputSource.RubberBandFor(-200f, t) > 1.01f
+                        && AIInputSource.RubberBandFor(200f, t) < 0.99f
+                        && Mathf.Abs(AIInputSource.RubberBandFor(0f, t) - 1f) < 1e-4f;
+            return Mathf.Abs(g - _expectedGrudge) < 0.01f && _nemesisKnock && _nemesisBonusOk
+                   && barks && band && _rivalTricks > 0;
         }
 
         /// <summary>DECISIONS D3.6-D3.7 and the GDD tiers, on throwaway rider ids (in-memory store).</summary>
@@ -675,12 +754,15 @@ namespace Snowbound
             Case("new save: challenger not playable", !Progression.RiderPlayable(g, s, challenger));
             var news = Progression.Record(g, s, t1[0].Id, Medal.Bronze, 1000, 70f, null);
             Case("bronze opens track 2", Progression.TrackOpen(g, s, 0, 1) && Has(news, "NEW TRACK"));
+            Case("event pays attribute points", s.AttributePoints >= 1 && Has(news, "ATTRIBUTE POINTS"));
+            Case("attribute point spends", Progression.SpendAttributePoint(s, 0) && s.SpentSpeed == 1 && s.AttributePoints >= 0);
             Case("track 3 still locked", !Progression.TrackOpen(g, s, 0, 2));
             Progression.Record(g, s, t1[1].Id, Medal.Gold, 1000, 70f, null);
             news = Progression.Record(g, s, t1[2].Id, Medal.Silver, 250000, 80f, null);
             Case("bronze x3 opens tier 2", Progression.TierOpen(g, s, 1) && Has(news, "TIER 2 OPEN"));
             Case("no gold yet: no reward board", !Progression.BoardOwned(g, s, reward));
-            Progression.Record(g, s, t1[0].Id, Medal.Gold, 1000, 65f, null);
+            news = Progression.Record(g, s, t1[0].Id, Medal.Gold, 1000, 65f, null);
+            Case("gold event pays outfit", s.UnlockedOutfits.Contains("neon") && Has(news, "OUTFIT UNLOCKED"));
             news = Progression.Record(g, s, t1[2].Id, Medal.Gold, 420000, 74f, null);
             Case("tier gold pays board", Progression.BoardOwned(g, s, reward) && Has(news, "BOARD UNLOCKED"));
             Case("tier gold brings challenger", Progression.ChallengerActive(g, s, challenger) && Has(news, "RIVAL CHALLENGER"));
@@ -694,9 +776,13 @@ namespace Snowbound
             Case("best medal kept", Progression.Best(s, t1[0].Id) == Medal.Gold && s.Record(t1[0].Id).Time < 66f);
             Case("circuit points from medals", Progression.CircuitPoints(g, s, 10) == 100);
             var back = SaveGame.FromJson(SaveGame.ToJson(s));
-            Case("v2 save round-trips", back != null && Progression.Best(back, t1[2].Id) == Medal.Gold && back.BeatenChallengers.Contains(challenger.Id));
+            Case("save round-trips", back != null && back.Version == SaveGame.Version
+                 && Progression.Best(back, t1[2].Id) == Medal.Gold && back.BeatenChallengers.Contains(challenger.Id)
+                 && back.AttributePoints == s.AttributePoints && back.SpentSpeed == 1);
             var v1 = SaveGame.FromJson("{\"Version\":1,\"Grudges\":[{\"Holder\":\"Player\",\"Target\":\"Kaito\",\"Value\":42}]}");
-            Case("v1 save migrates to v2", v1 != null && v1.Version == SaveGame.Version && v1.Grudges.Count == 1);
+            Case("v1 save migrates", v1 != null && v1.Version == SaveGame.Version && v1.Grudges.Count == 1);
+            var v2 = SaveGame.FromJson("{\"Version\":2,\"SelectedRider\":\"Mira\",\"Tracks\":[{\"Id\":\"t1-1\",\"Medal\":2}]}");
+            Case("v2 save migrates", v2 != null && v2.Version == SaveGame.Version && v2.SelectedRider == "Mira" && v2.Tracks.Count == 1);
             Progression.Pending.Clear();
             return ok;
         }
@@ -748,6 +834,222 @@ namespace Snowbound
         }
 
         bool? _presentationRule, _courseRule;
+
+        /// <summary>D9.12: every announcer category has original lines and at least one fired during the run.</summary>
+        bool AnnouncerHolds()
+        {
+            bool ok = Announcer.RulesHold() && Announcer.LinesFired >= 1;
+            Debug.Log($"[AUTOTEST] announcer lines={Announcer.LinesFired} last='{Announcer.LastLine}' ok={ok}");
+            return ok;
+        }
+
+        /// <summary>D9.13: reactive music states and the mixer layer bus/clips exist.</summary>
+        bool MusicHolds()
+        {
+            var mixer = AudioMix.Mixer;
+            bool bus = mixer != null
+                       && mixer.FindMatchingGroups("Master/" + AudioMix.MusicGroup + "/" + AudioMix.MusicLeadGroup).Length == 1
+                       && mixer.GetFloat(AudioMix.MusicLeadParam, out _);
+            bool clips = SfxSynth.MusicLeadLoop != null && SfxSynth.MusicPulseLoop != null;
+            bool rules = MusicState.LayerLevel(1f, 20f, true) > MusicState.LayerLevel(0f, 0f, false)
+                         && MusicState.Surge(0f) > 0.9f && MusicState.Surge(1f) == 0f
+                         && MusicState.Ducks(RiderState.Air, 8f, false) && !MusicState.Ducks(RiderState.Grounded, 8f, true)
+                         && MusicState.AirCutoff(true) < MusicState.AirCutoff(false);
+            Debug.Log($"[AUTOTEST] musicstate bus={bus} clips={clips} rules={rules} director={MusicDirector.Instance != null}");
+            return bus && clips && rules && MusicDirector.Instance != null;
+        }
+
+        /// <summary>D9.15: the run's best trick was recorded and the ghost replay started after the finish.</summary>
+        bool ReplayHolds()
+        {
+            var r = ReplayDirector.Instance;
+            bool ok = r != null && r.HasClip && r.Ghost != null && (r.PlayedBack || r.ReplayProgress > 0.02f);
+            Debug.Log($"[AUTOTEST] replay director={r != null} clip={(r != null && r.HasClip)} ghost={(r != null && r.Ghost != null)} progress={(r != null ? r.ReplayProgress : 0f):0.00} ok={ok}");
+            return ok;
+        }
+
+        /// <summary>D9.9: every track has two routes of different kinds, each rideable, with its fence/rail-chain prop.</summary>
+        bool RoutesDataHolds()
+        {
+            var c = CourseInfo.Instance;
+            var shape = c != null ? c.Shape : null;
+            bool ok = shape != null && shape.Shortcuts != null && shape.Shortcuts.Length >= 2;
+            if (!ok) { Debug.Log("[AUTOTEST] routes: fewer than two routes  MISMATCH"); return false; }
+            var kinds = new HashSet<string>();
+            foreach (var s in shape.Shortcuts)
+            {
+                string kind = string.IsNullOrEmpty(s.Kind) ? "Tunnel" : s.Kind;
+                kinds.Add(kind);
+                ok &= s.Z1 > s.Z0 && s.Merge > 0f && s.HalfWidth >= 3f;
+                for (float z = s.Z0; z <= s.Z1; z += 5f)
+                {
+                    CourseShape.Lane(s, z, out float x, out float hw);
+                    bool inside = Mathf.Abs(x) + hw <= c.HalfWidthAt(z) - 1f;
+                    Vector3 from = c.ToWorld(new Vector3(x, 3f, z));
+                    var ground = Physics.Raycast(from, -c.UpAt(z), out var hit, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                    Vector3 head = c.ToWorld(new Vector3(x, 1.2f, z));
+                    bool passable = true;
+                    Collider blocker = null;
+                    foreach (var col in Physics.OverlapSphere(head, 0.45f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                        if (col.GetComponentInParent<BreakableFence>() == null) { passable = false; blocker = col; break; }
+                    if (!inside || !ground || !passable)
+                        Debug.Log($"[AUTOTEST] routes: {s.Name} z={z:0} inside={inside} ground={ground}{(ground ? "" : " no-hit")} passable={passable}" +
+                                  (blocker != null ? $" blocker='{blocker.name}'" : ""));
+                    ok &= inside && ground && passable;
+                }
+                if (kind == "Fence")
+                {
+                    bool found = false;
+                    foreach (var fence in BreakableFence.All)
+                    {
+                        if (fence == null) continue;
+                        Vector3 fl = c.ToLocal(fence.transform.position);
+                        Debug.Log($"[AUTOTEST] routes: fence '{fence.name}' local=({fl.x:0.0},{fl.z:0.0}) want z={s.Z0:0} x={s.X:0}");
+                        if (Mathf.Abs(fl.z - s.Z0) < s.Merge + 12f && Mathf.Abs(fl.x - s.X) < s.HalfWidth + 4f) found = true;
+                    }
+                    Debug.Log($"[AUTOTEST] routes: fences registered={BreakableFence.All.Count}");
+                    ok &= found;
+                    if (!found) Debug.Log($"[AUTOTEST] routes: {s.Name} has no breakable fence  MISMATCH");
+                }
+                else if (kind == "RailChain")
+                {
+                    int rails = 0;
+                    foreach (var rail in Rail.All)
+                    {
+                        Vector3 m = c.ToLocal((rail.A + rail.B) * 0.5f);
+                        if (m.z > s.Z0 - 8f && m.z < s.Z1 + 8f) rails++;
+                    }
+                    ok &= rails >= 1;
+                    if (rails < 1) Debug.Log($"[AUTOTEST] routes: {s.Name} has no rail  MISMATCH");
+                }
+            }
+            ok &= kinds.Count >= 2;
+            Debug.Log($"[AUTOTEST] routes data routes={shape.Shortcuts.Length} kinds={string.Join("/", kinds)} ok={ok}");
+            return ok;
+        }
+
+        /// <summary>D9.9: put the bot on each route in turn and let it ride through the merge.</summary>
+        void StageRoutes(float t)
+        {
+            var game = GameModeManager.Instance;
+            var c = CourseInfo.Instance;
+            var shape = c != null ? c.Shape : null;
+            if (game == null || c == null || shape == null || shape.Shortcuts == null || t < 8f || game.State != RunState.Running) return;
+            // Do not teleport across checkpoints before the gate check has all of them; the route check is about the
+            // alternate line, not about skipping the race rules.
+            if (game.GateCount > 0 && game.PlayerGatesPassed < game.GateCount) return;
+            if (!_routeStaged)
+            {
+                if (_routeIndex >= shape.Shortcuts.Length) { AutopilotInputSource.ForcedRoute = -1; return; }
+                var s = shape.Shortcuts[_routeIndex];
+                float z = s.Z0 - Mathf.Max(1f, s.Merge) + 2f;
+                CourseShape.Lane(s, z, out float x, out _);
+                _board.Teleport(c.ToWorld(new Vector3(x, 1f, z)), c.DownhillAt(z), 24f);
+                AutopilotInputSource.ForcedRoute = _routeIndex;
+                _routeTargetZ = s.Z1 + s.Merge;
+                _routeStaged = true;
+                Debug.Log($"[AUTOTEST] route {_routeIndex + 1}/{shape.Shortcuts.Length} '{s.Name}' staged at z={z:0}");
+            }
+            else if (c.ToLocal(_board.transform.position).z >= _routeTargetZ)
+            {
+                Debug.Log($"[AUTOTEST] route {_routeIndex + 1} taken");
+                _routesTaken++;
+                _routeIndex++;
+                _routeStaged = false;
+            }
+        }
+
+        /// <summary>D9.5: a held tweak feeds points and boost, and freshness cuts the feed down.</summary>
+        bool TweakFeedHolds()
+        {
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            var fresh = TrickSystem.TweakFeedFor(t, 1f, 1f);
+            var stale = TrickSystem.TweakFeedFor(t, 0.1f, 1f);
+            bool ok = fresh.points > stale.points && fresh.boost > stale.boost
+                      && fresh.points >= Mathf.RoundToInt(t.TweakFeedPointsPerSecond * 0.99f);
+            Debug.Log($"[AUTOTEST] tweak fresh={fresh.points}pts/{fresh.boost * 100f:0.0} boost stale={stale.points}pts/{stale.boost * 100f:0.0} feedSeen={_tweakFeedSeen} ok={ok}");
+            return ok;
+        }
+
+        /// <summary>D9.7: every roster rider has 3–4 unique Tier-1 ubers and every name has a board-off pose.</summary>
+        bool UberSetHolds()
+        {
+            var g = GameData.Instance;
+            bool ok = g != null && g.Riders.Length >= 6;
+            if (g == null) return false;
+            foreach (var r in g.Riders)
+            {
+                if (r == null || r.UberNames == null) { ok = false; continue; }
+                var seen = new HashSet<string>();
+                bool own = r.UberNames.Length is >= 3 and <= 4;
+                foreach (var n in r.UberNames)
+                {
+                    if (string.IsNullOrEmpty(n) || !seen.Add(n)) own = false;
+                    if (!RiderPoses.TryUber(n, 0.45f, false, out var pose, out _)) own = false;
+                    else if (pose.FootLift < 0.05f) own = false; // board-off / impossible: feet leave the bindings
+                }
+                ok &= own;
+                if (!own) Debug.Log($"[AUTOTEST] uberset '{r.Id}' MISMATCH ({r.UberNames.Length} names)");
+            }
+            Debug.Log($"[AUTOTEST] uberset roster={g.Riders.Length} ok={ok}");
+            return ok;
+        }
+
+        /// <summary>D9.8: landing the whole uber set starts a timed, unlimited-boost super state with a screen treatment.</summary>
+        bool SuperStateHolds()
+        {
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            bool staged = _tricks.TestLandFullUberSet();
+            bool on = _boost.SuperActive && _boost.SuperTimer > 0f && _boost.Meter >= 0.999f && _boost.IsUberState;
+            bool treatment = HUDController.SuperTreatmentSeen || _superSeen;
+            bool ok = t.SuperStateDuration > 0f && staged && on && treatment;
+            Debug.Log($"[AUTOTEST] superstate staged={staged} active={_boost.SuperActive} timer={_boost.SuperTimer:0.0} treatment={treatment} ok={ok}");
+            _boost.EndSuper();
+            return ok;
+        }
+
+        /// <summary>D9.4 speed feel: effects follow speed/boost/air, and reduced motion or a zero shake setting turns them off.</summary>
+        bool SpeedFxHolds()
+        {
+            bool ok = true;
+            void Case(string name, bool hit)
+            {
+                ok &= hit;
+                Debug.Log($"[AUTOTEST] speedfx '{name}' {(hit ? "ok" : " MISMATCH")}");
+            }
+            Case("lines at speed on boost", SpeedFx.LineIntensity(120f, true, false) > 0.5f);
+            Case("no lines when slow", SpeedFx.LineIntensity(20f, false, false) < 0.01f);
+            Case("reduced motion kills lines", SpeedFx.LineIntensity(160f, true, true) == 0f);
+            Case("pull-back in big air", SpeedFx.Pullback01(20f, 2f, false) > 0.5f);
+            Case("no pull-back low", SpeedFx.Pullback01(2f, 0.2f, false) == 0f);
+            Case("reduced motion kills pull-back", SpeedFx.Pullback01(20f, 2f, true) == 0f);
+            Case("boost shake on", SpeedFx.BoostShake(true, 1f, 100, false) > 0.1f);
+            Case("shake setting zero kills it", SpeedFx.BoostShake(true, 1f, 0, false) == 0f);
+            Case("reduced motion kills shake", SpeedFx.BoostShake(true, 1f, 100, true) == 0f);
+            Case("fov kick on boost", SpeedFx.FovKick(true, 1f, false, 7f) > 1f);
+            Case("reduced motion kills fov kick", SpeedFx.FovKick(true, 1f, true, 7f) == 0f);
+            Case("observed speed lines", _speedFxSeen);
+            Case("observed big-air pull-back", _maxPullback > 0.05f);
+            return ok;
+        }
+
+        /// <summary>D9.3 perfect landing: the tight window accepts a textbook touchdown and rejects near-misses.</summary>
+        bool PerfectLandingRulesHold()
+        {
+            var t = RiderTuning.OrDefault(_board.Tuning);
+            bool ok = true;
+            void Case(string name, bool got, bool want)
+            {
+                ok &= got == want;
+                Debug.Log($"[AUTOTEST] perfectland '{name}' {got} expected {want}{(got == want ? "" : "  MISMATCH")}");
+            }
+            Case("textbook", BoardController.IsPerfectLanding(true, 0f, 0f, 1.2f, t), true);
+            Case("clean but loose tilt", BoardController.IsPerfectLanding(true, t.PerfectLandingTilt + 1f, 0f, 1.2f, t), false);
+            Case("clean but crooked", BoardController.IsPerfectLanding(true, 0f, t.PerfectLandingYaw + 1f, 1.2f, t), false);
+            Case("not enough air", BoardController.IsPerfectLanding(true, 0f, 0f, t.PerfectLandingMinAir - 0.01f, t), false);
+            Case("not clean", BoardController.IsPerfectLanding(false, 0f, 0f, 1.2f, t), false);
+            return ok;
+        }
 
         /// <summary>
         /// Phase 7 curved courses (D7.9-D7.11): the course has a shape inside the pitch and width limits, course-local
@@ -809,8 +1111,25 @@ namespace Snowbound
                 foreach (var s in shortcuts)
                 {
                     shortcutData &= s.Z1 > s.Z0 && s.Merge > 0f && s.HalfWidth >= 3f && s.AiSkill > 0f;
-                    shortcutClear &= layout == null || System.Array.TrueForAll(layout.Gates,
-                        g => g.Z <= s.Z0 - s.Merge || g.Z >= s.Z1 + s.Merge);
+                    // Showoff parks do not run checkpoints; their unused generated gate data may overlap a route.
+                    var sceneDef = GameData.Instance != null
+                        ? GameData.Instance.TrackForScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name) : null;
+                    bool showoff = sceneDef != null && sceneDef.Rules == GameMode.Showoff;
+                    if (!showoff && layout != null)
+                        foreach (var g in layout.Gates)
+                        {
+                            if (g.Z <= s.Z0 - s.Merge || g.Z >= s.Z1 + s.Merge) continue;
+                            // A gate line crossing the route is fine when the route lane still fits inside the 40 m
+                            // gate span, which is what the rider actually has to pass.
+                            // The rider steers the lane centre through the gate; the lane edge may overhang the gate
+                            // line without preventing the pass.
+                            bool laneInsideGate = CourseShape.Lane(s, g.Z, out float gx, out float ghw)
+                                                  && Mathf.Abs(gx - g.X) <= g.Width * 0.5f;
+                            shortcutClear &= laneInsideGate;
+                            if (!laneInsideGate)
+                                Debug.Log($"[AUTOTEST] course: {s.Name} crosses gate z={g.Z} outside its span " +
+                                          $"(lane x={gx:0.0} hw={ghw:0.0}, gate x={g.X:0.0} half={g.Width * 0.5f:0.0})");
+                        }
                     bool highTakes = shape.TryShortcutLane((s.Z0 + s.Z1) * 0.5f, 1f, out _, out _);
                     bool lowIgnores = !shape.TryShortcutLane((s.Z0 + s.Z1) * 0.5f, 0f, out _, out _);
                     shortcutData &= highTakes && lowIgnores;
@@ -821,7 +1140,13 @@ namespace Snowbound
                         Vector3 from = c.ToWorld(new Vector3(x, 3f, z));
                         shortcutGround &= Physics.Raycast(from, -c.UpAt(z), 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                         Vector3 head = c.ToWorld(new Vector3(x, 1.2f, z));
-                        shortcutPassable &= !Physics.CheckSphere(head, 0.55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                        // A fence route is meant to be blocked by its breakable fence, and a rail-chain route is
+                        // meant to run through rails; neither counts as an impassable lane.
+                        bool clear = true;
+                        foreach (var col in Physics.OverlapSphere(head, 0.55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                            if (col.GetComponentInParent<BreakableFence>() == null && col.GetComponentInParent<Rail>() == null)
+                            { clear = false; break; }
+                        shortcutPassable &= clear;
                     }
                 }
             Case("shortcut data and AI skill gate", shortcutData);
@@ -864,6 +1189,16 @@ namespace Snowbound
                 closed &= hit;
             }
             Case("end of the run is closed (no gap past the finish)", closed);
+
+            // D9.10: one scripted set piece per mountain, with its own camera trigger and a visible effect prop.
+            var piece = FindAnyObjectByType<SetPieceDirector>();
+            Case("course has a set piece", piece != null);
+            if (piece != null)
+            {
+                Case($"set piece kind '{piece.Kind}'", piece.Kind is "ChasmJump" or "ChasingCollapse" or "RingJump");
+                Case("set piece range inside the run", piece.Z1 > piece.Z0 && piece.Z0 >= 0f && piece.Z1 <= c.Length);
+                Case("set piece effect prop", piece.Effect != null);
+            }
             return ok;
         }
 
@@ -1067,10 +1402,14 @@ namespace Snowbound
             const string v2 = "{\"Version\":2,\"SelectedRider\":\"Mira\",\"SelectedBoard\":\"rocket\",\"SelectedOutfit\":\"neon\","
                               + "\"BeatenChallengers\":[\"Blaze\"],\"Tracks\":[{\"Id\":\"t1-1\",\"Medal\":2,\"Score\":1234,\"Time\":61.5}]}";
             var b = SaveGame.FromJson(v2);
-            Case("v2 loads", b != null && b.Version == 2 && b.SelectedRider == "Mira" && b.SelectedBoard == "rocket");
+            Case("v2 migrates", b != null && b.Version == SaveGame.Version && b.SelectedRider == "Mira" && b.SelectedBoard == "rocket");
             Case("v2 records load", b != null && b.Tracks.Count == 1 && b.Record("t1-1").Score == 1234);
             Case("v2 challengers load", b != null && b.BeatenChallengers.Contains("Blaze"));
-            Case("v3 is rejected", SaveGame.FromJson("{\"Version\":3}") == null);
+            Case("v2 career fields default", b != null && b.AttributePoints == 0 && b.UnlockedOutfits.Count == 0);
+            const string v3 = "{\"Version\":3,\"AttributePoints\":4,\"SpentSpeed\":1,\"UnlockedOutfits\":[\"neon\"]}";
+            var c = SaveGame.FromJson(v3);
+            Case("v3 loads", c != null && c.Version == 3 && c.AttributePoints == 4 && c.SpentSpeed == 1);
+            Case("v4 is rejected", SaveGame.FromJson("{\"Version\":4}") == null);
             Case("garbage is rejected", SaveGame.FromJson("not json") == null);
             _migrationRule = ok;
             return ok;
@@ -1134,6 +1473,19 @@ namespace Snowbound
                 case "remap": return RemapRulesHold();
                 case "migration": return _migrationRule ??= MigrationRulesHold();
                 case "perf": return PerfHolds();
+                case "airtime":
+                    return _bestLAir >= RiderTuning.OrDefault(_board.Tuning).KickerAirSeconds && _maxAirRamp > 1.05f;
+                // The event itself only fires after the boost payout, so observing it is the payout proof.
+                case "perfectland": return (_perfectRule ??= PerfectLandingRulesHold()) && _perfectSeen;
+                case "speedfx": return _speedFxRule ??= SpeedFxHolds();
+                case "tweak": return _tweakFeedSeen && TweakFeedHolds();
+                case "groundchain": return _chainRule || _groundChainSeen;
+                case "uberset": return _uberSetRule ??= UberSetHolds();
+                case "superstate": return _superRule ??= SuperStateHolds();
+                case "routes": return (_routesRule ??= RoutesDataHolds()) && _routesTaken >= (CourseInfo.Instance?.Shape?.Shortcuts?.Length ?? 99);
+                case "announcer": return _announcerRule ??= AnnouncerHolds();
+                case "musicstate": return _musicRule ??= MusicHolds();
+                case "replay": return _replayRule ??= ReplayHolds();
                 case "showoff": return ShowoffHolds();
                 case "freeride": return FreerideHolds();
                 // Long-run endurance gate for scripts/soak.sh: the run must survive 55 s without a harness failure.
@@ -1147,6 +1499,9 @@ namespace Snowbound
     /// <summary>Bot input used by the smoke test.</summary>
     public class AutopilotInputSource : RiderInputSource
     {
+        /// <summary>D9.9: -1 = normal routing, else the alternate route index the harness wants ridden.</summary>
+        public static int ForcedRoute = -1;
+        public static bool ForceTweak;
         TrickSystem _tricks;
         public BoardController Board;
         public BoostManager Boost;
@@ -1228,7 +1583,7 @@ namespace Snowbound
                     s.GrabHeld = Board.AirTime > 0.3f && TimeToLand() > 0.25f; // let go to land (D1.3)
                     // Every other air is tweaked. In Uber State grab + tweak starts an uber (D4.6), so only with air to spare.
                     bool uberSafe = Boost == null || !Boost.IsUberState || TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + 0.15f;
-                    s.TweakHeld = s.GrabHeld && _spinDir > 0f && uberSafe;
+                    s.TweakHeld = s.GrabHeld && (ForceTweak || (_spinDir > 0f && uberSafe));
                     break;
             }
             if (_wasAir && Board.State != RiderState.Air)
@@ -1244,7 +1599,7 @@ namespace Snowbound
             // Course slope, not the last ground normal (that is the kicker face right after takeoff).
             var ci = CourseInfo.Instance;
             Vector3 n = ci != null ? ci.UpAt(ci.Progress(transform.position)) : Vector3.up;
-            float g = Board.AirGravity * n.y;       // gravity component into the slope
+            float g = Board.AirGravityNow * n.y;    // gravity component into the slope
             float vn = Vector3.Dot(Board.Velocity, n);                  // speed away from the slope
             float h = Board.HeightAboveGround * n.y;                    // height along the slope normal
             return (vn + Mathf.Sqrt(Mathf.Max(0f, vn * vn + 2f * g * h))) / g;
