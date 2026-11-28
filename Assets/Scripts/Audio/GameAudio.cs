@@ -107,6 +107,13 @@ namespace Snowbound
             _game = null;
         }
 
+        /// <summary>D9.12 hook: an announcer sting next to the HUD line. Silent in batchmode (no GameAudio).</summary>
+        public static void PlayAnnouncerCue()
+        {
+            var audio = FindAnyObjectByType<GameAudio>();
+            if (audio != null) audio._ui.PlayOneShot(SfxSynth.AnnouncerSting, audio.Volume * 0.6f);
+        }
+
         void HandleMessage(string title, float _)
         {
             if (title == "GO!") _ui.PlayOneShot(SfxSynth.CountGo, Volume);

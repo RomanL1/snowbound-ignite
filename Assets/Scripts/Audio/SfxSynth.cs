@@ -17,7 +17,7 @@ namespace Snowbound
 
         static AudioClip _pop, _land, _landSloppy, _bail, _hit, _clank, _chime, _bank, _lost, _ignite, _uberRise,
             _uberState, _beep, _go, _finish, _wind, _carve, _grind, _boost, _powder, _ice, _powderLand, _iceLand, _grab,
-            _crowd, _boostStart, _boostEmpty;
+            _crowd, _boostStart, _boostEmpty, _announcer, _musicLead, _musicPulse;
         static AudioClip[] _letters;
 
         // ---------------------------------------------------------------- one-shots
@@ -42,6 +42,12 @@ namespace Snowbound
         public static AudioClip CrowdCheer => _crowd ??= Make("sfx_crowd_cheer", 3f, Crowd_);
         public static AudioClip BoostStart => _boostStart ??= Make("sfx_boost_start", 0.5f, BoostStart_);
         public static AudioClip BoostEmpty => _boostEmpty ??= Make("sfx_boost_empty", 0.22f, BoostEmpty_);
+        /// <summary>D9.12 announcer sting hook (a short two-note cue until real voice exists).</summary>
+        public static AudioClip AnnouncerSting => _announcer ??= Make("sfx_announcer", 0.5f, Notes(0.06f, 0.25f, 659.25f, 880f));
+
+        /// <summary>D9.13 procedural music layers (8 s seamless loops, original).</summary>
+        public static AudioClip MusicLeadLoop => _musicLead ??= MakeLoop("music_lead", 8f, MusicLead_);
+        public static AudioClip MusicPulseLoop => _musicPulse ??= MakeLoop("music_pulse", 8f, MusicPulse_);
 
         /// <summary>Rising note for IGNITE letter <paramref name="index"/> (0..5).</summary>
         public static AudioClip IgniteLetter(int index)
@@ -58,6 +64,26 @@ namespace Snowbound
         public static AudioClip IceLoop => _ice ??= MakeLoop("sfx_ice", 1f, Ice_);
         public static AudioClip GrindLoop => _grind ??= MakeLoop("sfx_grind", 1f, Grind_);
         public static AudioClip BoostLoop => _boost ??= MakeLoop("sfx_boost", 1f, Boost_);
+
+        static Func<float, float> MusicLead_()
+        {
+            // A slow, airy two-note pad; 8 s loop with integer cycles (220 / 330 / 440 Hz).
+            return t =>
+            {
+                float swell = 0.5f + 0.5f * Mathf.Sin(Tau * 0.125f * t);
+                return 0.055f * swell * (Mathf.Sin(Tau * 220f * t) + 0.6f * Mathf.Sin(Tau * 330f * t) + 0.35f * Mathf.Sin(Tau * 440f * t));
+            };
+        }
+
+        static Func<float, float> MusicPulse_()
+        {
+            // A soft 2 Hz pulse on the beat, deliberately below the lead so it can duck under wind.
+            return t =>
+            {
+                float beat = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Tau * 2f * t), 6f);
+                return 0.05f * beat * Mathf.Sin(Tau * 110f * t);
+            };
+        }
 
         // ---------------------------------------------------------------- generators
         // Each generator returns a per-sample function of time; called in order, so it may keep filter state.
