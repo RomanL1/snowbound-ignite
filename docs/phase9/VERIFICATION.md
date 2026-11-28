@@ -21,3 +21,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.15 Replay: best trick recorded in a fixed ring and replayed at 0.35× with a ghost; `replay` PASS.
 - D9.16 Career: save v3 attribute points, per-event outfit unlocks, v1/v2 migration; `progress` + `migration` PASS.
 - D9.17 Regression: `checks all` 31/31, all 12 tracks `course,routes`, modes, LAN and `soak.sh 60` PASS; perf 60 fps / 20–916 KB heap.
+- D9.18 Docs: DECISIONS D9.1–D9.16, ROADMAP status, PLAYTEST feel script, HUMAN_TODO listening/visual items and features.md are updated; RiderPreview + TrackPreview rendered.

@@ -293,8 +293,9 @@ opens with speed/boost/IGNITE, the fire/particle FX, the two-trick ticker, the c
 - No long cross-track/cross-mode/perf regression run after the rework. Item: **regression**.
 - Decisions, roadmap status, feel-test script and human-only checks need a final pass. Item: **docs**.
 
-Status: all Phase 9 items are tracked in `.opencode/todo.md`; each ships only when the compile, player build, `checks
-all`, its own check and the per-track/mode checks pass (mission rules).
+Status: ✅ implemented and headless-verified (2026-11-28). `checks all` passes **31/31**; all 12 tracks pass
+`course,routes`; Showoff/Freeride, LAN and the 60 s soak pass. Windowed feel/audio items stay in `PLAYTEST.md` and
+`HUMAN_TODO.md` until the owner's pass. Each item shipped as its own Conventional Commit.
 
 ---
 

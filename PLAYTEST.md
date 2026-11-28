@@ -209,6 +209,41 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
 - *(Phase 8)* Save: if you have an old v1 `save.json`, confirm it loads and keeps its grudges; otherwise check a fresh
   save. Medals, grudges, rider/board/outfit and beaten challengers should survive a relaunch.
 
+## Arcade feel (Phase 9, D9.2–D9.16)
+
+- **Air (D9.2).** Ride a full run. Does an L kicker hold you in the air long enough to read the landing (target
+  3–6 s)? Is the lower air gravity floaty rather than slow? Hold a spin or flip: does it audibly/visibly ramp up the
+  longer you hold? Try a full-charge Perfect Pop: is it too high for the course?
+- **Perfect landing (D9.3).** Land dead straight after a real air. Does the PERFECT LANDING callout read without
+  covering the next gate? Is +15 boost enough to chase the next kicker, or too generous? Land slightly tilted to feel
+  where the window ends.
+- **Speed feel (D9.4).** Boost on a straight: the FOV kick, camera shake and edge lines should build together, not
+  strobe. In big air the camera should pull back enough to see the board and landing without losing the line. Turn on
+  reduced motion: all of it should disappear and the base camera FOV should remain. Set landing shake to 0%: only the
+  landing shake should go, not the boost feel.
+- **Tweak feed (D9.5).** Hold a tweaked grab. Does the meter visibly feed while held? Is the feed worth the risk of
+  landing late? Repeat the same tweak: it should fade with freshness.
+- **Ground chain (D9.6).** Link air → rail → manual → air. Does the combo ticker stay alive through all four? Ride a
+  wall (press into it at speed): the WALL RIDE callout and combo link should read, and the board should not stick.
+- **Ubers / super state (D9.7–D9.8).** Land each of your rider's three or four Tier-1 ubers in one run. The super
+  state should start once: unlimited boost for 8 s, a gold screen treatment and a music lift. Check it does not
+  replace or cancel IGNITE.
+- **Routes (D9.9).** On every race track, take the tunnel and the breakable fence; on Showoff parks, take the fence
+  and rail chain. Each route should be visible in time, worth the risk, and merge without a gate reset. Hit a fence
+  off-line: does it break cleanly?
+- **Set pieces (D9.10).** Summit/Caldera chasm jump, Glacier chasing collapse, Neon ring jump. Does the camera framing
+  show the spectacle without hiding the landing? Does the collapse read as a chase, not a wall you can hit?
+- **Rival personality (D9.11).** Each rider's barks should sound like that rider. Rivals should visibly trick off
+  shared kickers and close small gaps without teleporting. Grudges should carry into the next event.
+- **Announcer / music (D9.12–D9.13).** Big air, combos, bails, ubers, position changes and photo finishes should get
+  original callout text (and a subtitle when enabled). Music should gain layers with speed/air and surge on landing;
+  no clicks at the transitions.
+- **HUD punch / replay (D9.14–D9.15).** Trick names, the multiplier, boost meter and letters should pop on change
+  without becoming unreadable; colourblind palettes should stay distinguishable. At results, the best-trick replay
+  should play slowly with a readable ghost and then return control.
+- **Career (D9.16).** Finish events on a fresh v3 save: medals, attribute points, outfit unlocks and board/rider
+  unlocks should all show on the results screen and persist after relaunch. Spend points if the front end exposes it.
+
 ## Performance and stability (Phase 8, D8.4)
 
 - *(Phase 8)* Long autopilot soak: run `scripts/soak.sh 60` (or the built player on each track and mode) and watch for

@@ -73,7 +73,7 @@
 | Max combo multiplier | **×5** |
 | I-G-N-I-T-E letters | **6**, +2% top speed and +35 boost for letters 1–5 |
 | Perfect Pop | **×4.4** charge multiplier, 17.83 m/s pop |
-| Perfect Landing | **12° tilt / 15° yaw**, ≥0.6 s air, +15 boost (code value; see §18) |
+| Perfect Landing | **15° tilt / 15° yaw**, ≥0.4 s air, +15 boost (code value; see §18) |
 | Race checkpoint width | **40 m** |
 | Showoff medals | **100,000 / 200,000 / 400,000** |
 | Showoff target time | **75 s**, −1,000 points per whole second late |
@@ -280,7 +280,8 @@ Sticky gravity adds **35 m/s²** along `−groundNormal` while grounded, keeping
   - tap 8.5 m/s,
   - held 11.4 m/s,
   - Perfect Pop **17.83 m/s**.
-- Kicker lips add an upward kick when leaving without an ollie: **×1.12** normal, **×1.3** on an L kicker, within
+- Kicker lips add an upward kick when leaving without an ollie: **×1.12** normal, **×1.3** on an L kicker, and an L
+  launch is floored at **26 m/s** upward so even a slow entry gets 3–6 s of air, within
   16 m of the lip. L-kicker launches are expected to produce at least **3 s** of air.
 - Air spin: base **540°/s** yaw; flip: **480°/s** pitch. Both scale with `√(charge multiplier)` and with the Trick
   stat.
@@ -301,7 +302,7 @@ At touchdown the board is judged on its **own pre-assist orientation** against t
 - **Landing assist:** while descending, below **2.5 m**, inside tolerance and not blocked, the board blends toward
   the slope normal at 6/s.
 - **Blocked landing:** holding Grab at touchdown, or touching down mid-uber, always bails.
-- **Perfect Landing:** clean, tilt ≤ **12°**, yaw ≤ **15°**, airtime ≥ **0.6 s** → +**0.15 boost** and a
+- **Perfect Landing:** clean, tilt ≤ **15°**, yaw ≤ **15°**, airtime ≥ **0.4 s** → +**0.15 boost** and a
   `PERFECT LANDING` callout.
 - **Bail:** enters Wipeout for **1.6 s × toughness resistance**, keeps 40% of velocity, loses the unbanked combo and
   drains **30% of current boost**. Landing mid-uber also drains an extra **0.5** boost.
@@ -720,7 +721,7 @@ For a generated track:
 
 ### 10.5 Shortcut routes
 
-Two route kinds exist on every track:
+Every track has at least two alternate routes, drawn from three kinds:
 
 - **Tunnel** — authored narrow ice lane, rock shell, walls and glowing arch. Skill threshold varies.
 - **Fence** — an open lane blocked by a breakable fence. A rider at ≥ **8 m/s** breaks it; otherwise it is a wall.
@@ -1324,8 +1325,7 @@ These are worth knowing because they affect what the code actually does:
 
 1. **Air gravity is 14 m/s²**, not the GDD’s 24. Grounded stick force remains 35; slope gravity remains 22.
 2. **Clean-landing tilt tolerance is 30°**, not the GDD’s 35°. Yaw never bails; it only scales speed loss.
-3. **Perfect Landing uses 12° tilt / 15° yaw** in `RiderTuning` and the asset, while `DECISIONS.md` D9.3 says 6°
-   tilt. The code and asset value is 12°.
+3. **Perfect Landing uses 15° tilt / 15° yaw / 0.4 s air** in `RiderTuning`, the asset and `DECISIONS.md` D9.3.
 4. **Plain landings give no boost.** The GDD’s +10 clean-landing boost is superseded; only Perfect Landing gives
    +15, and tricks/grinds/manuals/wall rides/shoves fill the meter.
 5. **Boost amounts are stored 0..1**, displayed 0–100. GDD values are divided by 100.

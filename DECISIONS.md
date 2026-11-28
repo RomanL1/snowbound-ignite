@@ -486,6 +486,74 @@ Implementation choices made without an explicit owner call. Change them here if 
   `-batchmode` errors or heap growth. Real-hardware profiling (Metal System Trace, 60 fps on target Macs) stays in
   `HUMAN_TODO.md`.
 
+## Phase 9 (2026-11-28)
+
+- **D9.1 Scope and bar.** Phase 9 reworks the existing game toward golden-era arcade feel: longer air, louder feedback,
+  readable rival personality, more reasons to replay an event. The Phase 0–8 rules still stand (procedural original
+  art, headless verification, `RiderTuning` numbers). Every item gets its own commit and check; an item that cannot be
+  felt headless is written into `PLAYTEST.md` / `HUMAN_TODO.md`, never marked verified. The gap analysis lives in
+  `ROADMAP.md` under "Phase 9 — Arcade feel".
+- **D9.2 Air fantasy.** Air gravity drops 24 → 14 m/s²; the Perfect Pop goes 14.5 → 17.8 m/s (`OllieSpeed` 8.5 ×
+  √4.4) and a held pop 1.8×. Leaving a kicker lip without an ollie adds a 12% upward kick (`KickerLaunchBoost`), so an
+  L kicker carries 3–6 s. Spin/flip rate ramps while the stick stays held (delay 0.12 s, +0.55/s, cap +90%). The
+  `airtime` check requires one real L-kicker launch ≥3 s and an observed rate ramp. Kicker sizes are data on
+  `CourseInfo` (`KickerSizesZ`) so the check knows it was an L, not any launch.
+- **D9.3 Perfect landing.** A clean landing inside 15° tilt / 15° yaw after ≥0.4 s of air is **Perfect**: +15 boost
+  (0.15) and a PERFECT LANDING callout. It is judged from the pre-assist orientation, like the bail rule, so it cannot
+  be farmed by the landing assist. The `perfectland` check exercises the window edges and requires one observed
+  perfect landing with the full boost payout.
+- **D9.4 Speed feel.** Boost adds a separate 7° FOV kick and a continuous camera shake (scaled by the camera-shake
+  setting); screen-edge speed lines fade in from 65 km/h and get loud on boost; the chase camera pulls back up to
+  2.6 m in big air. Reduced motion turns off the kick, shake, lines and pull-back completely (base camera FOV still
+  applies); a 0% shake setting kills the shake on its own. The `speedfx` check covers every toggle plus observed lines
+  and pull-back.
+- **D9.5 Tweak feed.** A held tweaked grab feeds 320 pts/s and 0.055 boost/s, both × the grab's freshness tier; the
+  feed points ride the landing score and the meter fills live. The `tweak` check requires an observed feed and proves
+  the fresh feed beats the stale one.
+- **D9.6 Ground tricks.** Manuals keep their existing combo-pause rule. A wall ride is scored as a combo link
+  (700 pts/s, 0.25 s minimum, 2 s cap) when the rider presses into a wall at speed; it keeps the combo alive between
+  airs and rails. The `groundchain` check drives the same combo engine through air → rail → manual → air and requires
+  one combo to survive all four links; a real-run chain also satisfies it.
+- **D9.7 Uber sets.** Each roster rider keeps their 3–4 Tier-1 original uber names; every name must resolve to a
+  board-off/impossible pose (`FootLift > 0`) in `RiderPoses`. The `uberset` check verifies the count, uniqueness and
+  pose for every rider; the pose sheet is rendered separately.
+- **D9.8 IGNITE super state.** Landing every Tier-1 uber in the rider's set starts a timed (8 s) unlimited-boost
+  **super state** with a HUD callout/edge treatment and a music-intensity hook. It is separate from IGNITE (which
+  still needs the six letters) and raises the boost cap by 10%. The `superstate` check stages the full set, then
+  verifies the timer, locked meter, Uber State and screen treatment.
+- **D9.9 Course routes.** Every track carries at least two alternate routes of different kinds: the authored ice
+  tunnel (`Tunnel`), a breakable-fence line (`Fence`) that only opens when hit with speed, and a rail-chain line
+  (`RailChain`) through existing rails. Route lanes stay inside the run and clear of gates. The `routes` check
+  validates the lane geometry and props, then teleports the bot onto each route and rides it through the merge.
+- **D9.10 Set pieces.** One scripted set piece per mountain: **Chasm Jump** (Summit Peaks and Meltdown Caldera),
+  **Chasing Collapse** (Glacier Cavern) and **Ring Jump** (Neon Timberline). Each has a trigger range, a visible
+  builder-placed prop, its own camera framing and a HUD callout; the collapse wall follows the rider. The `course`
+  check requires the piece, its range and its prop; TrackPreview renders it.
+- **D9.11 Rival personality.** Every AI gets a gentle catch-up/drop-off rubber band (up to +6% behind, −4% ahead)
+  in addition to the Nemesis +5%; bark lines are per rider and per tier in `RiderBarks`, not shared. The `rivalry`
+  check keeps the grudge table, then requires barks for every roster rider, the rubber-band curve, and at least one
+  rival trick landed in the race. Grudges still persist through the save across events.
+- **D9.12 Announcer.** Event-driven original text for big air (≥2.5 s), banked combos (≥3,000), bails, ubers,
+  position changes and photo finishes (rival within 7 m of the line at the player's finish). A 1.2 s global rate limit
+  stops stacking; the text goes through the existing callout subtitles and a synthesized sting is the audio hook. The
+  `announcer` check verifies every category has at least two original lines and one fired during the run.
+- **D9.13 Reactive music.** The race playlist stays the bed. Two procedural 8 s loops (lead pad and 2 Hz pulse) are
+  generated by `SfxSynth`, mixed on a **MusicLead** child group of Music (so the Music slider and Air low-pass still
+  own them), and driven by speed/air/super state plus a 0.9 s landing surge. Audio is heard only in a windowed run;
+  the `musicstate` check covers the bus/parameter/clips and the pure layer/duck/surge rules. Listening stays in
+  `HUMAN_TODO.md`.
+- **D9.14 HUD punch.** Trick-name hits and boost gains scale the ticker/boost arc briefly (1.22× peak, decaying),
+  letters keep their pop scale, and the existing colourblind palettes stay the only palette switch. The pure
+  `PunchScale` / `LetterPopScale` helpers are exercised by the extended `presentation` check.
+- **D9.15 Best-trick replay.** A fixed 420-frame ring records position/rotation; the highest-scoring landed trick is
+  copied into a best clip and replayed at 0.35× with a translucent ghost after the finish. No heap churn in the
+  recording path. The `replay` check requires a clip, a ghost and playback progress; the actual look is a human check.
+- **D9.16 Career.** Save **v3** adds attribute points, spent points per stat, and per-event unlocked outfits. A new
+  best medal pays 1 / 2 / 3 points (Bronze / Silver / Gold); Gold on an event unlocks that tier's outfit at once
+  (refining D7.17's all-three rule). Spent points feed the player's `RiderStats` before the 1–10 clamp. v1 and v2
+  saves migrate to v3; v4 is rejected. `progress` and `migration` carry the fixtures. There is no front-end spending
+  UI yet; the API and save data are ready.
+
 ## Platforms (2026-11-25)
 
 - **Linux build.** (Owner, overrides the GDD's macOS-only target.) macOS stays the primary target; the project also
