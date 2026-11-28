@@ -8,3 +8,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.2 Air fantasy: air gravity 14 m/s², ×4.4 Perfect Pop, L-kicker floor + 3–6 s air, spin/flip rate ramp; `airtime` PASS.
 - D9.3 Perfect landing: 15°/15°/0.4 s window pays +15 boost and a callout; `perfectland` PASS.
 - D9.4 Speed feel: boost FOV kick, shake, edge speed lines, big-air pull-back; reduced motion and camera settings respected; `speedfx` PASS.
+- D9.5 Tweak feed: held tweaked grab feeds points/boost scaled by freshness; `tweak` PASS.
