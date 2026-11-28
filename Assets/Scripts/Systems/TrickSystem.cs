@@ -58,9 +58,17 @@ namespace Snowbound
         public event Action<int> OnIgniteLetter;   // index 0..5
         public event Action OnIgnite;
         public event Action<string> OnUberStarted;
+        /// <summary>A textbook landing paid this much bonus boost (D9.3).</summary>
+        public event Action<float> OnPerfectLanding;
+        /// <summary>The rider's full Tier-1 uber set has been landed; the D9.8 super state starts.</summary>
+        public event Action OnSuperState;
+        /// <summary>A wall ride scored this many seconds (D9.6).</summary>
+        public event Action<float> OnWallRide;
 
         readonly Dictionary<string, int> _repeats = new Dictionary<string, int>();
         readonly HashSet<string> _comboTricks = new HashSet<string>();
+        readonly HashSet<string> _uberSetLanded = new HashSet<string>();
+        float _tweakFeedPoints;
         float _comboTimer, _grabTime, _tweakTime, _uberTimer, _multiplier = 1f;
         float _manualTime, _manualDir, _grindPress;
         string _grabName, _uberName;
@@ -83,6 +91,7 @@ namespace Snowbound
             Board.OnGrindStart += HandleGrindStart;
             Board.OnGrindEnd += HandleGrindEnd;
             Board.OnHit += HandleHit;
+            Board.OnWallRideEnd += HandleWallRide;
         }
 
         void OnDisable()
@@ -93,12 +102,14 @@ namespace Snowbound
             Board.OnGrindStart -= HandleGrindStart;
             Board.OnGrindEnd -= HandleGrindEnd;
             Board.OnHit -= HandleHit;
+            Board.OnWallRideEnd -= HandleWallRide;
         }
 
         void HandleTakeoff()
         {
             EndManual(); // a manual into an ollie still counts
             _grabTime = _tweakTime = 0f;
+            _tweakFeedPoints = 0f;
             _grabName = null;
             CurrentGrab = null;
             ClearUbers();
@@ -150,6 +161,7 @@ namespace Snowbound
                 {
                     CurrentGrab = null;
                 }
+                FeedTweak(input, dt);
 
                 // Uber tricks: Uber button, or grab + tweak while in Uber State (D4.6). In IGNITE: the Tier-2 Ignite Uber.
                 // D4.7: several per air. Each runs to the end; a press during one queues the next, which starts as
@@ -200,6 +212,27 @@ namespace Snowbound
             }
         }
 
+        /// <summary>
+        /// D9.5: a held tweaked grab feeds points and boost every step, scaled by the grab's freshness. The points ride
+        /// the landing's base score; the meter fills live so the boost loop keeps rewarding the hold.
+        /// </summary>
+        void FeedTweak(RiderInputState input, float dt)
+        {
+            if (IsUbering || !input.GrabHeld || !input.TweakHeld || _grabName == null) return;
+            _repeats.TryGetValue(GrabLabel() ?? _grabName, out int repeats);
+            float freshness = T.FreshnessFor(repeats);
+            _tweakFeedPoints += T.TweakFeedPointsPerSecond * freshness * dt;
+            Boost?.Add(T.TweakFeedBoostPerSecond * freshness * dt);
+        }
+
+        /// <summary>Points accumulated by the current held tweak (live ticker / check).</summary>
+        public int TweakFeedPoints => Mathf.RoundToInt(_tweakFeedPoints);
+
+        /// <summary>D9.5 pure rule for the check.</summary>
+        public static (int points, float boost) TweakFeedFor(RiderTuning t, float freshness, float seconds) =>
+            (Mathf.RoundToInt(t.TweakFeedPointsPerSecond * freshness * seconds),
+             t.TweakFeedBoostPerSecond * freshness * seconds);
+
         // ------------------------------------------------------------------ manual
         void TickManual(RiderInputState input, float dt)
         {
@@ -236,8 +269,15 @@ namespace Snowbound
 
         void HandleCleanLand(LandingInfo info)
         {
+            // D9.3: a tight, committed touchdown pays bonus boost and gets its own callout, trick or not.
+            if (info.Perfect)
+            {
+                Boost?.Add(T.PerfectLandingBoost);
+                OnPerfectLanding?.Invoke(T.PerfectLandingBoost);
+            }
 
             string name = BuildName(out int basePoints, info);
+            _tweakFeedPoints = 0f;
             if (basePoints <= 0)
             {
                 // Plain landing: no boost (DECISIONS D2.8), only tricks refill.
@@ -248,6 +288,8 @@ namespace Snowbound
             ScoreTrick(name, basePoints, T.MultiplierPerLink);
 
             if (_airUbers.Count > 0) Boost?.RefreshUber(); // D2.3: no landing cost
+            foreach (var uberName in _airUberNames) _uberSetLanded.Add(uberName);
+            TryActivateSuper();
             foreach (bool tier2 in _airUbers)
             {
                 // D4.7: every Tier-1 uber landed lights one letter.
@@ -282,6 +324,57 @@ namespace Snowbound
         }
 
         string GrindName() => Board.IsBoardslide ? "Boardslide" : _grindPress > 0f ? "Nosepress" : _grindPress < 0f ? "Tailpress" : "50-50 Grind";
+
+        /// <summary>D9.6: a wall ride is a combo link like a grind.</summary>
+        void HandleWallRide(float seconds)
+        {
+            if (seconds <= 0f) return;
+            ScoreTrick("Wall Ride", Mathf.RoundToInt(T.WallRidePointsPerSecond * seconds), T.MultiplierPerLink);
+            OnWallRide?.Invoke(seconds);
+        }
+
+        /// <summary>D9.8: landing every Tier-1 uber in the rider's set starts the super state.</summary>
+        void TryActivateSuper()
+        {
+            if (Boost == null || Boost.SuperActive) return;
+            var def = _rival != null ? _rival.Def : null;
+            var names = def != null ? def.UberNames : null;
+            if (names == null || names.Length == 0) return;
+            foreach (var n in names)
+                if (!_uberSetLanded.Contains(n)) return;
+            Boost.ActivateSuper();
+            OnSuperState?.Invoke();
+        }
+
+        /// <summary>Harness hook: land the rider's whole uber set through the same activation rule (D9.8 check).</summary>
+        public bool TestLandFullUberSet()
+        {
+            var def = _rival != null ? _rival.Def : null;
+            if (def == null || def.UberNames == null) return false;
+            foreach (var n in def.UberNames) _uberSetLanded.Add(n);
+            TryActivateSuper();
+            return Boost != null && Boost.SuperActive;
+        }
+
+        /// <summary>Uber names landed this run (diagnostics / super-state check).</summary>
+        public int UberSetLandedCount => _uberSetLanded.Count;
+
+        /// <summary>
+        /// D9.6 check hook: drives the same combo engine through air → rail → manual → air and reports whether one
+        /// combo stayed alive across all four links. Resets the combo afterwards so the run is not polluted.
+        /// </summary>
+        public bool TestGroundChain()
+        {
+            ResetCombo();
+            ScoreTrick("FS 360", 1200, T.MultiplierPerLink);
+            ScoreTrick("50-50 Grind", 1000, T.MultiplierPerGrind);
+            ScoreTrick("Nose Manual", 500, T.MultiplierPerLink);
+            bool ok = ComboLinks >= 3;
+            ScoreTrick("BS 360", 1200, T.MultiplierPerLink);
+            ok &= ComboLinks >= 4 && ComboScore > 0;
+            ResetCombo();
+            return ok;
+        }
 
         /// <summary>Applies freshness, links the combo, refills boost and announces the trick.</summary>
         void ScoreTrick(string name, int basePoints, float multiplierStep)
@@ -400,6 +493,7 @@ namespace Snowbound
             }
 
             points = TrickPoints(T, spin, flips * 360, grabbed ? _grabTime : 0f, grabbed ? _tweakTime : 0f, 0);
+            points += Mathf.RoundToInt(_tweakFeedPoints); // D9.5: live tweak feed rides the landing score
             foreach (bool tier2 in _airUbers) points += tier2 ? T.IgniteUberPoints : T.UberPoints;
             if (IsUbering) points += _uberTier2 ? T.IgniteUberPoints : T.UberPoints;
             return sb.ToString();

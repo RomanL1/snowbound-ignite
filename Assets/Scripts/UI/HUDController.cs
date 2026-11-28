@@ -54,21 +54,46 @@ namespace Snowbound
         // Per-frame text caching (Phase 8 perf): only rebuild a string when its value changes.
         int _lastSpeed = int.MinValue, _lastScore = int.MinValue, _lastBoostPct = -1, _lastBoostState = -1;
         int _lastTickerSig = int.MinValue, _lastResultState = -1;
-        float _modeRefresh;
+        float _modeRefresh, _tickerPunch, _boostPunch;
 
         void Awake()
         {
             _font = GameFont.Display;
             Build();
 
+            // D9.4: screen-edge speed lines, hidden entirely at low speed or with reduced motion.
+            var lines = gameObject.AddComponent<SpeedLinesFX>();
+            lines.Board = Board;
+            lines.Boost = Boost;
+
+            // D9.12/D9.15: announcer lines and the best-trick replay.
+            var announcer = gameObject.AddComponent<Announcer>();
+            announcer.Init(Board, Tricks, Game);
+            Announcer.OnLine += (text, duration) => Callout(text, duration, Color.white);
+            var replay = gameObject.AddComponent<ReplayDirector>();
+            replay.Init(Board, Tricks, Game);
+
+            // D9.13: layered reactive music director.
+            var music = gameObject.AddComponent<MusicDirector>();
+            music.Init(Board, Boost);
+
             Tricks.OnTrickLanded += (n, p) =>
             {
+                _tickerPunch = 1f;
                 Callout($"{n}\n+{p:N0}", 1.4f, Color.white);
                 AddTickerLine(n, p, Tricks.LastFreshness);
             };
+            Boost.OnBoostGained += _ => _boostPunch = 1f;
             Tricks.OnComboBanked += p => { Callout($"COMBO  +{p:N0}", 1.2f, Ice); _tickerLines.Clear(); };
             Tricks.OnComboLost += () => { Callout("COMBO LOST", 1.2f, new Color(1f, 0.3f, 0.3f)); _tickerLines.Clear(); };
             Tricks.OnUberStarted += n => Callout($"UBER: {n.ToUpper()}", 0.9f, Ember);
+            Tricks.OnPerfectLanding += b => Callout($"PERFECT LANDING!\n+{Mathf.RoundToInt(b * 100f)} BOOST", 1.1f, new Color(0.6f, 1f, 0.8f));
+            Tricks.OnSuperState += () =>
+            {
+                SuperTreatmentSeen = true;
+                Callout("SUPER STATE!\nUNLIMITED BOOST", 2f, BoostGold);
+            };
+            Tricks.OnWallRide += s => Callout($"WALL RIDE  {s:0.0}s", 0.9f, Ice);
             Tricks.OnIgniteLetter += i => { _letterPop[i] = 1f; Callout($"\"{TrickSystem.IgniteWord[i]}\"", 1.2f, Ember); };
             Tricks.OnIgnite += () => Callout("IGNITE MODE!\nUNLIMITED BOOST", 2.5f, Ember);
             Board.OnBail += () => Callout("BAIL!", 1f, new Color(1f, 0.3f, 0.3f));
@@ -138,6 +163,12 @@ namespace Snowbound
         public static Color BoostColor(bool ignite, bool supercharged) => GameSettings.BoostColor(ignite, supercharged);
         /// <summary>Accessibility: callout subtitles can be switched off.</summary>
         public static bool SubtitlesVisible => GameSettings.Subtitles;
+        /// <summary>D9.8 screen treatment has fired this run (super-state check).</summary>
+        public static bool SuperTreatmentSeen { get; private set; }
+        /// <summary>D9.14 HUD punch scale for a 0..1 hit (1 = rest, 1.22 at the peak).</summary>
+        public static float PunchScale(float hit) => 1f + 0.22f * Mathf.Clamp01(hit);
+        /// <summary>D9.14 letter pop scale for a 0..1 pop.</summary>
+        public static float LetterPopScale(float pop) => 1f + 0.3f * Mathf.Clamp01(pop);
 
         /// <summary>
         /// Time gaps (s) to the nearest rider ahead and behind on the course (D6.7): course-distance gap ÷ the player's
@@ -548,6 +579,10 @@ namespace Snowbound
                 _lastTickerSig = tickerSig;
                 _ticker.text = TickerText(combo);
             }
+            _tickerPunch = Mathf.MoveTowards(_tickerPunch, 0f, dt * 2.2f);
+            _boostPunch = Mathf.MoveTowards(_boostPunch, 0f, dt * 3.5f);
+            _ticker.rectTransform.localScale = Vector3.one * PunchScale(_tickerPunch);
+            _boostArc.rectTransform.localScale = Vector3.one * PunchScale(_boostPunch * 0.6f);
             _comboTimerRect.anchorMax = new Vector2(Tricks.ComboTimer01, 1f);
             _comboTimer.enabled = combo;
             _uberTimerRect.anchorMax = new Vector2(Boost.UberTimer01, 1f);
