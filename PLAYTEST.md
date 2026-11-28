@@ -127,8 +127,8 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
 
 ## Glacier Cavern (Phase 7, D7.18)
 
-- *(Phase 7)* The three Glacier tracks are in the builder. Rebuild the scenes (`Snowbound ▸ Build Greybox Scene`) and
-  check that Tier 2 opens from the front end and loads Ice Shelf, not a Summit placeholder.
+- *(Phase 7)* The three Glacier scenes are built. Check that Tier 2 opens from the front end and loads Ice Shelf,
+  Crevasse Dash and Frozen Falls Park, not a Summit placeholder.
 - *(Phase 7)* Ice Shelf: do the long blue-ice patches feel fast and edgy without being unfair? Can you read the entry
   into the cave at 660 m and the exit at 800 m at speed, and does the camera stay inside the cave?
 - *(Phase 7)* Crevasse Dash: the cave at 990–1070 m sits on the 24° headwall. Is the transition from the narrow chute
@@ -141,3 +141,80 @@ Wherever you can, note numbers such as scores, finish times and speeds, because 
   the berms.
 - *(Phase 7)* Meltwater Line and The Narrows: check the AI skill gate (Frost and the higher-skill riders should take
   them), the merge, and the gate resets on both lines.
+
+## Neon Timberline (Phase 7, D7.20)
+
+- *(Phase 7)* Night readability: can you read the next gate, rail and landing at 155 km/h in IGNITE? Do the neon
+  magenta/cyan and the HUD fight each other, or does the snow stay blue enough to separate the rider and board?
+- *(Phase 7)* Pine Circuit: the neon tree gates and rail garden should make rails the fast line without making the
+  packed-snow line feel wrong. Check the left sweep into the banked right berm and the lodge straight.
+- *(Phase 7)* Lumber Line: the trestle rails, ravine jump and dark tunnel. Is the tunnel readable at speed, and does
+  the exit line up with the next gate? Check the rail-chain landings.
+- *(Phase 7)* Neon Park: the wide clearing, neon kickers, big lit sign and light towers. Are the rings clear of the
+  sign and towers, and does the Showoff line read as a park rather than an empty field?
+- *(Phase 7)* Scenery: the string lights, lit sign, amber lodge, gondola cabin and valley-light carpet. Do they sit on
+  the banks without floating or clipping the racing line? Do the pooled point lights wash out the snow or the HUD?
+- *(Phase 7)* The Flume (Pine Circuit, 880–935 m core) and Ghost Train (Lumber Line, 620–690 m core): entry arch,
+  ice lane, merge, gate clearance and AI skill (0.70 / 0.74). High-skill AI should take them; low-skill AI should not.
+- *(Phase 7)* Frame pacing at night with the string lights, sign, lodge, gondola and valley lights. Note any dips.
+
+## Meltdown Caldera (Phase 7, D7.21)
+
+- *(Phase 7)* Slush feel: the board should plough and feel heavy but still carve, not float like powder or stick.
+  Compare it directly with powder and packed snow. If it is too slow, tune `RiderTuning.Slush`, not the whole surface.
+- *(Phase 7)* Slush coverage: Lava Chute and Ash Run use slush on roughly 45% of the run. Is that tiring, or does it
+  give the mountain its identity? If not, move patches before changing the global profile.
+- *(Phase 7)* Lava Chute: the narrow 24° basalt chute, three bridge crossings, lava tube and lava-lit gaps. Do the
+  bridges read as the safe line and the fissures as risk without looking like death pits? Is the lava tube exit
+  visible at speed?
+- *(Phase 7)* Ash Run: the wide ash field, ruined lift towers, long traverse and caldera lake bridge. Check the
+  banked right berm and the gate after it.
+- *(Phase 7)* Caldera Park: the crater rim, steam vents, basalt kickers, rails over lava and rings above the lake.
+  Do the rings read against the lava glow, and do the kickers/rails sit clear of the vents?
+- *(Phase 7)* Scenery: lava fissures, basalt columns, steam plumes, ruined towers, snow bridges and the caldera lake.
+  Check for clipping, floating props, an obvious repeating pattern and lava washing out the board/rider.
+- *(Phase 7)* The Fissure (Lava Chute, 660–705 m core) and The Vent (Ash Run, 780–840 m core): the hardest shortcuts
+  in the game. Check entry, merge, gate clearance and AI skill (0.80 / 0.82). A miss should cost speed and line, never
+  the run.
+- *(Phase 7)* Frame pacing with lava lights, embers, steam and six riders. Note any dips.
+
+## Rider animation and outfits (Phase 7, D7.17/D7.22)
+
+- *(Phase 7)* Board pose states: idle, crouch charge, tuck, carve lean, brake slide, grind, nose manual, tail manual,
+  air, each grab, each tweaked grab and wipeout. Do the feet stay on the bindings, and do the hands reach the board
+  points without stretching?
+- *(Phase 7)* Ubers: every rider's three or four Tier-1 ubers and signature IGNITE uber should read as different
+  sequences (spin, flip, board spin, hand plant, method). Check the feet leave the bindings and the board is held or
+  spun, not left floating. Check chained ubers (D4.7) and the IGNITE version.
+- *(Phase 7)* Outfits: Team, Neon and Gold schemes, the scarf accessory, per-part textures and the AI riders cycling
+  schemes. Check for clipping at speed, especially the scarf and the board tips during grabs.
+- *(Phase 7)* Compare the in-game poses with the `Builds/Preview` sheets. If a pose looks wrong in the sheet and in
+  game, fix it in `RiderPoses`; if it only looks wrong in game, check the rig/IK.
+
+## Settings, accessibility and remapping (Phase 8, D8.1–D8.3)
+
+- *(Phase 8)* Display: windowed/fullscreen and each resolution in the list. Does the window restore correctly after
+  alt-tab, and does the setting persist after a relaunch?
+- *(Phase 8)* Audio page: MASTER, MUSIC on/off, MUSIC LEVEL and the four mixer levels (Music, SFX, Wind, Foley).
+  0% should be silent for that group; YOUR RIDER and OPPONENTS should still balance as before. Countdown cues follow
+  master only.
+- *(Phase 8)* Camera: FOV from 55° to 80° and landing shake from 0% to 100%. Does 80° feel too wide at speed, and does
+  0% shake still read as a landing?
+- *(Phase 8)* Accessibility: reduced motion (shake off, softer speed/boost FOV), colourblind-safe boost and freshness
+  palettes (blue/orange/white and blue/amber), and callout subtitles off/on. Check the palettes at speed against snow
+  and lava.
+- *(Phase 8)* Remap: every core action on keyboard and gamepad, including jump, boost, grab, tweak, uber, nose/tail
+  press, shove left/right, restart and next mode. Capture, cancel with Esc, and persist across a relaunch. Movement
+  composites and shoulder-grab gestures stay fixed by design.
+- *(Phase 8)* Save: if you have an old v1 `save.json`, confirm it loads and keeps its grudges; otherwise check a fresh
+  save. Medals, grudges, rider/board/outfit and beaten challengers should survive a relaunch.
+
+## Performance and stability (Phase 8, D8.4)
+
+- *(Phase 8)* Long autopilot soak: run `scripts/soak.sh 60` (or the built player on each track and mode) and watch for
+  exceptions, frame drops and memory growth. The headless probe reports 60 fps and a flat heap; confirm the same feel
+  on the target Mac.
+- *(Phase 8)* Six-rider races with IGNITE fire, neon string lights (Neon) and lava/steam (Caldera). Check the frame
+  pacing and whether the fire/neon/lava lights wash out the HUD or the rider.
+- *(Phase 8)* HUD at 1080p and on a 14" MacBook Pro after the Phase 8 settings: font, callout subtitles, radar,
+  two-trick ticker, colourblind palettes and the new menu pages.

@@ -4,19 +4,11 @@ Things that cannot be finished or verified headless on this Linux machine. Agent
 they live here for the owner's windowed/Mac/hardware pass.
 
 ## Playtests (windowed, ears/eyes)
-- [ ] Course feel and readability on every mountain: Summit Peaks, Glacier Cavern, Neon Timberline, Meltdown Caldera.
-- [ ] Shortcut lines and AI entry: Berm Cut, Tree Line, Meltwater Line, The Narrows, The Flume, Ghost Train,
-      The Fissure, The Vent.
-- [ ] Glacier Cavern: blue-ice readability at speed, cave exit/gate visibility, camera vs. roof and icicles.
-- [ ] Neon Timberline: night readability at 155 km/h, neon/HUD contrast, sign and valley-light load, rail-chain flow.
-- [ ] Meltdown Caldera: slush feel (heavy but carveable), bridge/gap reading, lava glow wash-out, frame pacing.
+The detailed, current checklist lives in [`PLAYTEST.md`](PLAYTEST.md). Run it in a windowed build; record numbers
+(scores, times, speeds) and settle anything that becomes a design call in `DECISIONS.md`.
+- [ ] Run the Phase 7–8 sections: all four mountains and 12 tracks, shortcuts, rider poses/ubers/outfits, settings,
+      accessibility, remapping, the HUD at 1080p and on a 14" MacBook Pro, and the six-rider IGNITE frame pacing.
 - [ ] Ducking by ear (music low-pass and wind lift), surface loops, slush wet layer, boost turbine and dry click.
-- [ ] HUD at 1080p and on a 14" MacBook Pro (font, callout subtitles, radar, two-trick ticker).
-- [ ] Crowd stands: look along the racing line and at the finish; crowd is 2D strips for now.
-- [ ] IGNITE aura and fire shaders in a six-rider race (the headless bot rarely reaches a rival during IGNITE).
-- [ ] Remap menu with a real keyboard and gamepad; check that every action's capture and restore feels right.
-- [ ] Settings pages: fullscreen/windowed, resolution list, per-group mixer levels, FOV, shake, reduced motion,
-      colourblind palettes and subtitle toggle.
 
 ## Hardware / platform
 - [ ] Real DualSense and Xbox controller pass (generic gamepad layout is all the harness can exercise).
