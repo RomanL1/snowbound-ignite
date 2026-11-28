@@ -260,6 +260,44 @@ jump drives the board), `migration` (v1/v2/v3/garbage fixtures) and `perf` (fps 
 
 ---
 
+## Phase 9 — Arcade feel (rework)
+
+Goal: make the run read and feel like a golden-era arcade snowboard racer — long floaty air, loud feedback, a
+personality on every rival and a reason to chase one more event. Everything below is original content; the target is
+the genre's feel, never a specific game's characters, courses, music or lines.
+
+**Already delivering the feel (keep it):** the speed model and sticky carve (75/105/135/155 km/h), charged ollies and
+rails, per-rider ubers with procedural poses, I-G-N-I-T-E letters, six-rider races with shoves and grudges, FOV that
+opens with speed/boost/IGNITE, the fire/particle FX, the two-trick ticker, the course radar and the medal circuit.
+
+**Missing or too quiet (mapped to the work items):**
+- Air is short and flat: air gravity 24 m/s² and a 14.5 m/s peak pop give roughly 1.5–2 s off an L kicker; rotation rate
+  is constant. Item: **air fantasy**.
+- Landings only split clean/bail; there is no reward for a textbook touchdown. Item: **perfect landing**.
+- Camera shake is landing-only, there are no speed lines and the chase camera does not pull back in big air. Item:
+  **speed feel**.
+- A tweaked grab only pays at touchdown; it does not feed the meter while held. Item: **tweak boost**.
+- Manuals pause the combo clock, but there is no wall-ride link and the chain is not checked. Item: **ground tricks**.
+- Each rider has 3–4 uber names and poses (Phase 7), but landing the whole set means nothing. Items: **uber sets** and
+  **IGNITE super state**.
+- Each race track has one risky tunnel shortcut; there is no second route and no route-specific check. Item:
+  **course routes**.
+- Scenery is procedural but no mountain has a scripted spectacle. Item: **set pieces**.
+- Rivals share four generic bark lines; rubber-banding only exists for a Nemesis. Item: **rival personality**.
+- Callouts are limited to countdown/finish/Nemesis; there is no event announcer. Item: **announcer**.
+- Music is a flat two-track playlist with an air low-pass; it does not react beyond ducking. Item: **reactive music**.
+- HUD information is complete but static; new trick names, letters and multipliers do not punch. Item: **HUD punch**.
+- The results screen shows a text score only; the run's best trick is never replayed. Item: **best-trick replay**.
+- The circuit records medals, but events pay no attribute points and outfit/board/rider rewards are tier-only. Item:
+  **career pass**.
+- No long cross-track/cross-mode/perf regression run after the rework. Item: **regression**.
+- Decisions, roadmap status, feel-test script and human-only checks need a final pass. Item: **docs**.
+
+Status: all Phase 9 items are tracked in `.opencode/todo.md`; each ships only when the compile, player build, `checks
+all`, its own check and the per-track/mode checks pass (mission rules).
+
+---
+
 ## Open Decisions
 
 These conflict between the GDD and current code. Pick one before Phase 1 ends.
