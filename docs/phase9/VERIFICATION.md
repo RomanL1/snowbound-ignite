@@ -14,3 +14,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.8 Super state: full uber set starts 8 s unlimited boost with HUD treatment; `superstate` PASS.
 - D9.9 Course routes: every track carries ≥2 of tunnel/fence/rail-chain routes with breakable fences; `routes` PASS on all 12 tracks.
 - D9.10 Set pieces: per-mountain chasm/collapse/ring pieces with their own camera and props; `course` PASS + TrackPreview.
+- D9.11 Rival personality: per-rider barks, all-rival rubber band, AI tricks and carried grudges; `rivalry` PASS.
