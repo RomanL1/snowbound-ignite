@@ -5,3 +5,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 `/tmp/opencode/checks_p9i.out` and the track/mode/LAN logs.
 
 - D9.1 Gap analysis: `ROADMAP.md` Phase 9 maps the delivered feel and the missing items to the work list.
+- D9.2 Air fantasy: air gravity 14 m/s², ×4.4 Perfect Pop, L-kicker floor + 3–6 s air, spin/flip rate ramp; `airtime` PASS.

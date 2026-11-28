@@ -17,6 +17,8 @@ namespace Snowbound
         public float HalfWidth = 40f;
         [Tooltip("Local Z positions of kicker lips (AI pre-loads jumps there).")]
         public float[] KickerLipsZ = new float[0];
+        [Tooltip("Kicker size at each lip ('S' / 'M' / 'L'), parallel to KickerLipsZ (D9.2 airtime check).")]
+        public string KickerSizesZ = "";
         [Tooltip("Centreline shape (D7.9). Empty = straight along this transform's +Z.")]
         public CourseShape Shape;
 

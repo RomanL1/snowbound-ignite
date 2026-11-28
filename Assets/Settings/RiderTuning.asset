@@ -17,6 +17,32 @@ MonoBehaviour:
   BoostKmh: 135
   IgniteKmh: 155
   ReferenceSlopeDeg: 15
+  AirGravity: 14
+  OllieSpeed: 8.5
+  HeldPopMultiplier: 1.8
+  PeakPopMultiplier: 4.4
+  KickerLaunchBoost: 1.12
+  KickerLaunchBoostL: 1.3
+  KickerLaunchWindow: 16
+  KickerMinLaunchL: 26
+  KickerAirSeconds: 3
+  AirRateRampPerSecond: 0.55
+  AirRateRampMax: 0.9
+  AirRateRampDelay: 0.12
+  PerfectLandingTilt: 15
+  PerfectLandingYaw: 15
+  PerfectLandingMinAir: 0.4
+  PerfectLandingBoost: 0.15
+  TweakFeedPointsPerSecond: 320
+  TweakFeedBoostPerSecond: 0.055
+  WallRidePointsPerSecond: 700
+  WallRideMinTime: 0.25
+  WallRideMaxTime: 2
+  SuperStateDuration: 8
+  SuperStateTopSpeed: 1.1
+  RubberBandCatchUp: 0.06
+  RubberBandDrop: 0.04
+  RubberBandRange: 250
   FreshnessTiers:
   - 1
   - 0.6

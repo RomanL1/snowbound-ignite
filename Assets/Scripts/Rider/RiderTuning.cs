@@ -43,6 +43,62 @@ namespace Snowbound
         [Tooltip("Multiplier change per stat point (0.02: stat 1 = 0.92x, stat 10 = 1.10x).")]
         public float StatStep = 0.02f;
 
+        [Header("Air fantasy (D9.2)")]
+        [Tooltip("Gravity while airborne (m/s²). Lower than the grounded stick force: big, floaty arcade air.")]
+        public float AirGravity = 14f;
+        [Tooltip("Pop speed of an uncharged ollie (m/s). Height scales with the square root of the charge multiplier.")]
+        public float OllieSpeed = 8.5f;
+        [Tooltip("Pop multiplier reached by a held charge at the sweet spot, and the cap when held past it.")]
+        public float HeldPopMultiplier = 1.8f;
+        [Tooltip("Pop multiplier for a release exactly on the sweet spot (Perfect Pop).")]
+        public float PeakPopMultiplier = 4.4f;
+        [Tooltip("Upward velocity multiplier when a rider leaves a kicker lip without an ollie, so L kickers launch big.")]
+        public float KickerLaunchBoost = 1.12f;
+        [Tooltip("Extra upward kick for an L kicker on top of KickerLaunchBoost (1.3 = 30%).")]
+        public float KickerLaunchBoostL = 1.3f;
+        [Tooltip("Metres either side of a kicker lip that count as a kicker launch.")]
+        public float KickerLaunchWindow = 16f;
+        [Tooltip("Minimum upward launch speed (m/s) off an L kicker, so a slow entry still gets 3–6 s of air.")]
+        public float KickerMinLaunchL = 26f;
+        [Tooltip("An L kicker launch must reach at least this many seconds of air (airtime check, D9.2).")]
+        public float KickerAirSeconds = 3f;
+        [Tooltip("Spin/flip rate ramp added per second while the stick is held in the air.")]
+        public float AirRateRampPerSecond = 0.55f;
+        [Tooltip("Cap on the spin/flip ramp multiplier (0.9 = up to +90% rate).")]
+        public float AirRateRampMax = 0.9f;
+        [Tooltip("Seconds of held stick before the spin/flip ramp starts.")]
+        public float AirRateRampDelay = 0.12f;
+
+        [Header("Perfect landing (D9.3)")]
+        [Tooltip("Max board tilt (deg) off the ground normal for a Perfect Landing.")]
+        public float PerfectLandingTilt = 15f;
+        [Tooltip("Max board yaw (deg) off the travel direction for a Perfect Landing.")]
+        public float PerfectLandingYaw = 15f;
+        [Tooltip("Minimum airtime (s) for a Perfect Landing; ollie spam cannot farm it.")]
+        public float PerfectLandingMinAir = 0.4f;
+        [Tooltip("Boost (0..1) paid by a Perfect Landing.")]
+        public float PerfectLandingBoost = 0.15f;
+
+        [Header("Tweak feed (D9.5)")]
+        [Tooltip("Points per second fed by a held tweaked grab, scaled by the grab's freshness.")]
+        public float TweakFeedPointsPerSecond = 320f;
+        [Tooltip("Boost (0..1) per second fed by a held tweaked grab, scaled by freshness.")]
+        public float TweakFeedBoostPerSecond = 0.055f;
+
+        [Header("Ground tricks (D9.6)")]
+        [Tooltip("Points per second for riding a wall.")]
+        public float WallRidePointsPerSecond = 700f;
+        [Tooltip("Minimum seconds against a wall before it counts as a wall ride.")]
+        public float WallRideMinTime = 0.25f;
+        [Tooltip("Longest wall ride before it drops back onto the snow.")]
+        public float WallRideMaxTime = 2f;
+
+        [Header("IGNITE super state (D9.8)")]
+        [Tooltip("Seconds of unlimited boost after landing a rider's full uber set.")]
+        public float SuperStateDuration = 8f;
+        [Tooltip("Extra top-speed multiplier while the super state runs (1.1 = +10%).")]
+        public float SuperStateTopSpeed = 1.1f;
+
         [Header("Wipeout")]
         [Tooltip("Seconds of tumble before the rider recovers.")]
         public float WipeoutDuration = 1.6f;
@@ -147,6 +203,14 @@ namespace Snowbound
         public float IgniteAuraBailChance = 0.5f;
         [Tooltip("Seconds before the aura can knock the same rider again.")]
         public float IgniteAuraCooldown = 1f;
+
+        [Header("Rival personality (D9.11)")]
+        [Tooltip("Top-speed bonus a rival gains while well behind the player (rubber band).")]
+        public float RubberBandCatchUp = 0.06f;
+        [Tooltip("Top-speed penalty a rival carries while well ahead of the player.")]
+        public float RubberBandDrop = 0.04f;
+        [Tooltip("Course-distance gap (m) over which the rubber band reaches full strength.")]
+        public float RubberBandRange = 250f;
 
         [Header("Game modes (GDD §5, DECISIONS D4.2-D4.5)")]
         [Tooltip("Race: seconds a missed checkpoint costs (fade out, reset to the gate, fade in).")]

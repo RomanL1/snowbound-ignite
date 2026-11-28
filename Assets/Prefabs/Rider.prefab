@@ -426,12 +426,12 @@ MonoBehaviour:
   BoostAccel: 18
   TurnRateLow: 150
   TurnRateHigh: 80
-  OllieSpeed: 8
+  OllieSpeed: 8.5
   SweetSpotTime: 0.66
   SweetSpotWidth: 0.06
-  HeldMultiplier: 1.5
-  PeakMultiplier: 3.3
-  AirGravity: 24
+  HeldMultiplier: 1.8
+  PeakMultiplier: 4.4
+  AirGravity: 14
   SpinRate: 540
   FlipRate: 480
   SpinAccel: 3000

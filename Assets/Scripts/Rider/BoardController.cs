@@ -15,6 +15,7 @@ namespace Snowbound
         public float TiltError;     // deg between board up and ground normal at touchdown
         public float YawError;      // deg between board and travel direction (fakie-aware)
         public SurfaceType Surface;
+        public bool Perfect;        // textbook touchdown: tight tilt/yaw window after a real air (D9.3)
     }
 
     /// <summary>
@@ -57,20 +58,30 @@ namespace Snowbound
         public float TurnRateHigh = 80f;
 
         [Header("Jump")]
-        [Tooltip("Pop speed of an uncharged tap (multiplier 1). Jump height scales linearly with the charge multiplier.")]
-        public float OllieSpeed = 8f;
+        [Tooltip("Legacy fallback pop speed; RiderTuning.OllieSpeed is the live value (D9.2).")]
+        public float OllieSpeed = 8.5f;
         [Tooltip("Hold time (s) of the perfect release. Rider is fully crouched here.")]
         public float SweetSpotTime = 0.66f;
         [Tooltip("Width (s) of the perfect-release peak. Smaller = harder to nail the peak multiplier.")]
         public float SweetSpotWidth = 0.06f;
-        [Tooltip("Multiplier reached by a plain hold up to the sweet spot, and the cap when held past it.")]
-        public float HeldMultiplier = 1.5f;
-        [Tooltip("Multiplier for a release exactly on the sweet spot. 3.3 gives the GDD's 14.5 m/s full-charge pop.")]
-        public float PeakMultiplier = 3.3f;
+        [Tooltip("Legacy fallback; RiderTuning.HeldPopMultiplier is the live value.")]
+        public float HeldMultiplier = 1.8f;
+        [Tooltip("Legacy fallback; RiderTuning.PeakPopMultiplier is the live value.")]
+        public float PeakMultiplier = 4.4f;
 
         [Header("Air")]
-        [Tooltip("Gravity while airborne (GDD 24 m/s²).")]
-        public float AirGravity = 24f;
+        [Tooltip("Legacy fallback; RiderTuning.AirGravity is the live value (D9.2).")]
+        public float AirGravity = 14f;
+        /// <summary>Live air gravity from <see cref="RiderTuning"/> (D9.2).</summary>
+        public float AirGravityNow => T.AirGravity;
+        /// <summary>Live Perfect Pop multiplier (HUD compares against it).</summary>
+        public float PeakMultiplierNow => T.PeakPopMultiplier;
+        /// <summary>Live held-pop multiplier.</summary>
+        public float HeldMultiplierNow => T.HeldPopMultiplier;
+        /// <summary>Kicker size of the last launch ('S' / 'M' / 'L', ' ' for a plain ollie).</summary>
+        public char LastLaunchKickerSize { get; private set; } = ' ';
+        /// <summary>Current spin/flip rate ramp from holding the stick (1 = none, D9.2).</summary>
+        public float AirRateRamp => _airRateRamp;
         [Tooltip("Base spin rate (deg/s) of an uncharged pop. Scales with sqrt of the charge multiplier.")]
         public float SpinRate = 540f;
         [Tooltip("Base flip rate (deg/s) of an uncharged pop. Scales with sqrt of the charge multiplier.")]
@@ -112,6 +123,8 @@ namespace Snowbound
         public event Action OnGrindEnd;
         public event Action OnBail;
         public event Action<Vector3> OnHit;
+        /// <summary>Seconds ridden along a wall when the wall ride ends (D9.6).</summary>
+        public event Action<float> OnWallRideEnd;
         public event Action<float> OnPop;           // charge multiplier of a released jump
 
         // ---- read-only state ----
@@ -135,6 +148,9 @@ namespace Snowbound
         public float AirMultiplier { get; private set; } = 1f;
         public bool IsTucking { get; private set; }
         public bool IsBraking { get; private set; }
+        /// <summary>D9.6: riding along a wall keeps the combo alive and scores.</summary>
+        public bool IsWallRiding { get; private set; }
+        public float WallRideTime { get; private set; }
         public bool IsBoardslide { get; private set; }
         public bool ControlEnabled { get; set; } = true;
         public bool IsFrozen { get; private set; }
@@ -163,7 +179,8 @@ namespace Snowbound
         Vector3 _kinematicVelocity;
         float _lastGroundSpeed;
         float _groundIgnore, _railCooldown, _stagger, _wipeoutTimer;
-        float _spinVel, _flipVel, _chargeTime;
+        float _spinVel, _flipVel, _chargeTime, _spinHold, _flipHold, _airRateRamp = 1f;
+        float _wallRideTime, _wallRideCooldown;
         bool _prevJumpHeld, _hardImpact;
         Rail _rail;
         float _railS, _railSign, _grindSpeed;
@@ -293,6 +310,7 @@ namespace Snowbound
                 fwd = -fwd;
             }
             Vector3 right = Vector3.Cross(n, fwd);
+            TickWallRide(input, right, dt);
 
             // Edge grip converts lateral slide into forward speed.
             float fwdSpeed = Vector3.Dot(v, fwd);
@@ -342,10 +360,46 @@ namespace Snowbound
             }
         }
 
+        /// <summary>
+        /// D9.6 wall ride: press into a wall while carrying speed and the board holds the wall for up to
+        /// <see cref="RiderTuning.WallRideMaxTime"/> seconds. It scores on release and keeps the combo alive.
+        /// </summary>
+        void TickWallRide(RiderInputState input, Vector3 right, float dt)
+        {
+            _wallRideCooldown -= dt;
+            if (Speed < 8f || Mathf.Abs(input.Move.x) < 0.2f || _wallRideCooldown > 0f)
+            {
+                EndWallRide();
+                return;
+            }
+            Vector3 side = input.Move.x > 0f ? right : -right;
+            bool wall = Physics.SphereCast(_rb.position, 0.35f, side, out var hit, 1.3f, GroundMask, QueryTriggerInteraction.Ignore)
+                        && Mathf.Abs(hit.normal.y) < 0.45f;
+            if (!wall) { EndWallRide(); return; }
+            _wallRideTime += dt;
+            WallRideTime = _wallRideTime;
+            if (_wallRideTime >= T.WallRideMinTime) IsWallRiding = true;
+            if (_wallRideTime >= T.WallRideMaxTime) EndWallRide();
+        }
+
+        void EndWallRide()
+        {
+            if (_wallRideTime <= 0f) { IsWallRiding = false; WallRideTime = 0f; return; }
+            float held = Mathf.Min(_wallRideTime, T.WallRideMaxTime);
+            bool scored = IsWallRiding;
+            _wallRideTime = 0f;
+            WallRideTime = 0f;
+            IsWallRiding = false;
+            _wallRideCooldown = 0.45f;
+            if (scored) OnWallRideEnd?.Invoke(held);
+        }
+
         float SpeedCap(bool boosting)
         {
             bool ignite = Boost != null && Boost.IgniteActive;
-            // IGNITE raises the boost cap only: without Boost held an ignited rider rides at cruise cap (D3.18).
+            bool super = Boost != null && Boost.SuperActive;
+            // IGNITE and the D9.8 super state raise the boost cap only: without Boost held the rider rides at cruise cap.
+            if (boosting && super) return MaxIgniteSpeed * T.SuperStateTopSpeed;
             return boosting ? (ignite ? MaxIgniteSpeed : MaxBoostSpeed) : MaxSpeed;
         }
 
@@ -357,9 +411,9 @@ namespace Snowbound
         }
 
         /// <summary>
-        /// Charge curve: a smooth rise from 1 to <see cref="HeldMultiplier"/> at the sweet spot, plus a narrow Gaussian
-        /// peak on top of it reaching <see cref="PeakMultiplier"/> exactly at the sweet spot. Holding past it falls back
-        /// to <see cref="HeldMultiplier"/>, so charging early and waiting never beats timing the release.
+        /// Charge curve: a smooth rise from 1 to <see cref="HeldMultiplierNow"/> at the sweet spot, plus a narrow Gaussian
+        /// peak on top of it reaching <see cref="PeakMultiplierNow"/> exactly at the sweet spot. Holding past it falls back
+        /// to <see cref="HeldMultiplierNow"/>, so charging early and waiting never beats timing the release.
         /// </summary>
         public float ChargeMultiplierAt(float t)
         {
@@ -367,8 +421,8 @@ namespace Snowbound
             float rise = Mathf.SmoothStep(0f, 1f, SweetSpotTime > 0f ? t / SweetSpotTime : 1f);
             // Edging stat widens the Perfect Pop window (ollie stability).
             float d = (t - SweetSpotTime) / Mathf.Max(1e-3f, SweetSpotWidth * Stats.Edging);
-            float peak = (PeakMultiplier - HeldMultiplier) * Mathf.Exp(-d * d);
-            return 1f + (HeldMultiplier - 1f) * rise + peak;
+            float peak = (T.PeakPopMultiplier - T.HeldPopMultiplier) * Mathf.Exp(-d * d);
+            return 1f + (T.HeldPopMultiplier - 1f) * rise + peak;
         }
 
         float ReleaseCharge()
@@ -380,7 +434,7 @@ namespace Snowbound
         }
 
         /// <summary>Pop speed for a multiplier. Height ~ v^2, so v scales with sqrt to make height scale linearly.</summary>
-        float PopSpeed(float mul) => OllieSpeed * Mathf.Sqrt(mul);
+        float PopSpeed(float mul) => T.OllieSpeed * Mathf.Sqrt(mul);
 
         // ------------------------------------------------------------------ air
         void EnterAir(bool jumped, float trickMul = 1f)
@@ -392,20 +446,54 @@ namespace Snowbound
             AirYaw = 0f;
             AirPitch = 0f;
             _spinVel = _flipVel = 0f;
+            _spinHold = _flipHold = 0f;
+            _airRateRamp = 1f;
             _assist = 0f;
             IsTucking = IsBraking = false;
             _groundIgnore = jumped ? 0.2f : 0.1f;
             Vector3 v = _rb.linearVelocity;
             _airHeading = Flat(v.sqrMagnitude > 1f ? v : _heading, _heading);
             _takeoffTilt = Quaternion.Inverse(Quaternion.LookRotation(_airHeading, Vector3.up)) * _rb.rotation;
+            LastLaunchKickerSize = ' ';
+            if (!jumped) ApplyKickerLaunch();
             OnTakeoff?.Invoke();
+        }
+
+        /// <summary>
+        /// D9.2 air fantasy: leaving a kicker lip without an ollie adds a small upward kick, so the big L ramps carry
+        /// 3–6 s of hang time even at the lower gravity. Records the ramp size for the airtime check.
+        /// </summary>
+        void ApplyKickerLaunch()
+        {
+            var course = CourseInfo.Instance;
+            if (course == null || course.KickerLipsZ == null) return;
+            float z = course.Progress(_rb.position);
+            for (int i = 0; i < course.KickerLipsZ.Length; i++)
+            {
+                if (Mathf.Abs(z - course.KickerLipsZ[i]) > T.KickerLaunchWindow) continue;
+                LastLaunchKickerSize = i < course.KickerSizesZ.Length ? course.KickerSizesZ[i] : 'M';
+                float up = Vector3.Dot(_rb.linearVelocity, course.UpAt(z));
+                float boost = LastLaunchKickerSize == 'L' ? T.KickerLaunchBoostL : T.KickerLaunchBoost;
+                if (up > 2f)
+                {
+                    _rb.linearVelocity += course.UpAt(z) * up * (boost - 1f);
+                    // A slow entry must still clear the L landing; arcade air is the point.
+                    if (LastLaunchKickerSize == 'L')
+                    {
+                        float now = Vector3.Dot(_rb.linearVelocity, course.UpAt(z));
+                        if (now < T.KickerMinLaunchL)
+                            _rb.linearVelocity += course.UpAt(z) * (T.KickerMinLaunchL - now);
+                    }
+                }
+                return;
+            }
         }
 
         void TickAir(RiderInputState input, float dt)
         {
             AirTime += dt;
             Vector3 v = _rb.linearVelocity;
-            v += Vector3.down * AirGravity * dt;
+            v += Vector3.down * T.AirGravity * dt;
             // Air boost: a gentle push, but never past the boost/IGNITE top speed (gravity can still add more).
             if (Boost != null && Boost.IsBoosting && v.magnitude < SpeedCap(true)) v += _airHeading * (BoostAccelNow * 0.25f) * dt;
             // A touch of air steering keeps lines correctable.
@@ -413,17 +501,25 @@ namespace Snowbound
             _rb.linearVelocity = v;
 
             // Spin (yaw) — magnetised to the nearest 180 when released.
-            // Charged pops spin and flip faster, by sqrt of the multiplier like the pop speed (×3.3 peak → ~×1.8 rate).
-            // Trick stat scales the base rates (GDD §1.3).
+            // Charged pops spin and flip faster, by sqrt of the multiplier like the pop speed.
+            // Trick stat scales the base rates (GDD §1.3). D9.2: holding a direction ramps the rate up the longer it is
+            // held, so a committed spin accelerates instead of running at one flat speed.
             float rateMul = Mathf.Sqrt(Mathf.Max(1f, AirMultiplier)) * Stats.Trick;
-            float spinRate = SpinRate * rateMul, flipRate = FlipRate * rateMul, accel = SpinAccel * rateMul;
-            if (Mathf.Abs(input.Move.x) > 0.25f)
+            bool spinHeld = Mathf.Abs(input.Move.x) > 0.25f;
+            bool flipHeld = Mathf.Abs(input.Move.y) > 0.5f;
+            _spinHold = spinHeld ? _spinHold + dt : 0f;
+            _flipHold = flipHeld ? _flipHold + dt : 0f;
+            float spinRamp = 1f + Mathf.Clamp((_spinHold - T.AirRateRampDelay) * T.AirRateRampPerSecond, 0f, T.AirRateRampMax);
+            float flipRamp = 1f + Mathf.Clamp((_flipHold - T.AirRateRampDelay) * T.AirRateRampPerSecond, 0f, T.AirRateRampMax);
+            _airRateRamp = Mathf.Max(spinRamp, flipRamp);
+            float spinRate = SpinRate * rateMul * spinRamp, flipRate = FlipRate * rateMul * flipRamp, accel = SpinAccel * rateMul;
+            if (spinHeld)
                 _spinVel = Mathf.MoveTowards(_spinVel, input.Move.x * spinRate, accel * dt);
             else
                 _spinVel = Mathf.MoveTowards(_spinVel, Mathf.Clamp((Mathf.Round(AirYaw / 180f) * 180f - AirYaw) * 8f, -spinRate, spinRate), accel * dt);
 
             // Flip (pitch) — magnetised to the nearest 360 when released.
-            if (Mathf.Abs(input.Move.y) > 0.5f)
+            if (flipHeld)
                 _flipVel = Mathf.MoveTowards(_flipVel, input.Move.y * flipRate, accel * dt);
             else
                 _flipVel = Mathf.MoveTowards(_flipVel, Mathf.Clamp((Mathf.Round(AirPitch / 360f) * 360f - AirPitch) * 8f, -flipRate, flipRate), accel * dt);
@@ -466,7 +562,11 @@ namespace Snowbound
             {
                 Clean = clean, Fakie = fakie, AirTime = AirTime, SpinDegrees = AirYaw, FlipDegrees = AirPitch,
                 TiltError = tiltErr, YawError = yawErr, Surface = surface,
+                Perfect = IsPerfectLanding(clean, tiltErr, yawErr, AirTime, T),
             };
+            if (clean && AirTime > 0.3f)
+                Debug.Log($"[Snowbound] clean land tilt={tiltErr:0.0} yaw={yawErr:0.0} air={AirTime:0.00} " +
+                          $"limits tilt<={T.PerfectLandingTilt:0.0} yaw<={T.PerfectLandingYaw:0.0} air>={T.PerfectLandingMinAir:0.00} perfect={info.Perfect}");
 
             _groundNormal = hit.normal;
             Surface = surface;
@@ -490,6 +590,17 @@ namespace Snowbound
         /// ground normal. Yaw (straight, sideways or fakie) never bails; <paramref name="yawError"/> only scales the
         /// speed lost on touchdown.
         /// </summary>
+        /// <summary>
+        /// D9.3: a clean touchdown with a tight tilt/yaw window after at least <see cref="RiderTuning.PerfectLandingMinAir"/>
+        /// seconds of air. Pure so the harness can exercise the edges.
+        /// </summary>
+        public static bool IsPerfectLanding(bool clean, float tiltError, float yawError, float airTime, RiderTuning tuning)
+        {
+            if (!clean || tuning == null) return false;
+            return tiltError <= tuning.PerfectLandingTilt && yawError <= tuning.PerfectLandingYaw
+                   && airTime >= tuning.PerfectLandingMinAir;
+        }
+
         public bool EvaluateLanding(Quaternion boardRot, Vector3 groundNormal, Vector3 velocity,
             out float tiltError, out float yawError, out bool fakie)
         {
