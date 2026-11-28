@@ -45,6 +45,10 @@ namespace Snowbound.EditorTools
                 else if (name == AudioMix.FoleyGroup) foley = group;
             }
 
+            // D9.13: a child group for the procedural lead/pulse layers. Music volume and the Air low-pass still own it.
+            var musicLead = Call(mixer, "CreateNewGroup", AudioMix.MusicLeadGroup, false);
+            Call(mixer, "AddChildToParent", musicLead, music);
+
             var lowpass = Activator.CreateInstance(Type("AudioMixerEffectController"), "Lowpass Simple");
             Call(music, "InsertEffect", lowpass, 1); // after the group's Attenuation
             AssetDatabase.AddObjectToAsset((Object)lowpass, (Object)mixer);
@@ -62,6 +66,7 @@ namespace Snowbound.EditorTools
 
             Expose(mixer, master, AudioMix.MasterParam);
             Expose(mixer, music, AudioMix.MusicParam);
+            Expose(mixer, musicLead, AudioMix.MusicLeadParam);
             Expose(mixer, sfx, AudioMix.SfxParam);
             Expose(mixer, wind, AudioMix.WindParam);
             Expose(mixer, foley, AudioMix.FoleyParam);
@@ -95,8 +100,16 @@ namespace Snowbound.EditorTools
         {
             var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>(AssetPath);
             if (mixer == null) throw new Exception($"[MIXER] {AssetPath} did not import");
+            // FindMatchingGroups does partial path matching: "Master/Music" also matches "Master/Music/MusicLead",
+            // so require at least one exact group name instead of exactly one match.
             foreach (var g in AudioMix.Groups)
-                if (mixer.FindMatchingGroups("Master/" + g).Length != 1) throw new Exception($"[MIXER] group {g} missing");
+                if (!System.Array.Exists(mixer.FindMatchingGroups("Master/" + g), m => m.name == g))
+                    throw new Exception($"[MIXER] group {g} missing");
+            if (!System.Array.Exists(mixer.FindMatchingGroups("Master/" + AudioMix.MusicGroup + "/" + AudioMix.MusicLeadGroup),
+                    m => m.name == AudioMix.MusicLeadGroup))
+                throw new Exception($"[MIXER] group {AudioMix.MusicLeadGroup} missing");
+            if (!mixer.GetFloat(AudioMix.MusicLeadParam, out _))
+                throw new Exception($"[MIXER] parameter {AudioMix.MusicLeadParam} missing");
             if (mixer.FindSnapshot(AudioMix.GroundSnapshot) == null || mixer.FindSnapshot(AudioMix.AirSnapshot) == null)
                 throw new Exception("[MIXER] snapshots missing");
             Debug.Log($"[MIXER] built {AssetPath}: groups {string.Join(", ", AudioMix.Groups)}; snapshots " +

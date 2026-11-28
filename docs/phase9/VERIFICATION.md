@@ -16,3 +16,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.10 Set pieces: per-mountain chasm/collapse/ring pieces with their own camera and props; `course` PASS + TrackPreview.
 - D9.11 Rival personality: per-rider barks, all-rival rubber band, AI tricks and carried grudges; `rivalry` PASS.
 - D9.12 Announcer: original event-driven lines for air/combos/bails/ubers/position/photo finish + sting; `announcer` PASS.
+- D9.13 Reactive music: procedural lead/pulse layers, air duck and landing surge on a MusicLead bus; `musicstate` PASS.

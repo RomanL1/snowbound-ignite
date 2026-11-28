@@ -12,9 +12,11 @@ namespace Snowbound
     {
         public const string ResourceName = "GameMixer";
         public const string MusicGroup = "Music", SfxGroup = "SFX", WindGroup = "Wind", FoleyGroup = "Foley";
+        /// <summary>D9.13 child of Music for the procedural lead/pulse layers; the Music slider still owns it.</summary>
+        public const string MusicLeadGroup = "MusicLead";
         public static readonly string[] Groups = { MusicGroup, SfxGroup, WindGroup, FoleyGroup };
         public const string GroundSnapshot = "Ground", AirSnapshot = "Air";
-        public const string MasterParam = "MasterVolume", MusicParam = "MusicVolume",
+        public const string MasterParam = "MasterVolume", MusicParam = "MusicVolume", MusicLeadParam = "MusicLeadVolume",
             SfxParam = "SfxVolume", WindParam = "WindVolume", FoleyParam = "FoleyVolume";
         /// <summary>The exposed volume parameter for a mixer group (D6.2, Phase 8 settings).</summary>
         public static string ParamFor(string group) => group == MusicGroup ? MusicParam
