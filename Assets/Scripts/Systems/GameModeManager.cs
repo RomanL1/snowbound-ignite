@@ -57,6 +57,9 @@ namespace Snowbound
         /// <summary>Race: a rider passed (true) or missed (false) checkpoint <c>index</c>.</summary>
         public event Action<RivalSystem, int, bool> OnGate;
 
+        /// <summary>Shows a HUD callout (set pieces, announcer) through the normal message path.</summary>
+        public void ShowMessage(string text, float duration) => OnMessage?.Invoke(text, duration);
+
         /// <summary>Race: checkpoints the player has passed, out of <see cref="GateCount"/>.</summary>
         public int PlayerGatesPassed => _gates.TryGetValue(Player, out var g) ? g.Next : 0;
         public int GateCount => Layout != null && ActiveRules == GameMode.Race ? Layout.Gates.Length : 0;

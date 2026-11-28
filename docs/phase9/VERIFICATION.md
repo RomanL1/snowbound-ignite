@@ -18,3 +18,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.12 Announcer: original event-driven lines for air/combos/bails/ubers/position/photo finish + sting; `announcer` PASS.
 - D9.13 Reactive music: procedural lead/pulse layers, air duck and landing surge on a MusicLead bus; `musicstate` PASS.
 - D9.14 HUD punch: ticker/boost/letter pop scales; colourblind palettes retained; extended `presentation` PASS.
+- D9.15 Replay: best trick recorded in a fixed ring and replayed at 0.35× with a ghost; `replay` PASS.
