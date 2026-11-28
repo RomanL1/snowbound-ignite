@@ -88,6 +88,16 @@ MonoBehaviour:
     HalfWidth: 5
     AiSkill: 0.65
     Surface: 2
+    Kind: Tunnel
+  - Name: Fence Break
+    Z0: 565
+    Z1: 610
+    Merge: 22
+    X: 16
+    HalfWidth: 4.5
+    AiSkill: 0.55
+    Surface: 2
+    Kind: Fence
   From: -60
   To: 2050
   Step: 2

@@ -173,10 +173,42 @@ namespace Snowbound
         void BuildShortcut(CourseInfo course, CourseShape.Shortcut s, Material ice, Material rock, Material glow)
         {
             if (s.HalfWidth <= 0f || s.Z1 <= s.Z0) return;
-            Spawn($"{s.Name}_Lane", LaneRibbon(course, s), ice, true, s.Surface);
+            string kind = string.IsNullOrEmpty(s.Kind) ? "Tunnel" : s.Kind;
+            // D9.9: a fence route is an open breakable line; a rail chain is an open line through existing rails.
+            Spawn($"{s.Name}_Lane", LaneRibbon(course, s), kind == "Tunnel" ? ice : SnowMaterial, true, s.Surface);
+            if (kind == "Fence")
+            {
+                BuildFence(course, s, glow);
+                TunnelArches(course, s, glow, glow);
+                return;
+            }
+            if (kind == "RailChain")
+            {
+                TunnelArches(course, s, glow, glow);
+                return;
+            }
             Spawn($"{s.Name}_Tunnel", TunnelShell(course, s), rock, false, null);
             TunnelWalls(course, s);
             TunnelArches(course, s, rock, glow);
+        }
+
+        /// <summary>Breakable fence across the entry of a D9.9 fence route.</summary>
+        void BuildFence(CourseInfo course, CourseShape.Shortcut s, Material glow)
+        {
+            float z = s.Z0 + 1f;
+            CourseShape.Lane(s, z, out float x, out float hw);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = $"{s.Name}_Fence";
+            go.hideFlags = HideFlags.DontSave;
+            go.transform.SetParent(transform, false);
+            go.transform.SetPositionAndRotation(course.ToWorld(new Vector3(x, 1.2f, z)), course.RotationAt(z));
+            go.transform.localScale = new Vector3(hw * 2f, 2.4f, 0.28f);
+            var mr = go.GetComponent<MeshRenderer>();
+            if (glow != null) mr.sharedMaterial = glow;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            go.AddComponent<BreakableFence>();
+            Debug.Log($"[Snowbound] fence built {s.Name} at local ({x:0.0},{z:0.0})");
+            _owned.Add(go);
         }
 
         /// <summary>Narrow ice ribbon that leaves the main line, runs through the tunnel and merges back.</summary>

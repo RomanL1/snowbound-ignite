@@ -43,6 +43,8 @@ namespace Snowbound
             [Tooltip("Half the lane width at the core (m).")] public float HalfWidth;
             [Range(0f, 1f)] public float AiSkill;
             public SurfaceType Surface;
+            [Tooltip("D9.9 route kind: Tunnel, Fence or RailChain. Empty = Tunnel.")]
+            public string Kind;
         }
 
         public Node[] Nodes = { new Node { Z = 0f, Yaw = 0f, Pitch = 14f, Bank = 0f, HalfWidth = 45f } };
@@ -152,6 +154,18 @@ namespace Snowbound
         }
 
         /// <summary>Lane target for a rider with this skill: the first shortcut it is willing to take at z.</summary>
+        /// <summary>D9.9: lane for a specific route index (harness route traversal, AI route choice).</summary>
+        public bool TryRouteLane(float z, int index, out float x, out float halfWidth)
+        {
+            if (Shortcuts == null || index < 0 || index >= Shortcuts.Length)
+            {
+                x = 0f;
+                halfWidth = 0f;
+                return false;
+            }
+            return Lane(Shortcuts[index], z, out x, out halfWidth);
+        }
+
         public bool TryShortcutLane(float z, float skill, out float x, out float halfWidth)
         {
             if (Shortcuts == null)

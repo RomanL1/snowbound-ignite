@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CrevasseCourse
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
   Gates:
-  - Z: 240
+  - Z: 269
     X: 6.5
     Width: 40
   - Z: 475
@@ -35,7 +35,7 @@ MonoBehaviour:
     X: 3
     Width: 40
   Rings:
-  - Z: 132
+  - Z: 162
     X: -4
     Height: 13
     Radius: 3.5

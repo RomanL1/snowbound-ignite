@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: IceShelfCourse
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
   Gates:
-  - Z: 274
+  - Z: 284
     X: 4
     Width: 40
   - Z: 525
@@ -25,11 +25,11 @@ MonoBehaviour:
   - Z: 956
     X: 0
     Width: 40
-  - Z: 1083
+  - Z: 1207
     X: 5.5
     Width: 40
   Rings:
-  - Z: 162
+  - Z: 182
     X: -6
     Height: 13
     Radius: 3.5
@@ -54,7 +54,7 @@ MonoBehaviour:
     Height: 13
     Radius: 3.5
     Multiplier: 2
-  - Z: 1330
+  - Z: 1340
     X: 4
     Height: 17.5
     Radius: 1.75
@@ -69,7 +69,7 @@ MonoBehaviour:
     Height: 6.5
     Radius: 2.5
     Multiplier: 3
-  - Z: 1306
+  - Z: 1356
     X: -12
     Height: 6.5
     Radius: 3.5
@@ -81,14 +81,14 @@ MonoBehaviour:
   - Z: 880
     X: 14
     Height: 2.8000002
-  - Z: 1260
+  - Z: 1310
     X: -12
     Height: 2.6
   - Z: 450
     X: 29
     Height: 1.5
   - Z: 750
-    X: -26.367188
+    X: -26.851852
     Height: 1.5
   - Z: 1050
     X: 25

@@ -67,7 +67,25 @@ MonoBehaviour:
     Z1: 1115
   - Z0: 1245
     Z1: 1615
-  Shortcuts: []
+  Shortcuts:
+  - Name: Fence Break
+    Z0: 565
+    Z1: 610
+    Merge: 22
+    X: -16
+    HalfWidth: 4.5
+    AiSkill: 0.55
+    Surface: 2
+    Kind: Fence
+  - Name: Rail Chain
+    Z0: 967
+    Z1: 1033
+    Merge: 10
+    X: 15
+    HalfWidth: 5
+    AiSkill: 0.35
+    Surface: 2
+    Kind: RailChain
   From: -60
   To: 2020
   Step: 2

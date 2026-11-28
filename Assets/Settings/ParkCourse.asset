@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ParkCourse
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
   Gates:
-  - Z: 310
+  - Z: 315
     X: -3
     Width: 40
   - Z: 380

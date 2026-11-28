@@ -21,8 +21,16 @@ namespace Snowbound
         public RivalSystem Target { get; private set; }
         public GrudgeTier TargetTier { get; private set; }
 
-        static readonly string[] AnnoyedLines = { "Watch your line!", "That rail's mine.", "Nice try.", "Move over!" };
-        static readonly string[] NemesisLines = { "You're going down!", "Remember me?", "Payback time.", "Not this time!" };
+        /// <summary>D9.11: catch-up/drop-off rubber band from the course-distance gap (+ = player ahead).</summary>
+        public static float RubberBandFor(float playerAhead, RiderTuning t)
+        {
+            float range = Mathf.Max(1f, t.RubberBandRange);
+            if (playerAhead < -40f)
+                return 1f + t.RubberBandCatchUp * Mathf.Clamp01((-playerAhead - 40f) / range);
+            if (playerAhead > 60f)
+                return 1f - t.RubberBandDrop * Mathf.Clamp01((playerAhead - 60f) / range);
+            return 1f;
+        }
 
         const float StraightClearance = 30f;   // no kicker lip this far ahead = a straightaway
         const float TauntRange = 30f;
@@ -65,18 +73,17 @@ namespace Snowbound
             foreach (float lip in course.KickerLipsZ)
                 if (lip > local.z) nextLip = Mathf.Min(nextLip, lip - local.z);
 
-            // Grudge behaviour.
-            Board.RubberBand = 1f;
+            // Grudge behaviour and the D9.11 personality pass: every rival gets a gentle catch-up/drop-off band, and a
+            // Nemesis keeps its extra +5% when behind the player. Barks are per rider, not a shared table.
+            Board.RubberBand = RubberBandFor(progressGap, T);
             if (Target != null)
             {
                 bool straight = nextLip > StraightClearance;
                 if (TargetTier == GrudgeTier.Nemesis || straight) targetX = course.ToLocal(Target.transform.position).x;
-                if (TargetTier == GrudgeTier.Nemesis && Target.IsPlayer && progressGap > 0f) Board.RubberBand = 1f + T.NemesisRubberBand;
+                if (TargetTier == GrudgeTier.Nemesis && Target.IsPlayer && progressGap > 0f)
+                    Board.RubberBand *= 1f + T.NemesisRubberBand;
                 if (Random.value < 0.15f * Time.deltaTime && Vector3.Distance(Target.transform.position, transform.position) < TauntRange)
-                {
-                    var lines = TargetTier == GrudgeTier.Nemesis ? NemesisLines : AnnoyedLines;
-                    Self.TrashTalk(Target, lines[Random.Range(0, lines.Length)]);
-                }
+                    Self.TrashTalk(Target, RiderBarks.Line(Self.RiderId, TargetTier));
             }
             DecideShove(ref s, T);
 
@@ -89,8 +96,13 @@ namespace Snowbound
                 targetX = Mathf.Clamp(targetX, -half, half);
                 if (GameModeManager.Instance != null) targetX = GameModeManager.Instance.SteerIntoGate(Self, local.z, targetX);
                 // D7.5: skilled riders take the narrow ice tunnel when one is near; everyone else holds the main line.
-                if (course.TryShortcutLane(local.z, Skill, out float shortcutX, out _) ||
-                    course.TryShortcutLane(look, Skill, out shortcutX, out _))
+                // D9.9: a harness may force a specific alternate route for the per-track routes check.
+                if (AutopilotInputSource.ForcedRoute >= 0 && course.Shape != null &&
+                    (course.Shape.TryRouteLane(local.z, AutopilotInputSource.ForcedRoute, out float rx, out _) ||
+                     course.Shape.TryRouteLane(look, AutopilotInputSource.ForcedRoute, out rx, out _)))
+                    targetX = rx;
+                else if (course.TryShortcutLane(local.z, Skill, out float shortcutX, out _) ||
+                         course.TryShortcutLane(look, Skill, out shortcutX, out _))
                     targetX = shortcutX;
                 float desiredYaw = Mathf.Clamp((targetX - local.x) * 3f, -35f, 35f);
                 float yaw = Mathf.Atan2(headingLocal.x, headingLocal.z) * Mathf.Rad2Deg;

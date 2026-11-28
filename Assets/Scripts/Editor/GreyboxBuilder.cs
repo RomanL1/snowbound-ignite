@@ -73,6 +73,7 @@ namespace Snowbound.EditorTools
         {
             public string Name;
             public float Z0, Z1, Merge, X, HalfWidth, Skill;
+            public string Kind;
         }
 
         static readonly TrackSpec[] Tracks =
@@ -537,6 +538,127 @@ namespace Snowbound.EditorTools
             _ => (20f, 12f, 30f),
         };
 
+        /// <summary>
+        /// D9.9: every track carries at least two alternate routes. Authored shortcuts stay tunnels; a breakable-fence
+        /// line is added on the other side of the course, and Showoff tracks also get a rail-chain line through their
+        /// existing rails. Returned specs are the source for the shape, layout gates and validation.
+        /// </summary>
+        static ShortcutSpec[] RouteSpecs(TrackSpec spec)
+        {
+            var list = new List<ShortcutSpec>(spec.Shortcuts);
+            for (int i = 0; i < list.Count; i++)
+                if (string.IsNullOrEmpty(list[i].Kind)) { var s = list[i]; s.Kind = "Tunnel"; list[i] = s; }
+            if (list.Count >= 2) return list.ToArray();
+
+            if (TryRouteGap(spec, list, out float fz, out float fx))
+                list.Add(new ShortcutSpec { Name = "Fence Break", Z0 = fz, Z1 = fz + 45f, Merge = 22f, X = fx,
+                    HalfWidth = 4.5f, Skill = 0.55f, Kind = "Fence" });
+            if (list.Count < 2 && spec.Rails.Length > 0)
+            {
+                foreach (var rail in spec.Rails)
+                {
+                    float z0 = rail.z - rail.length * 0.5f - 8f, z1 = rail.z + rail.length * 0.5f + 8f;
+                    if (z0 <= 80f || z1 >= spec.Finish - 60f || OverlapsRoute(list, z0, z1) || OverlapsKicker(spec, z0, z1))
+                        continue;
+                    list.Add(new ShortcutSpec { Name = "Rail Chain", Z0 = z0, Z1 = z1, Merge = 10f, X = rail.x,
+                        HalfWidth = 5f, Skill = 0.35f, Kind = "RailChain" });
+                    break;
+                }
+            }
+            if (list.Count < 2 && TryRouteGap(spec, list, out fz, out fx))
+                list.Add(new ShortcutSpec { Name = "Second Fence", Z0 = fz, Z1 = fz + 40f, Merge = 20f, X = -fx,
+                    HalfWidth = 4.2f, Skill = 0.5f, Kind = "Fence" });
+            return list.ToArray();
+        }
+
+        static bool OverlapsRoute(List<ShortcutSpec> taken, float z0, float z1)
+        {
+            foreach (var s in taken)
+                if (z0 < s.Z1 + s.Merge && z1 > s.Z0 - s.Merge) return true;
+            return false;
+        }
+
+        static bool OverlapsKicker(TrackSpec spec, float z0, float z1)
+        {
+            foreach (var k in spec.Kickers)
+            {
+                float lip = k.z + KickerSize(k.size).length;
+                if (z0 < lip + 20f && z1 > k.z - 20f) return true;
+            }
+            return false;
+        }
+
+        static bool TryRouteGap(TrackSpec spec, List<ShortcutSpec> taken, out float z0, out float x)
+        {
+            for (float z = 140f; z < spec.Finish - 160f; z += 25f)
+            {
+                float hw = WidthAt(spec, z);
+                float side = taken.Count > 0 && taken[0].X < 0f ? 1f : -1f;
+                x = side * Mathf.Min(16f, Mathf.Max(6f, hw - 9f));
+                if (Mathf.Abs(x) + 4.5f > hw - 3f) continue;
+                bool clear = true;
+                foreach (var k in spec.Kickers)
+                {
+                    float lip = k.z + KickerSize(k.size).length;
+                    if (z - 40f < lip + 10f && z + 70f > k.z - 10f) { clear = false; break; }
+                }
+                if (!clear) continue;
+                foreach (var r in spec.Rails)
+                    if (z - 40f < r.z + r.length * 0.5f && z + 70f > r.z - r.length * 0.5f) { clear = false; break; }
+                if (!clear || OverlapsRoute(taken, z, z + 70f)) continue;
+                z0 = z;
+                return true;
+            }
+            z0 = x = 0f;
+            return false;
+        }
+
+        static float WidthAt(TrackSpec spec, float z)
+        {
+            float zz = 0f, hw = spec.StartHalfWidth;
+            foreach (var seg in spec.Segs)
+            {
+                float end = zz + seg.Len;
+                if (z <= end)
+                    return seg.Feature ? hw : Mathf.Lerp(hw, seg.HalfWidth, Mathf.SmoothStep(0f, 1f, (z - zz) / seg.Len));
+                if (!seg.Feature) hw = seg.HalfWidth;
+                zz = end;
+            }
+            return hw;
+        }
+
+        /// <summary>
+        /// D9.9: refresh every layout's gates/rings/snowflakes from the current shape routes without rebuilding the
+        /// scenes. Existing Showoff thresholds and other authored layout fields are kept.
+        /// </summary>
+        [MenuItem("Snowbound/Regenerate Course Layouts")]
+        public static void RegenerateLayouts()
+        {
+            foreach (var spec in Tracks)
+            {
+                var shape = AssetDatabase.LoadAssetAtPath<CourseShape>($"{ShapeDir}/{spec.Scene}.asset");
+                if (shape == null) { Debug.LogWarning($"[Snowbound] no shape for {spec.Scene}"); continue; }
+                var go = new GameObject("LayoutProbe");
+                var info = go.AddComponent<CourseInfo>();
+                info.Shape = shape;
+                info.Length = spec.Finish;
+                info.Rebuild();
+                var fresh = GeneratedLayout(spec, info);
+                var old = AssetDatabase.LoadAssetAtPath<CourseLayout>(spec.LayoutPath);
+                if (old != null)
+                {
+                    old.Gates = fresh.Gates;
+                    old.Rings = fresh.Rings;
+                    old.Snowflakes = fresh.Snowflakes;
+                    EditorUtility.SetDirty(old);
+                }
+                else AssetDatabase.CreateAsset(fresh, spec.LayoutPath);
+                Object.DestroyImmediate(go);
+                Debug.Log($"[Snowbound] layout refreshed {spec.LayoutPath}: gates={fresh.Gates.Length} rings={fresh.Rings.Length}");
+            }
+            AssetDatabase.SaveAssets();
+        }
+
         /// <summary>Update GameData's tier → scene links without rebuilding the scenes (used after authoring a mountain).</summary>
         [MenuItem("Snowbound/Sync GameData")]
         public static void SyncOnly()
@@ -717,12 +839,18 @@ namespace Snowbound.EditorTools
 
             // Kickers.
             var lips = new List<float>();
+            var lipSizes = new System.Text.StringBuilder();
             foreach (var k in spec.Kickers)
             {
                 var (w, l, a) = KickerSize(k.size);
                 lips.Add(Kicker(k.name, ct, info, wedge, new Vector3(k.x, 0, k.z), w, l, a));
+                lipSizes.Append(k.size);
             }
             info.KickerLipsZ = lips.ToArray();
+            info.KickerSizesZ = lipSizes.ToString();
+
+            // D9.10: one scripted set piece per mountain.
+            AddSetPiece(spec, ct, info);
 
             // Mode content (D4.2-D4.4): data lives in the layout asset; CourseContent spawns it per mode at runtime.
             var content = course.AddComponent<CourseContent>();
@@ -808,6 +936,74 @@ namespace Snowbound.EditorTools
         }
 
         /// <summary>
+        /// D9.10: Summit and Caldera get a Chasm Jump, Glacier a Chasing Collapse, Neon a Ring Jump. The trigger and
+        /// effect prop live in the scene, so TrackPreview renders them; the camera treatment is runtime only.
+        /// </summary>
+        static void AddSetPiece(TrackSpec spec, Transform courseRoot, CourseInfo info)
+        {
+            string kind = spec.Theme switch
+            {
+                "GlacierCavern" => "ChasingCollapse",
+                "NeonTimberline" => "RingJump",
+                _ => "ChasmJump",
+            };
+            string display = kind switch
+            {
+                "ChasingCollapse" => "AVALANCHE!",
+                "RingJump" => "RING JUMP",
+                _ => "CHASM JUMP",
+            };
+            float z = Mathf.Clamp(spec.Finish * 0.72f, 320f, spec.Finish - 180f);
+            foreach (var k in spec.Kickers)
+            {
+                float lip = k.z + KickerSize(k.size).length;
+                if (z > k.z - 80f && z < lip + 110f) z = lip + 130f;
+            }
+            z = Mathf.Clamp(z, 260f, spec.Finish - 150f);
+            float hw = info.HalfWidthAt(z);
+
+            var go = new GameObject($"SetPiece_{kind}");
+            go.transform.SetParent(courseRoot, false);
+            var dir = go.AddComponent<SetPieceDirector>();
+            dir.Kind = kind;
+            dir.DisplayName = display;
+            dir.Z0 = z;
+            dir.Z1 = z + 90f;
+            dir.Effect = null;
+            if (kind == "ChasingCollapse")
+            {
+                var wall = new GameObject("CollapseWall");
+                wall.transform.SetParent(courseRoot, false);
+                for (int i = -2; i <= 2; i++)
+                    Box($"Collapse{i}", wall.transform, new Vector3(i * hw * 0.42f, 3f, 0f),
+                        new Vector3(hw * 0.46f, 6f, 2.4f), "Snow", collider: false);
+                Place(wall, info, new Vector3(0f, 0f, z));
+                wall.SetActive(false);
+                dir.Effect = wall;
+            }
+            else if (kind == "RingJump")
+            {
+                var ring = MeshObj("SetPiece_Ring", courseRoot, Vector3.zero,
+                    SaveMesh(PropMeshes.Ring(10f), "SetPieceRing"), "Ring5");
+                Place(ring, info, new Vector3(0f, 12f, z + 35f));
+                dir.Effect = ring;
+                var arch = MeshObj("SetPiece_Arch", courseRoot, Vector3.zero,
+                    SaveMesh(PropMeshes.Arch(hw + 4f, 24f, 1.6f), $"SetPieceArch{hw:0}"), "ShortcutGlow");
+                PlaceUpright(arch, info, z + 20f);
+            }
+            else
+            {
+                var arch = MeshObj("SetPiece_Arch", courseRoot, Vector3.zero,
+                    SaveMesh(PropMeshes.Arch(hw + 4f, 26f, 2f), $"SetPieceArch{hw:0}"), "ShortcutGlow");
+                PlaceUpright(arch, info, z + 30f);
+                dir.Effect = arch;
+                // A dark visual band reads as the chasm; the slab underneath stays continuous.
+                var gap = Box("SetPiece_Chasm", courseRoot, Vector3.zero, new Vector3(hw * 2f, 0.05f, 16f), "Rock", collider: false);
+                Place(gap, info, new Vector3(0f, 0.04f, z + 55f));
+            }
+        }
+
+        /// <summary>
         /// First-time layout for a generated track (same rules as the hand-made greybox one): a 40 m gate between each
         /// pair of kickers, kept 15 m clear of rails; rings at the apex of a good pop (M lip+33 m / 13 m up, L lip+38 m /
         /// 17.5 m up, rails 16 m past the end / 6.5 m up; D4.3); snowflakes over S kickers, rails and the edges.
@@ -834,7 +1030,7 @@ namespace Snowbound.EditorTools
                     break;
                 }
                 // A shortcut owns its lane and merge: move a gate that would sit inside it (D7.5).
-                foreach (var s in spec.Shortcuts)
+                foreach (var s in course.Shape.Shortcuts)
                 {
                     float lo = s.Z0 - s.Merge, hi = s.Z1 + s.Merge;
                     if (z <= lo || z >= hi) continue;
@@ -1210,14 +1406,15 @@ namespace Snowbound.EditorTools
             }
             shape.Nodes = nodes.ToArray();
             shape.FeatureZones = zones.ToArray();
-            shape.Shortcuts = new CourseShape.Shortcut[spec.Shortcuts.Length];
-            for (int i = 0; i < spec.Shortcuts.Length; i++)
+            var routes = RouteSpecs(spec);
+            shape.Shortcuts = new CourseShape.Shortcut[routes.Length];
+            for (int i = 0; i < routes.Length; i++)
             {
-                var s = spec.Shortcuts[i];
+                var s = routes[i];
                 shape.Shortcuts[i] = new CourseShape.Shortcut
                 {
                     Name = s.Name, Z0 = s.Z0, Z1 = s.Z1, Merge = s.Merge, X = s.X, HalfWidth = s.HalfWidth,
-                    AiSkill = s.Skill, Surface = SurfaceType.Ice,
+                    AiSkill = s.Skill, Surface = SurfaceType.Ice, Kind = string.IsNullOrEmpty(s.Kind) ? "Tunnel" : s.Kind,
                 };
             }
             shape.From = -60f;
@@ -1242,7 +1439,7 @@ namespace Snowbound.EditorTools
                 if (p.type == SurfaceType.Ice)
                     for (float z = p.z0; z <= p.z1; z += 2f)
                         if (Mathf.Abs(shape.ValuesAt(z).Bank) > 0.5f) { errors.Add($"{p.name}: ice on a berm"); break; }
-            foreach (var s in spec.Shortcuts)
+            foreach (var s in RouteSpecs(spec))
             {
                 if (s.Z1 <= s.Z0 || s.Merge <= 0f || s.HalfWidth < 3f) errors.Add($"{s.Name}: invalid shortcut range");
                 for (float z = s.Z0; z <= s.Z1; z += 2f)

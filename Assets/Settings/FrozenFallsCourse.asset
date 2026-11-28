@@ -13,19 +13,19 @@ MonoBehaviour:
   m_Name: FrozenFallsCourse
   m_EditorClassIdentifier: Assembly-CSharp::Snowbound.CourseLayout
   Gates:
-  - Z: 340
+  - Z: 355
     X: -4
     Width: 40
   - Z: 424
     X: -7
     Width: 40
-  - Z: 621
+  - Z: 616
     X: 7.5
     Width: 40
-  - Z: 836
+  - Z: 831
     X: -9
     Width: 40
-  - Z: 1054
+  - Z: 1064
     X: -2
     Width: 40
   - Z: 1260
@@ -45,7 +45,7 @@ MonoBehaviour:
     Height: 17.5
     Radius: 1.75
     Multiplier: 5
-  - Z: 810
+  - Z: 800
     X: 0
     Height: 17.5
     Radius: 2.5
@@ -55,7 +55,7 @@ MonoBehaviour:
     Height: 13
     Radius: 2.5
     Multiplier: 3
-  - Z: 1250
+  - Z: 1270
     X: 4
     Height: 17.5
     Radius: 1.75
@@ -75,7 +75,7 @@ MonoBehaviour:
     Height: 6.5
     Radius: 3.5
     Multiplier: 2
-  - Z: 746
+  - Z: 776
     X: 16
     Height: 6.5
     Radius: 2.5
@@ -102,7 +102,7 @@ MonoBehaviour:
   - Z: 300
     X: -18
     Height: 2.6
-  - Z: 700
+  - Z: 730
     X: 16
     Height: 2.8000002
   - Z: 980
