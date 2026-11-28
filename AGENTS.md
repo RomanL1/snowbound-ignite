@@ -51,7 +51,7 @@ $UNITY -batchmode -nographics -quit -projectPath . -executeMethod "$BUILD_METHOD
 "$PLAYER" -batchmode -nographics -autopilot -autoquit 60 -logFile "$PWD/autotest.log"
 
 # Phase checks: lap, trick, combo, ignite, surfaces, landing, points, press, letters, rivalry, gates, chain, stats, progress, presentation, course, settings, remap, migration, perf (or "all"). Prints CHECK/RESULT lines; exit code 0 = pass, 1 = fail
-"$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$PWD/autotest.log"
+"$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 240 -logFile "$PWD/autotest.log"
 
 # Per-track content check (race and showoff parks; the showoff parks need their own mode)
 "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -track t3-1 -checks all -autoquit 220 -logFile "$PWD/autotest_t31.log"

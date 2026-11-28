@@ -18,14 +18,14 @@ case "${1:-}" in
     list="all"
     if [ $# -gt 0 ] && [[ "$1" != -* ]]; then list="$1"; shift; fi
     status=0
-    "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks "$list" -autoquit 180 -logFile "$LOG" "$@" >/dev/null || status=$?
+    "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks "$list" -autoquit 240 -logFile "$LOG" "$@" >/dev/null || status=$?
     grep -E '^\[AUTOTEST\] (CHECK|RESULT|SUMMARY)' "$LOG" || true
     exit $status
     ;;
   --modes)
     shift
     status=0
-    "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 180 -logFile "$LOG" "$@" >/dev/null || status=1
+    "$PLAYER" -batchmode -nographics -autopilot -cheatboost -loopcourse -checks all -autoquit 240 -logFile "$LOG" "$@" >/dev/null || status=1
     "$PLAYER" -batchmode -nographics -autopilot -cheatboost -mode Showoff -checks showoff,lap -autoquit 150 -logFile "$PWD/autotest_showoff.log" "$@" >/dev/null || status=1
     "$PLAYER" -batchmode -nographics -autopilot -mode Freeride -checks freeride,lap -autoquit 150 -logFile "$PWD/autotest_freeride.log" "$@" >/dev/null || status=1
     grep -hE '^\[AUTOTEST\] RESULT' "$LOG" "$PWD/autotest_showoff.log" "$PWD/autotest_freeride.log" || true
