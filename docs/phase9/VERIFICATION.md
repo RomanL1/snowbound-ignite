@@ -9,3 +9,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.3 Perfect landing: 15°/15°/0.4 s window pays +15 boost and a callout; `perfectland` PASS.
 - D9.4 Speed feel: boost FOV kick, shake, edge speed lines, big-air pull-back; reduced motion and camera settings respected; `speedfx` PASS.
 - D9.5 Tweak feed: held tweaked grab feeds points/boost scaled by freshness; `tweak` PASS.
+- D9.6 Ground tricks: wall-ride combo link + manuals keep the chain; `groundchain` PASS.
