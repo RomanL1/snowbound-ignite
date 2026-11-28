@@ -22,8 +22,12 @@ namespace Snowbound
         public float MinSpeedToBoost = 2f;
 
         public bool IsBoosting { get; private set; }
-        public bool IsUberState => IgniteActive || _uberLatched;
+        public bool IsUberState => IgniteActive || SuperActive || _uberLatched;
         public bool IgniteActive { get; private set; }
+        /// <summary>D9.8: timed unlimited-boost state after landing a rider's full uber set.</summary>
+        public bool SuperActive { get; private set; }
+        public float SuperTimer { get; private set; }
+        public float SuperDuration => T.SuperStateDuration;
         /// <summary>Time left before Uber State lapses, 0..1. 1 while IGNITE is active.</summary>
         public float UberTimer01 => IgniteActive ? 1f : _uberLatched ? Mathf.Clamp01(_uberIdle / T.UberIdleTimeout) : 0f;
 
@@ -44,7 +48,13 @@ namespace Snowbound
             bool canBoost = Board == null || (Board.State != RiderState.Wipeout && !Board.IsFrozen);
             IsBoosting = wants && canBoost && Meter > 0.001f;
 
-            if (IgniteActive) Meter = 1f;
+            if (SuperActive)
+            {
+                Meter = 1f;
+                SuperTimer -= Time.fixedDeltaTime;
+                if (SuperTimer <= 0f) SuperActive = false;
+            }
+            else if (IgniteActive) Meter = 1f;
             else if (IsBoosting) Meter = Mathf.Max(0f, Meter - T.BoostDrainPerSecond * Time.fixedDeltaTime);
 
             // Uber latch: a full meter enters it and keeps the idle timer topped up; otherwise the timer runs down.
@@ -100,6 +110,23 @@ namespace Snowbound
             IgniteActive = true;
             Meter = 1f;
             OnIgnite?.Invoke();
+        }
+
+        /// <summary>D9.8: full uber set landed. Timed unlimited boost; IGNITE is a separate, permanent state.</summary>
+        public void ActivateSuper()
+        {
+            if (SuperActive) return;
+            SuperActive = true;
+            SuperTimer = T.SuperStateDuration;
+            Meter = 1f;
+            OnUberStateChanged?.Invoke(true);
+        }
+
+        /// <summary>Harness/result cleanup.</summary>
+        public void EndSuper()
+        {
+            SuperActive = false;
+            SuperTimer = 0f;
         }
     }
 }

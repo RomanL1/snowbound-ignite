@@ -11,3 +11,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.5 Tweak feed: held tweaked grab feeds points/boost scaled by freshness; `tweak` PASS.
 - D9.6 Ground tricks: wall-ride combo link + manuals keep the chain; `groundchain` PASS.
 - D9.7 Uber sets: every rider has 3–4 unique board-off ubers with poses; `uberset` PASS.
+- D9.8 Super state: full uber set starts 8 s unlimited boost with HUD treatment; `superstate` PASS.
