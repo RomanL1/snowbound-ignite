@@ -6,6 +6,11 @@ Instructions for coding agents working in this repo. Architecture lives in `ARCH
 **`DECISIONS.md` overrides the GDD and the roadmap.** Read it before implementing anything the GDD specifies. When you
 settle a GDD/code conflict with the user, record the decision there (and any interpretation you had to make).
 
+**Always keep `features.md` up to date.** It is the complete feature and systems reference extracted from the code.
+Whenever you change gameplay, content, tracks, controls, tuning, UI, audio, settings, progression, networking, build
+tooling, or data assets, update the relevant section in `features.md` in the same change. If code and documentation
+disagree, the code wins and `features.md` must describe what the code actually does.
+
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/):
