@@ -10,3 +10,4 @@ Headless evidence for each `.opencode/todo.md` item. Full run: `scripts/run.sh -
 - D9.4 Speed feel: boost FOV kick, shake, edge speed lines, big-air pull-back; reduced motion and camera settings respected; `speedfx` PASS.
 - D9.5 Tweak feed: held tweaked grab feeds points/boost scaled by freshness; `tweak` PASS.
 - D9.6 Ground tricks: wall-ride combo link + manuals keep the chain; `groundchain` PASS.
+- D9.7 Uber sets: every rider has 3–4 unique board-off ubers with poses; `uberset` PASS.
