@@ -1,5 +1,9 @@
 # Orchestrator Mission Scratchpad
 
+Last verification: PASS — build succeeded; `scripts/run.sh --checks all` RESULT PASS (31/31); all 12 tracks
+`course,routes` PASS; modes and LAN PASS; `scripts/soak.sh 60` SOAK PASS; previews rendered. `.opencode/todo.md`
+has 18/18 checked and `.opencode/verification-checklist.md` has 27/27 checked.
+
 ## Focus
 - Phase 9 arcade-feel rework; all 18 TODO items complete and verified.
 - Status: completed.
