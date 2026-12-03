@@ -49,9 +49,9 @@ namespace Snowbound
         [Tooltip("Pop speed of an uncharged ollie (m/s). Height scales with the square root of the charge multiplier.")]
         public float OllieSpeed = 8.5f;
         [Tooltip("Pop multiplier reached by a held charge at the sweet spot, and the cap when held past it.")]
-        public float HeldPopMultiplier = 1.8f;
+        public float HeldPopMultiplier = 1.4f;
         [Tooltip("Pop multiplier for a release exactly on the sweet spot (Perfect Pop).")]
-        public float PeakPopMultiplier = 4.4f;
+        public float PeakPopMultiplier = 2.2f;
         [Tooltip("Upward velocity multiplier when a rider leaves a kicker lip without an ollie, so L kickers launch big.")]
         public float KickerLaunchBoost = 1.12f;
         [Tooltip("Extra upward kick for an L kicker on top of KickerLaunchBoost (1.3 = 30%).")]
@@ -64,8 +64,8 @@ namespace Snowbound
         public float KickerAirSeconds = 3f;
         [Tooltip("Spin/flip rate ramp added per second while the stick is held in the air.")]
         public float AirRateRampPerSecond = 0.55f;
-        [Tooltip("Cap on the spin/flip ramp multiplier (0.9 = up to +90% rate).")]
-        public float AirRateRampMax = 0.9f;
+        [Tooltip("Cap on the spin/flip ramp multiplier (0.35 = up to +35% rate).")]
+        public float AirRateRampMax = 0.35f;
         [Tooltip("Seconds of held stick before the spin/flip ramp starts.")]
         public float AirRateRampDelay = 0.12f;
 

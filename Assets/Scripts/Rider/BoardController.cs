@@ -65,9 +65,9 @@ namespace Snowbound
         [Tooltip("Width (s) of the perfect-release peak. Smaller = harder to nail the peak multiplier.")]
         public float SweetSpotWidth = 0.06f;
         [Tooltip("Legacy fallback; RiderTuning.HeldPopMultiplier is the live value.")]
-        public float HeldMultiplier = 1.8f;
+        public float HeldMultiplier = 1.4f;
         [Tooltip("Legacy fallback; RiderTuning.PeakPopMultiplier is the live value.")]
-        public float PeakMultiplier = 4.4f;
+        public float PeakMultiplier = 2.2f;
 
         [Header("Air")]
         [Tooltip("Legacy fallback; RiderTuning.AirGravity is the live value (D9.2).")]

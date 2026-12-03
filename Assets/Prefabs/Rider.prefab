@@ -429,8 +429,8 @@ MonoBehaviour:
   OllieSpeed: 8.5
   SweetSpotTime: 0.66
   SweetSpotWidth: 0.06
-  HeldMultiplier: 1.8
-  PeakMultiplier: 4.4
+  HeldMultiplier: 1.4
+  PeakMultiplier: 2.2
   AirGravity: 14
   SpinRate: 540
   FlipRate: 480

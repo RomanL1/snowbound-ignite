@@ -554,6 +554,14 @@ Implementation choices made without an explicit owner call. Change them here if 
   saves migrate to v3; v4 is rejected. `progress` and `migration` carry the fixtures. There is no front-end spending
   UI yet; the API and save data are ready.
 
+## Pop and spin flattening (2026-12-03)
+
+- **D11.1 Pop height.** (Owner, supersedes the pop numbers of D9.2.) The pop was far too strong. Perfect Pop
+  multiplier 4.4 → 2.2 (12.6 m/s, half the height: ~11.4 m → ~5.7 m on flat ground), held pop 1.8 → 1.4.
+- **D11.2 Air rotation speed.** (Owner, supersedes the ramp cap of D9.2.) Spin/flip ramp cap +90% → +35%. With the
+  smaller pop (rate still scales with √multiplier, D1.5) peak spin on a Perfect Pop roughly halves, ~2150 → ~1080°/s.
+  Interpretation: "speed multiplier" meant air rotation speed.
+
 ## Platforms (2026-11-25)
 
 - **Linux build.** (Owner, overrides the GDD's macOS-only target.) macOS stays the primary target; the project also

@@ -19,15 +19,15 @@ MonoBehaviour:
   ReferenceSlopeDeg: 15
   AirGravity: 14
   OllieSpeed: 8.5
-  HeldPopMultiplier: 1.8
-  PeakPopMultiplier: 4.4
+  HeldPopMultiplier: 1.4
+  PeakPopMultiplier: 2.2
   KickerLaunchBoost: 1.12
   KickerLaunchBoostL: 1.3
   KickerLaunchWindow: 16
   KickerMinLaunchL: 26
   KickerAirSeconds: 3
   AirRateRampPerSecond: 0.55
-  AirRateRampMax: 0.9
+  AirRateRampMax: 0.35
   AirRateRampDelay: 0.12
   PerfectLandingTilt: 15
   PerfectLandingYaw: 15

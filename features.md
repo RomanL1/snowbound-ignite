@@ -72,7 +72,7 @@
 | Combo window | **20 s** of grounded riding without a new trick |
 | Max combo multiplier | **×5** |
 | I-G-N-I-T-E letters | **6**, +2% top speed and +35 boost for letters 1–5 |
-| Perfect Pop | **×4.4** charge multiplier, 17.83 m/s pop |
+| Perfect Pop | **×2.2** charge multiplier, 12.61 m/s pop |
 | Perfect Landing | **15° tilt / 15° yaw**, ≥0.4 s air, +15 boost (code value; see §18) |
 | Race checkpoint width | **40 m** |
 | Showoff medals | **100,000 / 200,000 / 400,000** |
@@ -274,19 +274,19 @@ Sticky gravity adds **35 m/s²** along `−groundNormal` while grounded, keeping
 
 - Holding Jump charges. Release uses a smooth charge curve:
   - ×1 at tap,
-  - ×1.8 fully held at the sweet spot (0.66 s),
-  - a narrow Gaussian peak of **×4.4** exactly on the sweet spot (window 0.06 s, widened by Edging),
-  - holding past the sweet spot falls back to ×1.8.
+  - ×1.4 fully held at the sweet spot (0.66 s),
+  - a narrow Gaussian peak of **×2.2** exactly on the sweet spot (window 0.06 s, widened by Edging),
+  - holding past the sweet spot falls back to ×1.4.
 - Pop speed = **8.5 m/s × √multiplier**:
   - tap 8.5 m/s,
-  - held 11.4 m/s,
-  - Perfect Pop **17.83 m/s**.
+  - held 10.1 m/s,
+  - Perfect Pop **12.61 m/s** (about 5.7 m high on flat ground).
 - Kicker lips add an upward kick when leaving without an ollie: **×1.12** normal, **×1.3** on an L kicker, and an L
   launch is floored at **26 m/s** upward so even a slow entry gets 3–6 s of air, within
   16 m of the lip. L-kicker launches are expected to produce at least **3 s** of air.
 - Air spin: base **540°/s** yaw; flip: **480°/s** pitch. Both scale with `√(charge multiplier)` and with the Trick
   stat.
-- Holding a direction ramps the rotation rate: after 0.12 s, **+0.55×/s**, capped at **+90%**.
+- Holding a direction ramps the rotation rate: after 0.12 s, **+0.55×/s**, capped at **+35%**.
 - Spin accelerates at 3,000°/s². Releasing the stick magnetises yaw to the nearest 180° and pitch to the nearest 360°.
 - The takeoff tilt smoothly relaxes to level (`AutoLevelRate` 5).
 - Air steering adds a small lateral push (1.5 m/s² in the heading’s side direction).
