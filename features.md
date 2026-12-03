@@ -496,8 +496,8 @@ The meter is **0..1 internally**, displayed **0–100**.
 
 - One `ShoveHit` is produced by the attacker and resolved by the victim, returning a `ShoveResult`. This is the
   network seam used by LAN.
-- Range box: **2.2 m lateral**, **1.8 m longitudinal**; wrong-side targets are rejected; riders dead ahead/behind
-  count for either side. Cooldown **1 s**.
+- Range box: **2.2 m lateral**, **1.8 m longitudinal**, **1.6 m height difference** (a rider high above or below
+  can’t be shoved); wrong-side targets are rejected; riders dead ahead/behind count for either side. Cooldown **1 s**.
 - Tap = light. Hold ≥ **0.3 s** or shove while boosting = heavy.
 - Every shove:
   - victim loses **35% speed**,

@@ -573,6 +573,12 @@ Implementation choices made without an explicit owner call. Change them here if 
   Linux hash a beacon back to its sender's socket, so two copies on one machine failed to pair about one run in four.
   Between machines everything still goes over 47777; a firewall rule needs the range only for several copies per host.
 
+## Shove height (2026-12-03)
+
+- **D12.1 Shove height limit.** (Owner, extends D3.3.) A shove only connects within 1.6 m height difference
+  (`ShoveRangeVertical`). Interpretation: 1.6 m is about a rider's height and leaves room for the drop between two
+  riders 1.8 m apart on a steep pitch. The IGNITE aura already measures 3D distance and is unchanged.
+
 ## No air boost (2026-12-03)
 
 - **D13.1 No boost in the air.** (Owner, overrides the earlier 25% air push.) While airborne Boost does nothing: no

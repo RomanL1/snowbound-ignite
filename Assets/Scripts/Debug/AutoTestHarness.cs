@@ -52,6 +52,7 @@ namespace Snowbound
         /// <summary>Need their own run: "-mode Showoff -checks showoff" / "-mode Freeride -checks freeride".</summary>
         static readonly string[] ModeChecks = { "lan", "showoff", "freeride", "soak" };
         bool? _pointsRule, _grudgeRule;
+        bool _shoveHeightOk = true;
         int _shovesLanded, _knockdowns, _staged;
         RivalSystem _playerRival, _stageVictim;
         float _nextStage = 3f, _expectedGrudge;
@@ -564,6 +565,9 @@ namespace Snowbound
             Vector3 right = Vector3.Cross(Vector3.up, _board.Heading).normalized;
             Vector3 pos = _board.transform.position + right * 1.2f;
             var rb = _stageVictim.GetComponent<Rigidbody>();
+            // D12.1: the same spot 3 m up is out of reach.
+            _stageVictim.transform.position = pos + Vector3.up * 3f;
+            _shoveHeightOk &= _playerRival.ShoveTarget(1f, out _) != _stageVictim;
             rb.position = pos;
             _stageVictim.transform.position = pos;
             rb.linearVelocity = _board.Velocity;
@@ -1460,7 +1464,7 @@ namespace Snowbound
                            && _surfaces.Contains(SurfaceType.Ice) && _surfaces.Contains(SurfaceType.Rail);
                 case "landing": return _landingRule ??= LandingRuleHolds();
                 case "points": return _pointsRule ??= PointsRuleHolds();
-                case "rivalry": return (_grudgeRule ??= GrudgeRulesHold()) && RivalryHolds();
+                case "rivalry": return (_grudgeRule ??= GrudgeRulesHold()) && _shoveHeightOk && RivalryHolds();
                 case "press": return _manualSeen && _tweakSeen;
                 case "lan": return LanHolds();
                 case "gates": return GatesHold();

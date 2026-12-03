@@ -173,6 +173,8 @@ namespace Snowbound
         [Tooltip("Max distance (m) ahead or behind for a shove to connect.")]
         public float ShoveRangeLongitudinal = 1.8f;
         public float ShoveCooldown = 1f;
+        [Tooltip("Max height difference (m) to a rival for a shove to connect (D12.1).")]
+        public float ShoveRangeVertical = 1.6f;
         [Tooltip("Seconds the shove button is held for a heavy knockdown (shoving while boosting is heavy at once).")]
         public float HeavyShoveHold = 0.3f;
         [Tooltip("Fraction of the victim's speed removed by any shove.")]

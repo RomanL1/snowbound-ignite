@@ -141,7 +141,7 @@ namespace Snowbound
         }
 
         /// <summary>
-        /// Nearest rider inside the GDD shove box (2.2 m sideways, 1.8 m ahead/behind) on the chosen side
+        /// Nearest rider inside the shove box (GDD 2.2 m sideways, 1.8 m ahead/behind; 1.6 m up/down) on the chosen side
         /// (<paramref name="dir"/> -1 left, +1 right, 0 either).
         /// </summary>
         public RivalSystem ShoveTarget(float dir, out Vector3 push)
@@ -159,6 +159,7 @@ namespace Snowbound
                 Vector3 d = r.transform.position - transform.position;
                 float lat = Vector3.Dot(d, right), lon = Vector3.Dot(d, fwd);
                 if (Mathf.Abs(lat) > T.ShoveRangeLateral || Mathf.Abs(lon) > T.ShoveRangeLongitudinal) continue;
+                if (Mathf.Abs(d.y) > T.ShoveRangeVertical) continue;
                 if (dir != 0f && lat * dir < -0.25f) continue; // wrong side (riders dead ahead/behind count for both)
                 if (d.sqrMagnitude < bestD) { bestD = d.sqrMagnitude; best = r; bestLat = lat; }
             }
