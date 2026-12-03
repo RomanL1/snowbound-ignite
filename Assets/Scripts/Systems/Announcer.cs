@@ -17,7 +17,8 @@ namespace Snowbound
         public TrickSystem Tricks;
         public GameModeManager Game;
 
-        public static event Action<string, float> OnLine;
+        /// <summary>Per instance: a static event would keep calling the destroyed HUD of every earlier scene.</summary>
+        public event Action<string, float> OnLine;
         public static int LinesFired { get; private set; }
         public static string LastLine { get; private set; } = "";
 
@@ -77,7 +78,7 @@ namespace Snowbound
             return lines[Mathf.Abs(seed) % lines.Length];
         }
 
-        public static void Say(AnnounceKind kind, float duration)
+        void Say(AnnounceKind kind, float duration)
         {
             if (Time.unscaledTime < _nextLine) return;
             _nextLine = Time.unscaledTime + 1.2f;

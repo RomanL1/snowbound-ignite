@@ -69,7 +69,7 @@ namespace Snowbound
             // D9.12/D9.15: announcer lines and the best-trick replay.
             var announcer = gameObject.AddComponent<Announcer>();
             announcer.Init(Board, Tricks, Game);
-            Announcer.OnLine += (text, duration) => Callout(text, duration, Color.white);
+            announcer.OnLine += (text, duration) => Callout(text, duration, Color.white);
             var replay = gameObject.AddComponent<ReplayDirector>();
             replay.Init(Board, Tricks, Game);
 
