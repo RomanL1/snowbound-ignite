@@ -306,7 +306,7 @@ At touchdown the board is judged on its **own pre-assist orientation** against t
   `PERFECT LANDING` callout.
 - **Bail:** enters Wipeout for **1.6 s × toughness resistance**, keeps 40% of velocity, loses the unbanked combo and
   drains **30% of current boost**. Landing mid-uber also drains an extra **0.5** boost.
-- Wipeout recovery: gravity plus 1.5/s damping; when the timer ends, the rider is grounded if a ground probe hits,
+- Wipeout recovery: the rider settles flat to the ground normal; gravity plus 1.5/s damping; when the timer ends, the rider is grounded if a ground probe hits,
   otherwise airborne.
 
 ### 4.6 Rails and grinds
@@ -1106,7 +1106,7 @@ Landings burst particles in the landing surface’s look, scaled by airtime; gri
   - grounded stand, jump crouch/charge, tuck, brake, shove, nose/tail manual,
   - grind lean and boardslide,
   - air stand, six grabs (Indy, Melon, Tailgrab, Nosegrab, Method, Double Heelgrab) plus tweaks,
-  - wipeout tumble.
+  - wipeout: falls onto the backside, lies flat, then sits up (timed to the wipeout length; no spinning).
 - Uber poses are selected by name archetype: flip, board spin, hand plant/crowd surf, method/grab, vertical spin;
   name hashing varies board angles, hand targets and foot lift, so every rider’s ubers look different. IGNITE ubers
   are bigger again (board lift, torso roll, extra spin).

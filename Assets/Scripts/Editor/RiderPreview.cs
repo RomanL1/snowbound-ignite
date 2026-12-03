@@ -70,7 +70,8 @@ namespace Snowbound.EditorTools
                     }
                 }
             }
-            var wipe = new RiderVisual.PoseInput { State = RiderState.Wipeout, WipeoutSpin = 30f }; yield return ("Wipeout", wipe);
+            foreach (var (label, t) in new[] { ("Falling", 0.1f), ("Down", 0.4f), ("Sitting", 1f) })
+                yield return ($"Wipeout {label}", new RiderVisual.PoseInput { State = RiderState.Wipeout, WipeoutProgress = t });
         }
 
         [MenuItem("Snowbound/Render Rider Pose Preview")]

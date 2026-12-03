@@ -137,6 +137,8 @@ namespace Snowbound
         public float AirYaw { get; private set; }
         public float AirPitch { get; private set; }
         public float GrindTime { get; private set; }
+        /// <summary>0..1 through the current wipeout (drives the fall and sit-up animation).</summary>
+        public float WipeoutProgress => _wipeoutLength > 0f ? Mathf.Clamp01(1f - _wipeoutTimer / _wipeoutLength) : 0f;
         public float HeightAboveGround { get; private set; }
         /// <summary>Crouch depth while charging: 0 = none, 1 = at/after the sweet spot.</summary>
         public float JumpCharge => SweetSpotTime > 0f ? Mathf.Clamp01(_chargeTime / SweetSpotTime) : 0f;
@@ -178,7 +180,7 @@ namespace Snowbound
         Quaternion _takeoffTilt = Quaternion.identity;
         Vector3 _kinematicVelocity;
         float _lastGroundSpeed;
-        float _groundIgnore, _railCooldown, _stagger, _wipeoutTimer;
+        float _groundIgnore, _railCooldown, _stagger, _wipeoutTimer, _wipeoutLength;
         float _spinVel, _flipVel, _chargeTime, _spinHold, _flipHold, _airRateRamp = 1f;
         float _wallRideTime, _wallRideCooldown;
         bool _prevJumpHeld, _hardImpact;
@@ -619,7 +621,7 @@ namespace Snowbound
         {
             if (State == RiderState.Grinding) LeaveRail();
             State = RiderState.Wipeout;
-            _wipeoutTimer = T.WipeoutDuration * Stats.Resist; // Toughness: faster recovery
+            _wipeoutTimer = _wipeoutLength = T.WipeoutDuration * Stats.Resist; // Toughness: faster recovery
             _rb.linearVelocity *= 0.4f;
             _lastGroundSpeed = 0f;
             _chargeTime = 0f;
@@ -633,6 +635,11 @@ namespace Snowbound
             Vector3 v = _rb.linearVelocity + Vector3.down * Gravity * dt;
             v *= Mathf.Exp(-1.5f * dt);
             _rb.linearVelocity = v;
+
+            // A bail can leave the rider tipped or upside down; settle flat on the ground so the fall reads.
+            Vector3 up = Probe(Vector3.down, 0.4f, out var ground) ? ground.normal : Vector3.up;
+            var flat = Quaternion.LookRotation(Vector3.ProjectOnPlane(_heading, up), up);
+            _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, flat, 1f - Mathf.Exp(-AlignSharpness * dt)));
 
             if (_wipeoutTimer > 0f) return;
             _heading = Flat(v.sqrMagnitude > 1f ? v : (CourseInfo.Instance ? CourseInfo.Instance.DownhillAt(_rb.position) : _heading), _heading);

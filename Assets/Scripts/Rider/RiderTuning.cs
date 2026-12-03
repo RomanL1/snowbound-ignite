@@ -100,7 +100,7 @@ namespace Snowbound
         public float SuperStateTopSpeed = 1.1f;
 
         [Header("Wipeout")]
-        [Tooltip("Seconds of tumble before the rider recovers.")]
+        [Tooltip("Seconds down (fall, lie, sit up) before the rider recovers.")]
         public float WipeoutDuration = 1.6f;
         [Tooltip("Fraction of the current boost meter lost on a wipeout.")]
         public float BailBoostDrain = 0.3f;

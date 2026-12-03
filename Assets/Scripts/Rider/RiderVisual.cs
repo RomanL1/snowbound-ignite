@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Snowbound
 {
     /// <summary>
-    /// Procedural greybox animation: crouch, tuck, brake slide, grabs, uber spin, shove, wipeout tumble.
+    /// Procedural greybox animation: crouch, tuck, brake slide, grabs, uber spin, shove, wipeout fall and sit-up.
     /// On first use it turns the prefab's block body into a small rig: the torso, head and goggles hang off a hip pivot,
     /// and each arm and leg splits into two segments solved with two-bone IK. Feet stay on the board; hands go to the
     /// board points or free offsets in <see cref="RiderPoses"/>.
@@ -41,7 +41,7 @@ namespace Snowbound
             public bool UberIgnite;
             public float UberSpin;    // legacy fallback, degrees
             public bool Shove;
-            public float WipeoutSpin; // degrees
+            public float WipeoutProgress; // 0..1 through the wipeout
         }
 
         // Rig dimensions in body space (metres).
@@ -61,7 +61,7 @@ namespace Snowbound
         bool _init;
 
         // Smoothed pose state.
-        float _hipDrop, _lift, _shift;
+        float _hipDrop, _lift, _shift, _kneeUp;
         Quaternion _boardTilt = Quaternion.identity, _torso = Quaternion.identity;
         Vector3 _handF, _handR;
         bool _handsValid;
@@ -191,7 +191,7 @@ namespace Snowbound
                 UberIgnite = Tricks != null && Tricks.CurrentUberIsIgnite,
                 UberSpin = _uberSpin,
                 Shove = Rival != null && Rival.IsShoving,
-                WipeoutSpin = Time.time * 400f,
+                WipeoutProgress = Board.WipeoutProgress,
             };
             ApplyPose(p, dt);
             UpdateFlash();
@@ -204,7 +204,7 @@ namespace Snowbound
             ApplyPose(p, -1f);
         }
 
-        /// <summary>Whole-rider rotation (lean, brake, uber spin, tumble) and the body pose for this input.</summary>
+        /// <summary>Whole-rider rotation (lean, brake, uber spin) and the body pose for this input.</summary>
         static (Quaternion rot, BodyPose pose) Target(PoseInput p)
         {
             var pose = BodyPose.Stand;
@@ -271,14 +271,24 @@ namespace Snowbound
                     }
                     break;
                 case RiderState.Wipeout:
-                    rot = Quaternion.Euler(80f, p.WipeoutSpin, 0f);
-                    pose.HipDrop = 0.15f;
-                    pose.Front = HandTarget.Free(-0.3f, 0.45f, 0.1f);
-                    pose.Rear = HandTarget.Free(0.3f, 0.45f, 0.1f);
+                    // Drop onto the backside, lie flat for a moment, then sit up with the board out in front.
+                    float fall = Phase(0f, 0.2f, p.WipeoutProgress);
+                    float sit = Phase(0.55f, 0.85f, p.WipeoutProgress);
+                    pose.HipDrop = 0.41f * fall;
+                    pose.BoardShift = 0.42f * fall;
+                    pose.BoardLift = 0.04f * fall;
+                    pose.BoardEuler = new Vector3(0f, 0f, 20f * fall); // resting on the heel edge
+                    pose.TorsoPitch = Mathf.Lerp(-85f * fall, 5f, sit);
+                    pose.KneeUp = fall;
+                    pose.Front = HandTarget.Free(Mathf.Lerp(-0.5f, -0.05f, sit), Mathf.Lerp(0f, -0.35f, sit), Mathf.Lerp(0f, 0.4f, sit));
+                    pose.Rear = HandTarget.Free(Mathf.Lerp(0.5f, 0.05f, sit), Mathf.Lerp(0f, -0.35f, sit), Mathf.Lerp(0f, 0.4f, sit));
                     break;
             }
             return (rot, pose);
         }
+
+        /// <summary>Eased 0..1 position of <paramref name="t"/> between two points of a timeline.</summary>
+        static float Phase(float from, float to, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, t));
 
         /// <summary>Blend toward the pose for <paramref name="p"/>; dt &lt; 0 snaps.</summary>
         void ApplyPose(PoseInput p, float dt)
@@ -304,11 +314,13 @@ namespace Snowbound
             _upper.localPosition = new Vector3(0f, hipY, 0f);
             _upper.localRotation = _torso;
 
-            // Legs: hips to the bindings, knees toward the toes.
+            // Legs: hips to the bindings, knees toward the toes (up when sitting).
+            _kneeUp = Mathf.Lerp(_kneeUp, pose.KneeUp, k);
+            Vector3 knee = Vector3.forward + Vector3.up * (2f * _kneeUp);
             Vector3 footF = OnBoard(new Vector3(0f, 1f, FootAlong * 2f)) + Vector3.up * pose.FootLift + Vector3.left * pose.FootSpread;
             Vector3 footR = OnBoard(new Vector3(0f, 1f, -FootAlong * 2f)) + Vector3.up * pose.FootLift + Vector3.right * pose.FootSpread;
-            Limb(_thighF, _shinF, new Vector3(-HipHalfWidth, hipY, 0f), footF, Vector3.forward, Thigh, Shin, ThighThick, ShinThick);
-            Limb(_thighR, _shinR, new Vector3(HipHalfWidth, hipY, 0f), footR, Vector3.forward, Thigh, Shin, ThighThick, ShinThick);
+            Limb(_thighF, _shinF, new Vector3(-HipHalfWidth, hipY, 0f), footF, knee, Thigh, Shin, ThighThick, ShinThick);
+            Limb(_thighR, _shinR, new Vector3(HipHalfWidth, hipY, 0f), footR, knee, Thigh, Shin, ThighThick, ShinThick);
 
             // Arms: shoulders to the hand targets, elbows out to the side and back.
             Vector3 shoulderF = _upper.localPosition + _upper.localRotation * new Vector3(-ShoulderHalfWidth, ShoulderHeight, 0f);

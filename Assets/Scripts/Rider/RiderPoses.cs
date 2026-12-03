@@ -33,6 +33,7 @@ namespace Snowbound
         public float TorsoRoll;      // lean toward the nose (+) or the tail (-)
         public float FootLift;       // feet pulled off the bindings (uber poses)
         public float FootSpread;     // feet spread apart from the bindings
+        public float KneeUp;         // 0 = knees bend toward the toes, 1 = knees point up (sitting)
         public HandTarget Front, Rear;
 
         public static readonly HandTarget FrontRest = HandTarget.Free(-0.1f, -0.55f, 0.05f);
