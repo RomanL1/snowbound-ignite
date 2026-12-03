@@ -127,7 +127,7 @@ namespace Snowbound
                 // One uber per jump for AI (players may chain them, D4.7).
                 if (_tricks == null) _tricks = GetComponent<TrickSystem>();
                 bool fresh = _tricks == null || (!_tricks.IsUbering && _tricks.UbersThisAir == 0);
-                if (fresh && Board.Boost != null && Board.Boost.IsUberState && Board.HeightAboveGround > 6f && Skill > 0.5f) s.UberPressed = true;
+                if (fresh && _tricks != null && Board.Boost != null && Board.Boost.IsUberState && Board.HeightAboveGround > 6f && Skill > 0.5f && AirLeft() > _tricks.UberDuration) s.UberPressed = true;
             }
             _wasAir = Board.State == RiderState.Air;
 
@@ -135,6 +135,13 @@ namespace Snowbound
             s.UberPressed |= prev.UberPressed;
             s.ShovePressed |= prev.ShovePressed;
             State = s;
+        }
+
+        /// <summary>Seconds to fall the current height on a ballistic arc (slopes drop away, so this runs short).</summary>
+        float AirLeft()
+        {
+            float g = Board.AirGravityNow, v = Board.Velocity.y;
+            return (v + Mathf.Sqrt(v * v + 2f * g * Board.HeightAboveGround)) / g;
         }
 
         /// <summary>Highest-grudge rider within hunting distance; Neutral (null) below the Annoyed threshold.</summary>

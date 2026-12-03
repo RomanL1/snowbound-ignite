@@ -164,7 +164,8 @@ namespace Snowbound
         public int UberPoints = 10000;
         [Tooltip("Tier-2 Ignite Uber base points, IGNITE only (GDD 25,000).")]
         public int IgniteUberPoints = 25000;
-        public float UberDuration = 0.75f;
+        [Tooltip("Seconds one uber takes: grab, feet out, trick, catch, feet back in (DECISIONS D10.3).")]
+        public float UberDuration = 1.6f;
         public float UberMinHeight = 2f;
 
         [Header("Shove (GDD §4.2, DECISIONS D3.1-D3.5)")]
@@ -172,9 +173,9 @@ namespace Snowbound
         public float ShoveRangeLateral = 2.2f;
         [Tooltip("Max distance (m) ahead or behind for a shove to connect.")]
         public float ShoveRangeLongitudinal = 1.8f;
-        public float ShoveCooldown = 1f;
         [Tooltip("Max height difference (m) to a rival for a shove to connect (D12.1).")]
         public float ShoveRangeVertical = 1.6f;
+        public float ShoveCooldown = 1f;
         [Tooltip("Seconds the shove button is held for a heavy knockdown (shoving while boosting is heavy at once).")]
         public float HeavyShoveHold = 0.3f;
         [Tooltip("Fraction of the victim's speed removed by any shove.")]

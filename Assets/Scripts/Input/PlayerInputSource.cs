@@ -102,6 +102,8 @@ namespace Snowbound
         InputAction[] All() => new[] { _wasd, _arrows, _stick, _dpad, _jump, _boost, _square, _grabKey, _l1, _r1, _l2, _r2, _tweak, _uber,
             _shoveLeft, _shoveRight, _shovePad, _pressNose, _pressTail, Restart, NextMode };
 
+        bool _squareFromGround;
+
         /// <summary>Shoulder grabs (D4.6): L1 Melon, R1 Indy, L2 Tail, R2 Nose; L1+R1 Method, L2+R2 Double Heelgrab.</summary>
         GrabKind PadGrab()
         {
@@ -125,6 +127,9 @@ namespace Snowbound
             GrabKind pad = PadGrab();
             bool airborne = _board != null && _board.State == RiderState.Air;
             bool square = _square.IsPressed();
+            // A Square held over from boosting on the ground is not a Tweak press: it would start an uber at takeoff.
+            if (!square) _squareFromGround = false;
+            else if (!airborne) _squareFromGround = true;
             bool shoveStart = _shoveLeft.WasPressedThisFrame() || _shoveRight.WasPressedThisFrame() || _shovePad.WasPressedThisFrame();
             float shoveDir = prev.ShoveDir;
             if (_shoveLeft.WasPressedThisFrame()) shoveDir = -1f;
@@ -139,7 +144,7 @@ namespace Snowbound
                 BoostHeld = _boost.IsPressed() || TestHeld(GameAction.Boost) || (square && !airborne),
                 GrabHeld = _grabKey.IsPressed() || TestHeld(GameAction.Grab) || pad != GrabKind.ByDirection,
                 Grab = pad,
-                TweakHeld = _tweak.IsPressed() || TestHeld(GameAction.Tweak) || (square && airborne),
+                TweakHeld = _tweak.IsPressed() || TestHeld(GameAction.Tweak) || (square && airborne && !_squareFromGround),
                 Press = ((_pressNose.IsPressed() || TestHeld(GameAction.PressNose)) ? 1f : 0f)
                         - ((_pressTail.IsPressed() || TestHeld(GameAction.PressTail)) ? 1f : 0f),
                 UberPressed = prev.UberPressed || _uber.WasPressedThisFrame() || TestHeld(GameAction.Uber),

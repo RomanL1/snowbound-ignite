@@ -530,7 +530,7 @@ namespace Snowbound
             { "TAILGRAB / NOSEGRAB", "J + S / W", "LT / L2  ,  RT / R2" },
             { "METHOD / DOUBLE HEELGRAB", "J", "L1 + R1  ,  L2 + R2" },
             { "TWEAK (while grabbing)", "K", "X / SQUARE (in the air)" },
-            { "UBER (in Uber State)", "U  or  J + K", "GRAB + SQUARE" },
+            { "UBER (in Uber State)", "U  or  K (in air)", "SQUARE (in air)" },
             { "PRESS NOSE / TAIL", "I / M", "R-STICK UP / DOWN" },
             { "SHOVE (hold = heavy)", "Q / E", "B / CIRCLE + L-STICK" },
             { "RESTART  (FREERIDE: TAP WARP, HOLD SET MARKER)", "R", "Y / TRIANGLE" },

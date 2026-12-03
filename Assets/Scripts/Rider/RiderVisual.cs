@@ -295,9 +295,12 @@ namespace Snowbound
         {
             float Blend(float rate) => dt < 0f ? 1f : 1f - Mathf.Exp(-rate * dt);
             var (rot, pose) = Target(p);
-            float k = Blend(16f);
+            // Ubers are a scripted timeline (D10.3): ease in at the start, then follow it exactly so smoothing
+            // does not smear the phases.
+            float scripted = p.Uber && p.State == RiderState.Air ? Phase(0f, 0.15f, p.UberProgress) : 0f;
+            float k = Mathf.Max(Blend(16f), scripted);
 
-            transform.localRotation = Quaternion.Slerp(transform.localRotation, rot, Blend(14f));
+            transform.localRotation = Quaternion.Slerp(transform.localRotation, rot, Mathf.Max(Blend(14f), scripted));
 
             // Board: lifted, shifted toward the toe or heel side, tilted.
             _lift = Mathf.Lerp(_lift, pose.BoardLift, k);
@@ -317,8 +320,10 @@ namespace Snowbound
             // Legs: hips to the bindings, knees toward the toes (up when sitting).
             _kneeUp = Mathf.Lerp(_kneeUp, pose.KneeUp, k);
             Vector3 knee = Vector3.forward + Vector3.up * (2f * _kneeUp);
-            Vector3 footF = OnBoard(new Vector3(0f, 1f, FootAlong * 2f)) + Vector3.up * pose.FootLift + Vector3.left * pose.FootSpread;
-            Vector3 footR = OnBoard(new Vector3(0f, 1f, -FootAlong * 2f)) + Vector3.up * pose.FootLift + Vector3.right * pose.FootSpread;
+            // Slipped-out feet hang under the hips in body space, so a moving or spinning board leaves them behind.
+            Vector3 Foot(float end) => Vector3.Lerp(OnBoard(new Vector3(0f, 1f, -end * FootAlong * 2f)),
+                new Vector3(end * (0.18f + pose.FootSpread), hipY - 0.4f + pose.FootLift, pose.FootKick), pose.FootOff);
+            Vector3 footF = Foot(-1f), footR = Foot(1f);
             Limb(_thighF, _shinF, new Vector3(-HipHalfWidth, hipY, 0f), footF, knee, Thigh, Shin, ThighThick, ShinThick);
             Limb(_thighR, _shinR, new Vector3(HipHalfWidth, hipY, 0f), footR, knee, Thigh, Shin, ThighThick, ShinThick);
 

@@ -1582,12 +1582,13 @@ namespace Snowbound
                     bool between = _tricks == null || !_tricks.IsUbering;
                     // TimeToLand runs long on the big kickers (the slope falls away), so chained ubers get extra margin.
                     float margin = _tricks != null && _tricks.UbersThisAir > 0 ? 0.5f : 0.15f;
-                    if (between && Boost != null && Boost.IsUberState && TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + margin) s.UberPressed = true;
+                    bool uberState = Boost != null && Boost.IsUberState;
+                    bool go = between && uberState && TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + margin;
+                    if (go && _spinDir < 0f) s.UberPressed = true; // the other airs start it with Tweak (D10.1)
                     if (Mathf.Abs(Board.AirYaw) < 320f && Board.AirTime > 0.1f && TimeToLand() > 0.45f) s.Move.x = _spinDir;
                     s.GrabHeld = Board.AirTime > 0.3f && TimeToLand() > 0.25f; // let go to land (D1.3)
-                    // Every other air is tweaked. In Uber State grab + tweak starts an uber (D4.6), so only with air to spare.
-                    bool uberSafe = Boost == null || !Boost.IsUberState || TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + 0.15f;
-                    s.TweakHeld = s.GrabHeld && (ForceTweak || (_spinDir > 0f && uberSafe));
+                    // Every other air is tweaked. In Uber State a Tweak press starts an uber (D10.1), so only with air to spare.
+                    s.TweakHeld = (go && _spinDir > 0f) || (s.GrabHeld && (ForceTweak || (_spinDir > 0f && !uberState)));
                     break;
             }
             if (_wasAir && Board.State != RiderState.Air)

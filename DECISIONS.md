@@ -554,6 +554,18 @@ Implementation choices made without an explicit owner call. Change them here if 
   saves migrate to v3; v4 is rejected. `progress` and `migration` carry the fixtures. There is no front-end spending
   UI yet; the API and save data are ready.
 
+## Grab ubers (2026-12-03)
+
+- **D10.1 Uber trigger.** (Owner, replaces the grab + tweak gesture of D4.6/D4.7.) In Uber State a fresh Tweak press in
+  the air starts an uber; no grab input is needed. `U` still works. Interpretations: a Tweak already held at takeoff
+  does not count, and a Square held over from ground boost is ignored until pressed again. Tweaked grabs are possible
+  only outside Uber State or below 2 m.
+- **D10.2 One fixed grab per uber.** (Owner.) The grab the name mentions, else one picked by the name hash; shown in
+  the trick name. No player choice, no extra points. Rejected: the held grab picking the uber's grab.
+- **D10.3 Board-off sequence** (extends D7.22). Grab → feet slip out → trick → catch → feet back → let go. The hand
+  keeps the board, except the board-spin type, which tosses it. `UberDuration` goes from 0.75 s to 1.6 s (owner:
+  ubers should take longer) so the phases read; landing before the end still bails.
+
 ## Pop and spin flattening (2026-12-03)
 
 - **D11.1 Pop height.** (Owner, supersedes the pop numbers of D9.2.) The pop was far too strong. Perfect Pop

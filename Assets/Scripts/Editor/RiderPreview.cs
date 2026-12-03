@@ -50,6 +50,13 @@ namespace Snowbound.EditorTools
             var nose = Ground(); nose.Press = 1f; yield return ("Nose Manual", nose);
             var tail = Ground(); tail.Press = -1f; yield return ("Tail Manual", tail);
             var uber = Air(); uber.Uber = true; uber.UberSpin = 120f; yield return ("Uber", uber);
+            // D10.3: the uber timeline, for a held-board uber and a tossed-board one.
+            foreach (var name in new[] { "Phoenix Flip", "Board Helicopter" })
+                foreach (float t in new[] { 0.15f, 0.3f, 0.5f, 0.75f, 0.95f })
+                {
+                    var u = Air(); u.Uber = true; u.UberName = name; u.UberProgress = t;
+                    yield return ($"Phase {name} {t:0.00}", u);
+                }
             // D7.6: every roster uber gets its own row (and the signature IGNITE uber a bigger one).
             var game = GameData.Instance;
             if (game != null)

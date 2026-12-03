@@ -72,7 +72,7 @@ namespace Snowbound
         float _comboTimer, _grabTime, _tweakTime, _uberTimer, _multiplier = 1f;
         float _manualTime, _manualDir, _grindPress;
         string _grabName, _uberName;
-        bool _uberTier2, _uberQueued, _prevUberCombo, _comboRefreshed, _manualSpent;
+        bool _uberTier2, _uberQueued, _prevTweak, _tweakArmed, _comboRefreshed, _manualSpent;
         // Ubers finished in the current air (D4.7: several per jump, one after another). true = Tier-2 Ignite Uber.
         readonly List<bool> _airUbers = new List<bool>();
         readonly List<string> _airUberNames = new List<string>();
@@ -113,6 +113,7 @@ namespace Snowbound
             _grabName = null;
             CurrentGrab = null;
             ClearUbers();
+            _prevTweak = Board.CurrentInput.TweakHeld; // only a press made in the air starts an uber
             Board.LandingBlocked = false;
             LiveTrickName = "";
         }
@@ -123,7 +124,7 @@ namespace Snowbound
             _airUberNames.Clear();
             IsUbering = false;
             _uberQueued = false;
-            _prevUberCombo = false;
+            _tweakArmed = false;
         }
 
         void StartUber()
@@ -163,9 +164,9 @@ namespace Snowbound
                 }
                 FeedTweak(input, dt);
 
-                // Uber tricks: Uber button, or grab + tweak while in Uber State (D4.6). In IGNITE: the Tier-2 Ignite Uber.
-                // D4.7: several per air. Each runs to the end; a press during one queues the next, which starts as
-                // soon as it finishes. Holding grab + tweak starts only the first; every further uber needs a press.
+                // Uber tricks: Uber button, or a fresh Tweak press while in Uber State (D10.1). In IGNITE: the Tier-2 Ignite
+                // Uber. D4.7: several per air. Each runs to the end; a press during one queues the next, which starts as
+                // soon as it finishes. Holding Tweak starts only the first; every further uber needs a press.
                 if (IsUbering)
                 {
                     _uberTimer += dt;
@@ -177,14 +178,16 @@ namespace Snowbound
                         Board.LandingBlocked = false;
                     }
                 }
-                bool uberCombo = input.GrabHeld && input.TweakHeld;
-                bool uberPress = input.UberPressed || (uberCombo && !_prevUberCombo);
-                _prevUberCombo = uberCombo;
+                bool tweakPress = input.TweakHeld && !_prevTweak;
+                _prevTweak = input.TweakHeld;
+                _tweakArmed = input.TweakHeld && (_tweakArmed || tweakPress);
+                bool uberPress = input.UberPressed || tweakPress;
                 bool canUber = Boost != null && Boost.IsUberState && Board.HeightAboveGround >= T.UberMinHeight;
                 if (IsUbering) { if (uberPress) _uberQueued = true; }
                 else
                 {
-                    bool want = _uberQueued || uberPress || (_airUbers.Count == 0 && uberCombo);
+                    // A Tweak held since a press below the minimum height starts the first uber once high enough.
+                    bool want = _uberQueued || uberPress || (_airUbers.Count == 0 && _tweakArmed);
                     if (want && canUber) StartUber();
                     else _uberQueued = false; // too low or out of Uber State: the queued uber is dropped
                 }
@@ -478,8 +481,8 @@ namespace Snowbound
             bool grabbed = _grabTime >= T.MinGrabTime && _grabName != null;
 
             var sb = new StringBuilder();
-            foreach (var n in _airUberNames) sb.Append(sb.Length > 0 ? " + " : "").Append(n);
-            if (IsUbering) sb.Append(sb.Length > 0 ? " + " : "").Append(_uberName);
+            foreach (var n in _airUberNames) sb.Append(sb.Length > 0 ? " + " : "").Append(UberLabel(n));
+            if (IsUbering) sb.Append(sb.Length > 0 ? " + " : "").Append(UberLabel(_uberName));
             if (spin >= 180)
             {
                 if (sb.Length > 0) sb.Append(" + ");
@@ -523,6 +526,13 @@ namespace Snowbound
         }
 
         float Freshness(int repeats) => T.FreshnessFor(repeats);
+
+        /// <summary>Uber name plus its fixed grab (D10.2), unless the name already says it.</summary>
+        static string UberLabel(string name)
+        {
+            string grab = RiderPoses.UberGrab(name);
+            return name.EndsWith(grab) ? name : $"{name} ({grab})";
+        }
 
         string GrabLabel() => _grabName == null ? null : _tweakTime > _grabTime * 0.5f ? $"Tweaked {_grabName}" : _grabName;
 

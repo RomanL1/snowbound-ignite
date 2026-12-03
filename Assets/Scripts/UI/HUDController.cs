@@ -552,7 +552,7 @@ namespace Snowbound
                 _lastBoostState = boostState;
                 _lastBoostPct = boostPct;
                 if (ignite) _boostLabel.text = "IGNITE\n<size=22>UNLIMITED</size>";
-                else if (super) _boostLabel.text = $"{boostPct}\n<size=20>SUPERCHARGED  [U / Y]</size>";
+                else if (super) _boostLabel.text = $"{boostPct}\n<size=20>SUPERCHARGED  [TWEAK]</size>";
                 else _boostLabel.text = $"{boostPct}\n<size=20>BOOST</size>";
             }
             _boostLabel.color = ignite ? BoostPlasma : super ? Color.Lerp(BoostGold, Color.white, pulse * 0.5f) : Color.white;

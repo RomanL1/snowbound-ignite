@@ -183,7 +183,7 @@ stat points.
 | Tailgrab / Nosegrab | `J` + `S`/`W` | L2 / R2 |
 | Method / Double Heelgrab | — | L1+R1 / L2+R2 |
 | Tweak (while grabbing) | `K` | Square / X (in the air) |
-| Uber | `U`, or `J` + `K` | Grab + Square in Uber State |
+| Uber (in Uber State, in the air) | `U`, or press `K` | Press Square / X |
 | Nose / tail press | `I` / `M` | Right stick up / down |
 | Shove left / right | `Q` / `E` | Circle / B + left stick (no stick = nearest rival) |
 | Restart (Freeride: tap = warp, hold = set marker) | `R` | Triangle / Y |
@@ -194,7 +194,8 @@ Keyboard nuance: while Jump is held, WASD and the left stick set up the trick; t
 always feeds trick input. In the air, `BoardController` merges `TrickMove` into `Move`.
 
 Gamepad nuance: left stick steers; while Jump is held it sets up the trick. Square is Boost on the ground and Tweak in
-the air, so **Grab + Square** is the Uber gesture in Uber State. Any HID gamepad is read through Unity’s generic
+the air, so a **fresh Square press in the air** is the Uber gesture in Uber State. A Square held over from boosting on
+the ground counts as neither Tweak nor Uber until pressed again. Any HID gamepad is read through Unity’s generic
 `<Gamepad>` layout; the left stick uses a 0.15–0.95 deadzone.
 
 ### 3.2 Grab selection
@@ -428,15 +429,19 @@ The HUD marks freshness `FRESH!` on first use and `STALE` at 30% or below.
 ### 5.5 Uber tricks
 
 - Require **Uber State** and height ≥ **2 m**.
-- Start with the Uber button, or fresh Grab + Tweak.
-- Each runs **0.75 s ÷ Trick stat**; landing is blocked while one is running, so touching down mid-uber bails.
+- Start with the Uber button, or a fresh Tweak press in the air (no grab input needed). A press held since before
+  takeoff does not count; a press made below 2 m and held starts the uber once high enough.
+- Each uber has **one fixed grab** (the one its name mentions, else picked by name hash), shown in the trick name, e.g.
+  `Phoenix Flip (Indy)`. It adds no extra points.
+- Sequence: grab the board, slip the feet out of the bindings, trick, catch, strap back in, let go.
+- Each runs **1.6 s ÷ Trick stat**; landing is blocked while one is running, so touching down mid-uber bails.
 - Landing after one completes scores its points and, for Tier 1, lights one I-G-N-I-T-E letter **per uber**, not per
   landing.
 - Landing an uber costs **no boost**; bailing mid-uber drains an extra **0.5**.
 - Chaining: a press during an uber queues the next only if still in Uber State and ≥2 m up; otherwise the queue is
-  dropped. Holding Grab + Tweak starts only the first; every further uber needs a fresh press.
+  dropped. Holding Tweak starts only the first; every further uber needs a fresh press.
 - Every landed uber scores in full; names chain (`Supernova Spin + Phoenix Flip + …`).
-- AI riders use only one uber per jump.
+- AI riders use only one uber per jump, above 6 m and only if a ballistic fall from there outlasts the uber.
 - In IGNITE, the uber button performs the rider’s Tier-2 signature move.
 
 ### 5.6 Super State (full Tier-1 uber set)
@@ -1109,8 +1114,10 @@ Landings burst particles in the landing surface’s look, scaled by airtime; gri
   - air stand, six grabs (Indy, Melon, Tailgrab, Nosegrab, Method, Double Heelgrab) plus tweaks,
   - wipeout: falls onto the backside, lies flat, then sits up (timed to the wipeout length; no spinning).
 - Uber poses are selected by name archetype: flip, board spin, hand plant/crowd surf, method/grab, vertical spin;
-  name hashing varies board angles, hand targets and foot lift, so every rider’s ubers look different. IGNITE ubers
-  are bigger again (board lift, torso roll, extra spin).
+  name hashing varies angles and foot lift, so every rider’s ubers look different. Each runs the same timeline: grab
+  (the uber’s fixed grab), feet slip out and hang free under the hips, whole-turn trick, catch, feet back in, let go.
+  The grabbing hand keeps the board, except in the board-spin type, which tosses and re-catches it. IGNITE ubers are
+  bigger again (board and feet lift, torso roll, extra turn).
 - `RiderVisual` adds tip height to grab targets so nose/tail grabs touch the raised deck.
 - Aura knocks flash the whole rider ember for 0.5 s.
 
@@ -1296,7 +1303,8 @@ Music is the only imported audio; the rest is procedural.
 
 Flags: `-autopilot`, `-cheatboost`, `-loopcourse`, `-autoquit <s>`, `-shot <path>@<s>`, `-checks <list>`.
 
-Autopilot drives through kickers, spins, grabs, ubers, grinds, manual, gates and rail lanes; `-cheatboost` keeps the
+Autopilot drives through kickers, spins, grabs, ubers (alternating the Uber button and a Tweak press), grinds, manual,
+gates and rail lanes; `-cheatboost` keeps the
 meter full; `-loopcourse` warps back to the start after the finish so long checks accumulate.
 
 Checks:
@@ -1333,8 +1341,7 @@ These are worth knowing because they affect what the code actually does:
 6. **Save version is 3**, and v1/v2 migrate; old comments still say “version 2”.
 7. **Race gate count is per-track layout, 5–9**, not a fixed 8.
 8. **Grudges live in `save.json`**, not `PlayerPrefs`.
-9. **The HUD’s SUPERCHARGED label says `[U / Y]`**, but the actual gamepad Uber gesture is Grab + Square; keyboard
-   `U` still works.
+9. **The HUD’s SUPERCHARGED label says `[TWEAK]`** and does not name the bound key; keyboard `U` also works.
 10. **Attribute points have data and spending functions but no front-end spending UI**; only the harness spends
     them.
 11. `Screen.SetResolution` is skipped in batch mode.
