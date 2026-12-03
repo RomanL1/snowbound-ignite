@@ -496,8 +496,6 @@ namespace Snowbound
             AirTime += dt;
             Vector3 v = _rb.linearVelocity;
             v += Vector3.down * T.AirGravity * dt;
-            // Air boost: a gentle push, but never past the boost/IGNITE top speed (gravity can still add more).
-            if (Boost != null && Boost.IsBoosting && v.magnitude < SpeedCap(true)) v += _airHeading * (BoostAccelNow * 0.25f) * dt;
             // A touch of air steering keeps lines correctable.
             v += Vector3.Cross(Vector3.up, _airHeading) * input.Move.x * 1.5f * dt;
             _rb.linearVelocity = v;

@@ -65,7 +65,7 @@
 |---|---|
 | Cruise / tuck / boost / IGNITE top speeds | **75 / 105 / 135 / 155 km/h** on the 15° reference slope |
 | Grounded stick force / slope gravity / air gravity | **35 / 22 / 14 m/s²** |
-| Boost acceleration | **18 m/s²** (air: 25% of that; rail: 50%) |
+| Boost acceleration | **18 m/s²** (air: no boost; rail: 50%) |
 | Boost drain | **0.16 meter/s** (16 points/s on the 0–100 HUD scale) |
 | Starting boost | **0.5** (50%) |
 | Uber State idle timeout | **15 s** without an uber landing |
@@ -245,7 +245,8 @@ This gives separate drag coefficients for cruise (75), tuck (105), boost (135) a
 - Boost: +18 m/s² only up to the current cap; it cannot push past the cap.
 - IGNITE raises the boost cap to 155 km/h only while Boost is held.
 - Super State multiplies the boost cap by **1.1** (170.5 km/h) while active.
-- Air drag is not applied; air gravity is 14 m/s²; air boost adds 25% of boost acceleration.
+- Air drag is not applied; air gravity is 14 m/s²; Boost does nothing in the air (no push,
+  drain, effects or sound; applies in IGNITE and Super State too).
 - Grind speed uses rail profile: drag ×0.15, cap ×1.05, boost acceleration ×0.5, minimum 4 m/s.
 
 ### 4.3 Grounded movement

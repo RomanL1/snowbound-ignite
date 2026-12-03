@@ -564,3 +564,11 @@ Implementation choices made without an explicit owner call. Change them here if 
   and beacons to all four. The old shared port (`ReuseAddress`, which Mono turns into `SO_REUSEPORT` on Linux) let
   Linux hash a beacon back to its sender's socket, so two copies on one machine failed to pair about one run in four.
   Between machines everything still goes over 47777; a firewall rule needs the range only for several copies per host.
+
+## No air boost (2026-12-03)
+
+- **D13.1 No boost in the air.** (Owner, overrides the earlier 25% air push.) While airborne Boost does nothing: no
+  push, no meter drain, no boost effects or sound, IGNITE and Super State included. Holding it through a jump resumes
+  boost on landing. Interpretation: "all boost" means using boost; trick/landing refills and the kicker lip kick are
+  unchanged, and rail grinds keep boost. A shove in the air is therefore only heavy when held, and the IGNITE aura
+  (D3.17) is off in the air.

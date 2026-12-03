@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Snowbound
 {
     /// <summary>
-    /// Boost meter (0..1 internally, shown 0-100: DECISIONS D2.4). Filled by tricks, grinds and shoves; drained by holding Boost.
+    /// Boost meter (0..1 internally, shown 0-100: DECISIONS D2.4). Filled by tricks, grinds and shoves; drained by holding Boost (never in the air: DECISIONS D13.1).
     /// Filling the meter latches Uber State (uber tricks available). It then holds whatever the meter does, until a
     /// bail, a shove, or UberIdleTimeout (15 s) passes without an uber landing or a full meter (DECISIONS D2.2). IGNITE locks the meter full
     /// and keeps Uber State on for the rest of the run.
@@ -45,7 +45,7 @@ namespace Snowbound
         void FixedUpdate()
         {
             bool wants = InputSource != null && InputSource.State.BoostHeld && (Board == null || Board.ControlEnabled);
-            bool canBoost = Board == null || (Board.State != RiderState.Wipeout && !Board.IsFrozen);
+            bool canBoost = Board == null || (Board.State != RiderState.Wipeout && Board.State != RiderState.Air && !Board.IsFrozen);
             IsBoosting = wants && canBoost && Meter > 0.001f;
 
             if (SuperActive)
