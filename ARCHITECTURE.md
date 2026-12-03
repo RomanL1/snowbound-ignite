@@ -87,10 +87,11 @@ Rigidbody (rotation frozen; rotation is authored), frictionless sphere collider.
 - **Tuck / brake:** quadratic drag coefficient switches (tuck lower, brake higher). Speed targets come from `RiderTuning` (GDD §2):
   75 km/h cruise, 105 tuck, 135 boost, 155 IGNITE. Drag is derived from the targets for a 15° reference slope.
 - **Jump:** hold to crouch-charge, release to ollie along the surface normal. Kicker lips launch naturally.
-- **Air:** stick X spins (yaw, 540°/s base), stick Y flips (480°/s), both × √charge multiplier. Without input the board **auto-levels**
-  (takeoff tilt → level) and yaw is magnetised to the nearest 180°. Descending within 2.5 m of the ground and inside tolerance, a
-  landing assist levels the board to the slope. **Landing rule** (`EvaluateLanding`): board up within ±30° of the ground normal, judged
-  on the rider's own orientation before the assist. Yaw never bails; a sideways board loses up to 40% speed (× sin yaw). Grab held or
+- **Air:** stick X spins (yaw, 540°/s base), stick Y flips (480°/s), both × √charge multiplier for the rotation prepared
+  while charging (any other direction drops the multiplier). The rate slows with airtime. Releasing stops the rotation;
+  only the takeoff tilt relaxes to level. There is no snapping or landing assist.
+  **Landing rule** (`EvaluateLanding`): board up within ±40° of the ground normal.
+  Yaw never bails; a sideways board loses up to 40% speed (× sin yaw). Grab held or
   mid-uber at touchdown also bails. Outside → wipeout
   (1.6 s, unbanked combo lost, −30% of current boost).
 - **Unpin:** PhysX CCD can pin a ContinuousDynamic body that starts a step overlapping a collider (seen after a bail onto a kicker

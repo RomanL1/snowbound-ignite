@@ -62,12 +62,12 @@ namespace Snowbound
         public float KickerMinLaunchL = 26f;
         [Tooltip("An L kicker launch must reach at least this many seconds of air (airtime check, D9.2).")]
         public float KickerAirSeconds = 3f;
-        [Tooltip("Spin/flip rate ramp added per second while the stick is held in the air.")]
-        public float AirRateRampPerSecond = 0.55f;
-        [Tooltip("Cap on the spin/flip ramp multiplier (0.35 = up to +35% rate).")]
-        public float AirRateRampMax = 0.35f;
-        [Tooltip("Seconds of held stick before the spin/flip ramp starts.")]
-        public float AirRateRampDelay = 0.12f;
+        [Tooltip("Share of the spin/flip rate lost per second of air.")]
+        public float AirRateDecayPerSecond = 0.15f;
+        [Tooltip("Floor of the air-time slowdown (0.4 = never below 40% of the rate).")]
+        public float AirRateMin = 0.4f;
+        [Tooltip("Seconds of air before the spin/flip rate starts to slow.")]
+        public float AirRateDecayDelay = 0.2f;
 
         [Header("Perfect landing (D9.3)")]
         [Tooltip("Max board tilt (deg) off the ground normal for a Perfect Landing.")]

@@ -46,7 +46,7 @@
   signature IGNITE uber.
 - **Five boards** with stat modifiers, **three outfit schemes**, generated board-deck art and generated rider textures.
 - **Physics-first arcade handling:** sticky slope gravity, momentum-preserving carving, surface-dependent grip/speed,
-  chargeable ollies, air spin/flip, landing assist, wipeouts, magnetic rails, board slides, wall rides.
+  chargeable ollies, air spin/flip, wipeouts, magnetic rails, board slides, wall rides.
 - **Trick economy:** spins, flips, off-axis bonuses, grabs and tweaked grabs, grinds, manuals, wall rides, ubers,
   freshness decay, a 20-second combo window and a ×5 multiplier cap.
 - **Boost economy:** meter fills from tricks and shoves, drains while boosting, unlocks Uber State at full, feeds the
@@ -287,22 +287,25 @@ Sticky gravity adds **35 m/s²** along `−groundNormal` while grounded, keeping
   16 m of the lip. L-kicker launches are expected to produce at least **3 s** of air.
 - Air spin: base **540°/s** yaw; flip: **480°/s** pitch. Both scale with `√(charge multiplier)` and with the Trick
   stat.
-- Holding a direction ramps the rotation rate: after 0.12 s, **+0.55×/s**, capped at **+35%**.
-- Spin accelerates at 3,000°/s². Releasing the stick magnetises yaw to the nearest 180° and pitch to the nearest 360°.
+- The rotation rate slows with airtime: after 0.2 s it loses **15%/s**, floored at **40%**.
+- The charge multiplier only applies to the rotation **prepared** on the trick inputs while charging the jump. Asking
+  for any other direction in the air (including adding an unprepared axis) drops it to 1 for the rest of that jump and
+  restarts that axis from 0°/s.
+- Spin and flip accelerate and stop at 3,000°/s² (× the rate multiplier). Releasing the stick stops the rotation where
+  it is; there is **no snapping** to 180° / 360° steps.
 - The takeoff tilt smoothly relaxes to level (`AutoLevelRate` 5).
 - Air steering adds a small lateral push (1.5 m/s² in the heading’s side direction).
 - `HeightAboveGround` is raycast downward up to 200 m.
 
 ### 4.5 Landing and wipeout
 
-At touchdown the board is judged on its **own pre-assist orientation** against the surface actually hit:
+At touchdown the board is judged on its **own orientation** against the surface actually hit:
 
-- **Clean** if board up is within **±30°** of the ground normal. Yaw never bails.
+- **Clean** if board up is within **±40°** of the ground normal. Yaw never bails.
 - **Fakie** is allowed (yaw >90° is measured as its short side).
 - **Sideways landing** scrubs speed: `speed × (1 − 0.4 × sin(yawError))`, so 90° loses 40%, 30° loses 20%.
 - Touchdown converts part of the impact into forward speed: `lerp(projected speed, full speed, 0.35)`.
-- **Landing assist:** while descending, below **2.5 m**, inside tolerance and not blocked, the board blends toward
-  the slope normal at 6/s.
+- **No landing assist:** nothing levels the board before touchdown.
 - **Blocked landing:** holding Grab at touchdown, or touching down mid-uber, always bails.
 - **Perfect Landing:** clean, tilt ≤ **15°**, yaw ≤ **15°**, airtime ≥ **0.4 s** → +**0.15 boost** and a
   `PERFECT LANDING` callout.
@@ -1334,7 +1337,7 @@ Each check prints `CHECK <name> PASS/FAIL` and a final `RESULT PASS/FAIL`; exit 
 These are worth knowing because they affect what the code actually does:
 
 1. **Air gravity is 14 m/s²**, not the GDD’s 24. Grounded stick force remains 35; slope gravity remains 22.
-2. **Clean-landing tilt tolerance is 30°**, not the GDD’s 35°. Yaw never bails; it only scales speed loss.
+2. **Clean-landing tilt tolerance is 40°**, not the GDD’s 35°. Yaw never bails; it only scales speed loss.
 3. **Perfect Landing uses 15° tilt / 15° yaw / 0.4 s air** in `RiderTuning`, the asset and `DECISIONS.md` D9.3.
 4. **Plain landings give no boost.** The GDD’s +10 clean-landing boost is superseded; only Perfect Landing gives
    +15, and tricks/grinds/manuals/wall rides/shoves fill the meter.

@@ -80,22 +80,20 @@ namespace Snowbound
         public float HeldMultiplierNow => T.HeldPopMultiplier;
         /// <summary>Kicker size of the last launch ('S' / 'M' / 'L', ' ' for a plain ollie).</summary>
         public char LastLaunchKickerSize { get; private set; } = ' ';
-        /// <summary>Current spin/flip rate ramp from holding the stick (1 = none, D9.2).</summary>
-        public float AirRateRamp => _airRateRamp;
+        /// <summary>Air-time slowdown of the spin/flip rate (1 = full rate, D12.1).</summary>
+        public float AirRateScale => _airRateScale;
+        /// <summary>Spin angle (deg) the rotation would stop at if the stick were released now.</summary>
+        public float AirSpinStopYaw => AirYaw + _spinVel * Mathf.Abs(_spinVel) / (2f * Mathf.Max(1f, _spinBrake));
         [Tooltip("Base spin rate (deg/s) of an uncharged pop. Scales with sqrt of the charge multiplier.")]
         public float SpinRate = 540f;
         [Tooltip("Base flip rate (deg/s) of an uncharged pop. Scales with sqrt of the charge multiplier.")]
         public float FlipRate = 480f;
         public float SpinAccel = 3000f;
-        public float AutoLevelRate = 5f;
+        public float AutoLevelRate = 5f;   // takeoff tilt -> world level
 
         [Header("Landing")]
         [Tooltip("Max angle (deg) between the board's up and the ground normal for a clean landing (pitch/roll). Yaw never bails (D1.3).")]
-        public float CleanTiltTolerance = 30f;
-        [Tooltip("Height (m) below which a descending board inside tolerance auto-levels to the ground normal.")]
-        public float LandingAssistHeight = 2.5f;
-        [Tooltip("How fast (1/s) the landing assist blends in.")]
-        public float LandingAssistRate = 6f;
+        public float CleanTiltTolerance = 40f;
 
         [Header("Rails")]
         public float RailMagnetRadius = 1.8f;
@@ -166,9 +164,6 @@ namespace Snowbound
         public SurfaceType Surface { get; private set; } = SurfaceType.PackedSnow;
         /// <summary>Handling modifiers in effect, blended toward the current surface's profile.</summary>
         public SurfaceProfile SurfaceHandling => _handling;
-        /// <summary>0..1 blend of the landing auto-level assist (diagnostics / visuals).</summary>
-        public float LandingAssist => _assist;
-
         /// <summary>Set by the trick system while an uncompletable move (uber) is in progress: landing = bail.
         /// Touching down with grab held bails too (D1.3).</summary>
         public bool LandingBlocked { get; set; }
@@ -181,15 +176,15 @@ namespace Snowbound
         Vector3 _kinematicVelocity;
         float _lastGroundSpeed;
         float _groundIgnore, _railCooldown, _stagger, _wipeoutTimer, _wipeoutLength;
-        float _spinVel, _flipVel, _chargeTime, _spinHold, _flipHold, _airRateRamp = 1f;
+        float _spinVel, _flipVel, _chargeTime, _airRateScale = 1f, _spinBrake;
+        int _prepSpin, _prepFlip, _spinDir, _flipDir; // rotation set up before the pop, and the last one asked for in the air
+        bool _momentumLost;
         float _wallRideTime, _wallRideCooldown;
         bool _prevJumpHeld, _hardImpact;
         Rail _rail;
         float _railS, _railSign, _grindSpeed;
         SurfaceProfile _handling = new SurfaceProfile(1f, 1f, 1f);
         Quaternion _airBaseRot = Quaternion.identity;
-        Vector3 _belowNormal = Vector3.up;
-        float _assist;
         Vector3 _wantedSlide;
         int _pinnedSteps;
         bool _wallContact;
@@ -233,6 +228,11 @@ namespace Snowbound
             // Trick-only input (e.g. WASD while charging a jump) drives spins/flips/grabs once airborne.
             if (State == RiderState.Air) input.Move = Vector2.ClampMagnitude(input.Move + input.TrickMove, 1f);
             CurrentInput = input;
+            if (State != RiderState.Air && input.JumpHeld)
+            {
+                _prepSpin = SpinSign(input.TrickMove.x);
+                _prepFlip = FlipSign(input.TrickMove.y);
+            }
 
             bool jumpReleased = _prevJumpHeld && !input.JumpHeld;
             _prevJumpHeld = input.JumpHeld;
@@ -439,6 +439,9 @@ namespace Snowbound
         float PopSpeed(float mul) => T.OllieSpeed * Mathf.Sqrt(mul);
 
         // ------------------------------------------------------------------ air
+        static int SpinSign(float x) => Mathf.Abs(x) > 0.25f ? (int)Mathf.Sign(x) : 0;
+        static int FlipSign(float y) => Mathf.Abs(y) > 0.5f ? (int)Mathf.Sign(y) : 0;
+
         void EnterAir(bool jumped, float trickMul = 1f)
         {
             State = RiderState.Air;
@@ -448,9 +451,10 @@ namespace Snowbound
             AirYaw = 0f;
             AirPitch = 0f;
             _spinVel = _flipVel = 0f;
-            _spinHold = _flipHold = 0f;
-            _airRateRamp = 1f;
-            _assist = 0f;
+            _airRateScale = 1f;
+            _spinDir = _flipDir = 0;
+            _momentumLost = false;
+            if (!jumped) _prepSpin = _prepFlip = 0;
             IsTucking = IsBraking = false;
             _groundIgnore = jumped ? 0.2f : 0.1f;
             Vector3 v = _rb.linearVelocity;
@@ -500,29 +504,21 @@ namespace Snowbound
             v += Vector3.Cross(Vector3.up, _airHeading) * input.Move.x * 1.5f * dt;
             _rb.linearVelocity = v;
 
-            // Spin (yaw) — magnetised to the nearest 180 when released.
-            // Charged pops spin and flip faster, by sqrt of the multiplier like the pop speed.
-            // Trick stat scales the base rates (GDD §1.3). D9.2: holding a direction ramps the rate up the longer it is
-            // held, so a committed spin accelerates instead of running at one flat speed.
-            float rateMul = Mathf.Sqrt(Mathf.Max(1f, AirMultiplier)) * Stats.Trick;
-            bool spinHeld = Mathf.Abs(input.Move.x) > 0.25f;
-            bool flipHeld = Mathf.Abs(input.Move.y) > 0.5f;
-            _spinHold = spinHeld ? _spinHold + dt : 0f;
-            _flipHold = flipHeld ? _flipHold + dt : 0f;
-            float spinRamp = 1f + Mathf.Clamp((_spinHold - T.AirRateRampDelay) * T.AirRateRampPerSecond, 0f, T.AirRateRampMax);
-            float flipRamp = 1f + Mathf.Clamp((_flipHold - T.AirRateRampDelay) * T.AirRateRampPerSecond, 0f, T.AirRateRampMax);
-            _airRateRamp = Mathf.Max(spinRamp, flipRamp);
-            float spinRate = SpinRate * rateMul * spinRamp, flipRate = FlipRate * rateMul * flipRamp, accel = SpinAccel * rateMul;
-            if (spinHeld)
-                _spinVel = Mathf.MoveTowards(_spinVel, input.Move.x * spinRate, accel * dt);
-            else
-                _spinVel = Mathf.MoveTowards(_spinVel, Mathf.Clamp((Mathf.Round(AirYaw / 180f) * 180f - AirYaw) * 8f, -spinRate, spinRate), accel * dt);
+            // Spin (yaw) and flip (pitch). Rotation stops where the stick is released: nothing snaps or levels the board.
+            // The rate slows the longer the air lasts (D12.1). A pop's charge bonus (sqrt of the multiplier, like the pop
+            // speed) only holds for the rotation set up before takeoff: asking for another one drops it (D12.2).
+            int spin = SpinSign(input.Move.x), flip = FlipSign(input.Move.y);
+            if (spin != 0 && spin != _prepSpin && spin != _spinDir) { _momentumLost = true; _spinVel = 0f; }
+            if (flip != 0 && flip != _prepFlip && flip != _flipDir) { _momentumLost = true; _flipVel = 0f; }
+            if (spin != 0) _spinDir = spin;
+            if (flip != 0) _flipDir = flip;
 
-            // Flip (pitch) — magnetised to the nearest 360 when released.
-            if (flipHeld)
-                _flipVel = Mathf.MoveTowards(_flipVel, input.Move.y * flipRate, accel * dt);
-            else
-                _flipVel = Mathf.MoveTowards(_flipVel, Mathf.Clamp((Mathf.Round(AirPitch / 360f) * 360f - AirPitch) * 8f, -flipRate, flipRate), accel * dt);
+            float rateMul = (_momentumLost ? 1f : Mathf.Sqrt(Mathf.Max(1f, AirMultiplier))) * Stats.Trick; // Trick stat: GDD §1.3
+            _airRateScale = Mathf.Max(T.AirRateMin, 1f - Mathf.Max(0f, AirTime - T.AirRateDecayDelay) * T.AirRateDecayPerSecond);
+            float spinRate = SpinRate * rateMul * _airRateScale, flipRate = FlipRate * rateMul * _airRateScale, accel = SpinAccel * rateMul;
+            _spinBrake = accel;
+            _spinVel = Mathf.MoveTowards(_spinVel, spin != 0 ? input.Move.x * spinRate : 0f, accel * dt);
+            _flipVel = Mathf.MoveTowards(_flipVel, flip != 0 ? input.Move.y * flipRate : 0f, accel * dt);
 
             AirYaw += _spinVel * dt;
             AirPitch += _flipVel * dt;
@@ -535,15 +531,9 @@ namespace Snowbound
 
             bool groundBelow = Physics.Raycast(_rb.position, Vector3.down, out var down, 200f, GroundMask, QueryTriggerInteraction.Ignore);
             HeightAboveGround = groundBelow ? Mathf.Max(0f, down.distance - Radius) : 200f;
-            if (groundBelow) _belowNormal = down.normal;
 
-            // Landing assist (GDD §1.3): descending within LandingAssistHeight and inside tolerance → level to the slope.
+            _rb.MoveRotation(_airBaseRot);
             bool blocked = LandingBlocked || input.GrabHeld; // grab or uber at touchdown = bail (D1.3)
-            bool assist = groundBelow && v.y < 0f && HeightAboveGround < LandingAssistHeight && !blocked
-                          && EvaluateLanding(_airBaseRot, _belowNormal, v, out _, out _, out _);
-            _assist = Mathf.MoveTowards(_assist, assist ? 1f : 0f, LandingAssistRate * dt);
-            var level = Quaternion.FromToRotation(_airBaseRot * Vector3.up, _belowNormal);
-            _rb.MoveRotation(Quaternion.Slerp(Quaternion.identity, level, _assist) * _airBaseRot);
 
             if (TryRailSnap(false)) return;
 
@@ -553,7 +543,7 @@ namespace Snowbound
 
         void Land(RaycastHit hit, bool blocked)
         {
-            // Judge the rider's own orientation (before the cosmetic assist) against the surface actually hit.
+            // Judge the rider's own orientation against the surface actually hit.
             bool clean = EvaluateLanding(_airBaseRot, hit.normal, _rb.linearVelocity, out float tiltErr, out float yawErr, out bool fakie)
                          && !blocked;
             var surface = Snowbound.Surface.Of(hit.collider);

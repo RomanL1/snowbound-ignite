@@ -21,9 +21,9 @@ Values are tuning defaults; the live numbers sit in `RiderTuning` (`Assets/Setti
 - **D1.2 Ollie charge.** Keep the timed sweet-spot curve instead of the GDD's linear 0.45 s charge: ×1.5 held, ×3.3
   Perfect Pop at 0.66 s. Pop = 8 m/s × √multiplier (Perfect Pop = 14.5 m/s).
 - **D1.3 Landing tolerance.** (Playtest, 2026-11-21, overrides GDD ±35° / ±40°.) Bail only when the board's up is more
-  than 30° off the ground normal (pitch/roll). Yaw never bails: straight, fakie or sideways all land clean. A
-  sideways board loses speed: `SidewaysLandingSpeedLoss` (40%) × sin(yaw), so 90° loses 40%, 30° loses 20%. The 2.5 m
-  landing assist stays. Touching down with grab held, or mid-uber, always bails (no assist either).
+  than ~~30°~~ 40° (D12.4) off the ground normal (pitch/roll). Yaw never bails: straight, fakie or sideways all land clean. A
+  sideways board loses speed: `SidewaysLandingSpeedLoss` (40%) × sin(yaw), so 90° loses 40%, 30° loses 20%. ~~The 2.5 m
+  landing assist stays.~~ (Superseded by D12.3.) Touching down with grab held, or mid-uber, always bails (no assist either).
 - **D1.4 Gravity.** GDD 35 m/s² = grounded stick force, 24 m/s² = air gravity. Slope gravity stays 22 m/s².
 - **D1.5 Rotation rates.** 540 / 480 °/s are base rates, scaled by √charge multiplier.
 - **D1.6 Greybox surfaces.** Powder band 545–665 m; ice strip before `Kicker_L` (900–978 m).
@@ -573,6 +573,21 @@ Implementation choices made without an explicit owner call. Change them here if 
 - **D11.2 Air rotation speed.** (Owner, supersedes the ramp cap of D9.2.) Spin/flip ramp cap +90% → +35%. With the
   smaller pop (rate still scales with √multiplier, D1.5) peak spin on a Perfect Pop roughly halves, ~2150 → ~1080°/s.
   Interpretation: "speed multiplier" meant air rotation speed.
+
+## Air control (2026-12-03)
+
+- **D12.1 Rotation slows with airtime.** (Owner, supersedes the held-stick ramp of D9.2 and D11.2.) After 0.2 s the
+  spin/flip rate loses 15% of full per second of air, floored at 40%.
+- **D12.2 Unprepared rotation.** (Owner.) The pop's charge bonus (√multiplier, D1.5) applies only to the rotation held
+  on the trick inputs while charging. Asking for any other direction in the air drops the bonus for the rest of that
+  jump, and the new direction starts from 0°/s. The airtime slowdown keeps counting. Interpretations: charging without
+  a trick input prepares nothing; a newly added second axis counts as a change; releasing and re-pressing the same
+  direction does not.
+- **D12.3 No auto reset.** (Owner, supersedes the release magnet and the landing assist of D1.3 and GDD §1.3.)
+  Releasing the stick stops the rotation where it is, and nothing levels the board before touchdown. The takeoff tilt
+  still relaxes to level, so a jump without any rotation input doesn't keep the kicker's angle.
+- **D12.4 Landing tilt.** (Owner, supersedes the 30° of D1.3.) Clean up to 40° of tilt off the ground normal, bail
+  above it. Perfect Landing stays at 15°.
 
 ## Platforms (2026-11-25)
 

@@ -61,7 +61,7 @@ namespace Snowbound
         bool _manualSeen, _tweakSeen, _letterBonusOk = true;
         int _bonusLetters;
         // Phase 9 air fantasy (D9.2) and perfect landing (D9.3).
-        float _bestLAir, _maxAirRamp = 1f;
+        float _bestLAir, _minAirRate = 1f;
         char _lastLaunchSize = ' ';
         bool _perfectSeen, _perfectBoostOk;
         float _boostAtLanding;
@@ -277,7 +277,7 @@ namespace Snowbound
         {
             float t = Time.timeSinceLevelLoad;
             _maxSpeed = Mathf.Max(_maxSpeed, _board.SpeedKmh);
-            _maxAirRamp = Mathf.Max(_maxAirRamp, _board.AirRateRamp);
+            _minAirRate = Mathf.Min(_minAirRate, _board.AirRateScale);
             if (_cam != null) _maxPullback = Mathf.Max(_maxPullback, _cam.LastPullback01);
             if (SpeedLinesFX.LastIntensity > 0.25f) _speedFxSeen = true;
             if (_bonusLetters > 0)
@@ -1478,7 +1478,7 @@ namespace Snowbound
                 case "migration": return _migrationRule ??= MigrationRulesHold();
                 case "perf": return PerfHolds();
                 case "airtime":
-                    return _bestLAir >= RiderTuning.OrDefault(_board.Tuning).KickerAirSeconds && _maxAirRamp > 1.05f;
+                    return _bestLAir >= RiderTuning.OrDefault(_board.Tuning).KickerAirSeconds && _minAirRate < 0.95f;
                 // The event itself only fires after the boost payout, so observing it is the payout proof.
                 case "perfectland": return (_perfectRule ??= PerfectLandingRulesHold()) && _perfectSeen;
                 case "speedfx": return _speedFxRule ??= SpeedFxHolds();
@@ -1560,7 +1560,11 @@ namespace Snowbound
 
                     _ollieTimer -= Time.deltaTime;
                     bool timedOllie = _ollieTimer < 0.7f && !railAhead && !kickerAhead;
-                    if (nearLip || nearRail || timedOllie) { s.JumpHeld = true; s.Move.y = 0f; }
+                    if (nearLip || nearRail || timedOllie)
+                    {
+                        s.JumpHeld = true; s.Move.y = 0f;
+                        s.TrickMove = new Vector2(-_spinDir, 0f); // the air flips the side, then spins it (D12.2)
+                    }
                     if (_ollieTimer < 0f && !nearLip) _ollieTimer = 2.5f;
                     // Flatland manual for ~1 s between timed ollies, alternating nose and tail.
                     bool manual = _ollieTimer > 1.0f && _ollieTimer < 2.0f && !railAhead && !kickerAhead && !nearRail;
@@ -1585,7 +1589,7 @@ namespace Snowbound
                     bool uberState = Boost != null && Boost.IsUberState;
                     bool go = between && uberState && TimeToLand() > RiderTuning.OrDefault(Board.Tuning).UberDuration + margin;
                     if (go && _spinDir < 0f) s.UberPressed = true; // the other airs start it with Tweak (D10.1)
-                    if (Mathf.Abs(Board.AirYaw) < 320f && Board.AirTime > 0.1f && TimeToLand() > 0.45f) s.Move.x = _spinDir;
+                    if (Mathf.Abs(Board.AirSpinStopYaw) < 355f && Board.AirTime > 0.1f && TimeToLand() > 0.45f) s.Move.x = _spinDir;
                     s.GrabHeld = Board.AirTime > 0.3f && TimeToLand() > 0.25f; // let go to land (D1.3)
                     // Every other air is tweaked. In Uber State a Tweak press starts an uber (D10.1), so only with air to spare.
                     s.TweakHeld = (go && _spinDir > 0f) || (s.GrabHeld && (ForceTweak || (_spinDir > 0f && !uberState)));

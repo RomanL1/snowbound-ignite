@@ -113,22 +113,28 @@ namespace Snowbound
                 s.BoostHeld = progressGap > 20f && Board.Boost != null && Board.Boost.Meter > 0.3f;
 
                 // Pre-load jumps near kicker lips.
-                if (nextLip < 12f) { s.JumpHeld = true; s.Move.y = 0f; }
+                if (nextLip < 12f)
+                {
+                    if (_spinDir == 0f) _spinDir = Random.value < 0.5f ? -1f : 1f;
+                    s.JumpHeld = true; s.Move.y = 0f;
+                    s.TrickMove = new Vector2(_spinDir, 0f); // set the spin up before the pop (D12.2)
+                }
             }
             else if (Board.State == RiderState.Air)
             {
                 if (!_wasAir)
                 {
-                    _spinDir = Random.value < 0.5f ? -1f : 1f;
+                    if (_spinDir == 0f) _spinDir = Random.value < 0.5f ? -1f : 1f;
                     _targetSpin = 180f * Random.Range(1, 2 + Mathf.RoundToInt(Skill * 3f));
                 }
-                if (Mathf.Abs(Board.AirYaw) < _targetSpin - 40f) s.Move.x = _spinDir;
+                if (Mathf.Abs(Board.AirSpinStopYaw) < _targetSpin - 5f) s.Move.x = _spinDir;
                 s.GrabHeld = Board.AirTime > 0.2f && Board.HeightAboveGround > 1.5f && Random.value < Skill; // let go to land (D1.3)
                 // One uber per jump for AI (players may chain them, D4.7).
                 if (_tricks == null) _tricks = GetComponent<TrickSystem>();
                 bool fresh = _tricks == null || (!_tricks.IsUbering && _tricks.UbersThisAir == 0);
                 if (fresh && _tricks != null && Board.Boost != null && Board.Boost.IsUberState && Board.HeightAboveGround > 6f && Skill > 0.5f && AirLeft() > _tricks.UberDuration) s.UberPressed = true;
             }
+            if (_wasAir && Board.State != RiderState.Air) _spinDir = 0f; // next jump picks a new side
             _wasAir = Board.State == RiderState.Air;
 
             var prev = State;

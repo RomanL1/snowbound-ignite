@@ -26,9 +26,9 @@ MonoBehaviour:
   KickerLaunchWindow: 16
   KickerMinLaunchL: 26
   KickerAirSeconds: 3
-  AirRateRampPerSecond: 0.55
-  AirRateRampMax: 0.35
-  AirRateRampDelay: 0.12
+  AirRateDecayPerSecond: 0.15
+  AirRateMin: 0.4
+  AirRateDecayDelay: 0.2
   PerfectLandingTilt: 15
   PerfectLandingYaw: 15
   PerfectLandingMinAir: 0.4
