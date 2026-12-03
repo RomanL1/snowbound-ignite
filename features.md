@@ -308,7 +308,8 @@ At touchdown the board is judged on its **own pre-assist orientation** against t
   `PERFECT LANDING` callout.
 - **Bail:** enters Wipeout for **1.6 s × toughness resistance**, keeps 40% of velocity, loses the unbanked combo and
   drains **30% of current boost**. Landing mid-uber also drains an extra **0.5** boost.
-- Wipeout recovery: the rider settles flat to the ground normal; gravity plus 1.5/s damping; when the timer ends, the rider is grounded if a ground probe hits,
+- Wipeout recovery: the rider settles flat to the ground normal and, in contact, slides along it (no velocity into the
+  snow); gravity plus 1.5/s damping; when the timer ends, the rider is grounded if a ground probe hits,
   otherwise airborne.
 
 ### 4.6 Rails and grinds

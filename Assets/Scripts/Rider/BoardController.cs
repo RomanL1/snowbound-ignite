@@ -632,10 +632,19 @@ namespace Snowbound
             _wipeoutTimer -= dt;
             Vector3 v = _rb.linearVelocity + Vector3.down * Gravity * dt;
             v *= Mathf.Exp(-1.5f * dt);
+
+            // On the ground, slide along it. Velocity driven into the snow every step pins the body (CCD), and
+            // Unpin then pops it up over and over.
+            Vector3 up = Vector3.up;
+            if (Probe(Vector3.down, 0.4f, out var ground) && Vector3.Dot(ground.normal, Vector3.up) > WalkableDot)
+            {
+                up = _groundNormal = ground.normal;
+                if (Vector3.Dot(_rb.position - ground.point, up) - Radius < 0.05f && Vector3.Dot(v, up) < 0f)
+                    v = Vector3.ProjectOnPlane(v, up);
+            }
             _rb.linearVelocity = v;
 
             // A bail can leave the rider tipped or upside down; settle flat on the ground so the fall reads.
-            Vector3 up = Probe(Vector3.down, 0.4f, out var ground) ? ground.normal : Vector3.up;
             var flat = Quaternion.LookRotation(Vector3.ProjectOnPlane(_heading, up), up);
             _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, flat, 1f - Mathf.Exp(-AlignSharpness * dt)));
 
