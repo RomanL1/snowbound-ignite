@@ -1288,17 +1288,18 @@ Music is the only imported audio; the rest is procedural.
 - Unity **6000.7.1f1**, URP, Input System (active input handler = 1).
 - macOS: Universal x64+ARM64, Metal only.
 - Linux: x86_64, Vulkan with OpenGL Core fallback.
-- Product name `SNOWBOUND IGNITE`, company `Snowbound`, bundle `com.snowbound.ignite`.
+- Windows: x86_64 (`BuildScript.BuildWindows`, needs Unity's Windows Build Support (Mono) module), default graphics APIs.
+- Product name `SNOWBOUND IGNITE`, company `Snowbound`, bundle `com.snowbound.ignite`, version **0.1.1** (Player Settings `bundleVersion`; not shown in game).
 - Default window 1600×900, resizable, windowed, runs in background.
 - VSync on for every quality level; frame pacing guards against uncapped high-refresh swap chains.
-- Builds use Development options; scenes from build settings.
+- Builds use Development options unless `-releaseBuild` is passed; scenes from build settings.
 
 ### 17.2 Editor tools
 
 - `Snowbound ▸ Build Greybox Scene` — rebuild all content.
 - `Snowbound ▸ Sync GameData` — re-link tiers/scenes without rebuilding.
 - `Snowbound ▸ Build Audio Mixer` — rebuild `GameMixer.mixer`.
-- `Snowbound ▸ Build macOS Player` / `Build Linux Player`.
+- `Snowbound ▸ Build macOS Player` / `Build Linux Player` / `Build Windows Player`.
 - `TrackPreview` — headless GPU renders of every track from four views.
 - `RiderPreview` — headless GPU renders of every rider pose/outfit from four angles.
 - `MixerBuilder`, `ProjectSetup`, `BuildScript`.
