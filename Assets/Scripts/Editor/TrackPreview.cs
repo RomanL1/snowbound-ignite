@@ -57,10 +57,10 @@ namespace Snowbound.EditorTools
                 foreach (var b in cam.GetComponents<MonoBehaviour>()) b.enabled = false;
                 cam.aspect = (float)width / height;
                 // Scenery is generated on load in play mode; build it here too (it is never saved).
-                foreach (var g in UnityEngine.Object.FindObjectsByType<CourseGround>(FindObjectsSortMode.None)) g.Build();
-                foreach (var sc in UnityEngine.Object.FindObjectsByType<MountainScenery>(FindObjectsSortMode.None)) sc.Build();
+                foreach (var g in UnityEngine.Object.FindObjectsByType<CourseGround>()) g.Build();
+                foreach (var sc in UnityEngine.Object.FindObjectsByType<MountainScenery>()) sc.Build();
                 // Gates, rings and snowflakes are spawned per mode at runtime; show them all.
-                foreach (var cc in UnityEngine.Object.FindObjectsByType<CourseContent>(FindObjectsSortMode.None)) cc.SpawnAllForPreview();
+                foreach (var cc in UnityEngine.Object.FindObjectsByType<CourseContent>()) cc.SpawnAllForPreview();
 
                 var sheet = new Texture2D(width * 2, height * 2, TextureFormat.RGB24, false);
                 var shot = new Texture2D(width, height, TextureFormat.RGB24, false);

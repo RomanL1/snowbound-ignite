@@ -1,6 +1,6 @@
 # SNOWBOUND: IGNITE — Architecture
 
-Arcade snowboarding (SSX-style) for macOS (Apple Silicon / Metal) and Linux (Vulkan), Unity 6000.6, URP 17, Input System 1.20.
+Arcade snowboarding (SSX-style) for macOS (Apple Silicon / Metal) and Linux (Vulkan), Unity 6000.7, URP 17.7, Input System 6.7.
 
 ## Goals
 

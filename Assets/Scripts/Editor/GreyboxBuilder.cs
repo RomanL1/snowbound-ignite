@@ -693,7 +693,7 @@ namespace Snowbound.EditorTools
             EditorUtility.SetDirty(board);
             board.EnableKeyword("_EMISSION");
             board.SetColor("_EmissionColor", Color.black);
-            board.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            board.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             // Phase 7 art (D7.1): stylized snow, scenery and sky from the mountain theme.
             UseTheme(ThemeAsset("SummitPeaks"));
             _kickerShell = SaveMesh(PropMeshes.KickerShell(), "KickerShell");
@@ -766,7 +766,10 @@ namespace Snowbound.EditorTools
             RenderSettings.skybox = _sky;
             RenderSettings.sun = sun;
             Lightmapping.bakedGI = false;
+            // Enlighten is deprecated from 6000.7 but scenes can still carry the flag; keep it off.
+#pragma warning disable CS0618
             Lightmapping.realtimeGI = false;
+#pragma warning restore CS0618
 
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/SampleSceneProfile.asset");
             if (profile != null)

@@ -6,7 +6,7 @@
 > code**; the notable mismatches are listed at the end.
 
 **Game:** arcade snowboarding / combative downhill racing, SSX-style.
-**Engine:** Unity **6000.6.10f1**, Universal Render Pipeline, Input System.
+**Engine:** Unity **6000.7.1f1**, Universal Render Pipeline, Input System.
 **Platforms:** macOS (Universal, Metal) and Linux (Vulkan with OpenGL Core fallback).
 **Core loop:** carve and tuck → launch → spin/flip/grab/grind → build combo and boost → land ubers → spell
 **I-G-N-I-T-E** → unlimited boost → finish.
@@ -1285,7 +1285,7 @@ Music is the only imported audio; the rest is procedural.
 
 ### 17.1 Platform
 
-- Unity **6000.6.10f1**, URP, Input System (active input handler = 1).
+- Unity **6000.7.1f1**, URP, Input System (active input handler = 1).
 - macOS: Universal x64+ARM64, Metal only.
 - Linux: x86_64, Vulkan with OpenGL Core fallback.
 - Product name `SNOWBOUND IGNITE`, company `Snowbound`, bundle `com.snowbound.ignite`.
